@@ -604,7 +604,7 @@ static void sc8950_chg_set_usbsw(struct sc8950_chip *info, int usbsw)
 
 static void sc8950_chg_enable_bc12(struct sc8950_chip *info, bool en)
 {
-	int retry = 250;
+	int retry = 20;
 
 	dev_info(info->dev, "%s:en=%d\n", __func__, en);
 	if (en) {
@@ -1727,7 +1727,10 @@ static void sc8950_hw_init(struct sc8950_chip *info)
 
 	sc8950_set_chg_thermal(info, 3);
 	sc8950_set_boostv(info, 0xe);
-	sc8950_set_en_charge(info, 0);
+	/* Default 2.0A input limit & 2.04A charge current so recovery/early boot charges */
+	sc8950_set_ibus(info, 38);
+	sc8950_set_icc(info, 34);
+	sc8950_set_en_charge(info, 1);
 	info->boost_mode = 0;
 }
 
