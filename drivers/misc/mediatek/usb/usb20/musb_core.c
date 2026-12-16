@@ -15,6 +15,7 @@
 #include <linux/io.h>
 #include <linux/idr.h>
 #include <linux/dma-mapping.h>
+#include <linux/pm_qos.h>
 #include <linux/time.h>
 
 #include <linux/usb/usb_phy_generic.h>
@@ -2994,6 +2995,8 @@ EXPORT_SYMBOL(register_usb_hal_disconnect_check);
 static int dpidle_status = USB_DPIDLE_ALLOWED;
 module_param(dpidle_status, int, 0644);
 
+static struct pm_qos_request musb_cpu_qos_req;
+
 static int dpidle_debug;
 module_param(dpidle_debug, int, 0644);
 
@@ -4084,7 +4087,13 @@ exit:
 	/* Wait for irq All done */
 	synchronize_irq(mtk_musb->nIrq);
 
-	if (usb_clk_state == ON_TO_OFF) {
+	if (usb_clk_state == OFF_TO_ON) {
+		if (cpu_latency_qos_request_active(&musb_cpu_qos_req))
+			cpu_latency_qos_update_request(&musb_cpu_qos_req, 50);
+	} else if (usb_clk_state == ON_TO_OFF) {
+		if (cpu_latency_qos_request_active(&musb_cpu_qos_req))
+			cpu_latency_qos_update_request(&musb_cpu_qos_req,
+						       PM_QOS_DEFAULT_VALUE);
 		/* clock on -> of: clk_prepare_cnt -2 */
 		usb_prepare_clock(false);
 		usb_prepare_clock(false);
@@ -4444,6 +4453,9 @@ static int mt_usb_init(struct musb *musb)
 	musb->is_host = false;
 	musb->fifo_size = 8 * 1024;
 	musb->usb_lock = wakeup_source_register(NULL, "USB suspend lock");
+	if (!cpu_latency_qos_request_active(&musb_cpu_qos_req))
+		cpu_latency_qos_add_request(&musb_cpu_qos_req,
+					    PM_QOS_DEFAULT_VALUE);
 
 	ret = phy_init(glue->phy);
 	if (ret)
