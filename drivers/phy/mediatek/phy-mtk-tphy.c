@@ -1799,8 +1799,10 @@ static void phy_parse_property(struct mtk_tphy *tphy,
 				 &instance->discth);
 	device_property_read_u32(dev, "mediatek,pre-emphasis",
 				 &instance->pre_emphasis);
-	device_property_read_u32(dev, "mediatek,rx-sqth",
-				 &instance->rx_sqth);
+	if (device_property_read_u32(dev, "mediatek,rx-sqth",
+				     &instance->rx_sqth))
+		device_property_read_u32(dev, "mediatek,rx_sqth",
+					 &instance->rx_sqth);
 	device_property_read_u32(dev, "mediatek,rev4",
 				 &instance->rev4);
 	device_property_read_u32(dev, "mediatek,rev6",
@@ -2035,7 +2037,8 @@ static int phy_efuse_get(struct mtk_tphy *tphy, struct mtk_phy_instance *instanc
 	int ret = 0;
 
 	instance->set_efuse_v1 = device_property_read_bool(dev,
-				"mediatek,set-efuse-v1");
+				"mediatek,set-efuse-v1") ||
+				device_property_present(dev, "nvmem-cell-masks");
 	dev_info(dev, "set-efuse-v1:%d\n", instance->set_efuse_v1);
 	/* tphy v1 doesn't support sw efuse, skip it */
 	if (!tphy->pdata->sw_efuse_supported || instance->set_efuse_v1) {
