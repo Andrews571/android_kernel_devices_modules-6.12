@@ -3085,7 +3085,6 @@ static bool charger_init_algo(struct mtk_charger *info)
 		info->chg1_nb.notifier_call = info->algo.do_event;
 		register_charger_device_notifier(info->chg1_dev,
 						&info->chg1_nb);
-		charger_dev_set_drvdata(info->chg1_dev, info);
 	}
 
 	chr_err("register dvchg chg1 notifier %d %d\n",
@@ -3095,7 +3094,6 @@ static bool charger_init_algo(struct mtk_charger *info)
 		info->dvchg1_nb.notifier_call = info->algo.do_dvchg1_event;
 		register_charger_device_notifier(info->dvchg1_dev,
 						&info->dvchg1_nb);
-		charger_dev_set_drvdata(info->dvchg1_dev, info);
 	}
 
 	chr_err("register dvchg chg2 notifier %d %d\n",
@@ -3105,7 +3103,6 @@ static bool charger_init_algo(struct mtk_charger *info)
 		info->dvchg2_nb.notifier_call = info->algo.do_dvchg2_event;
 		register_charger_device_notifier(info->dvchg2_dev,
 						 &info->dvchg2_nb);
-		charger_dev_set_drvdata(info->dvchg2_dev, info);
 	}
 
 	chr_err("register hvdvchg chg1 notifier %d %d\n",
@@ -3117,7 +3114,6 @@ static bool charger_init_algo(struct mtk_charger *info)
 		info->hvdvchg1_nb.notifier_call = info->algo.do_hvdvchg1_event;
 		register_charger_device_notifier(info->hvdvchg1_dev,
 						 &info->hvdvchg1_nb);
-		charger_dev_set_drvdata(info->hvdvchg1_dev, info);
 	}
 
 	chr_err("register hvdvchg chg2 notifier %d %d\n",
@@ -3129,7 +3125,6 @@ static bool charger_init_algo(struct mtk_charger *info)
 		info->hvdvchg2_nb.notifier_call = info->algo.do_hvdvchg2_event;
 		register_charger_device_notifier(info->hvdvchg2_dev,
 						 &info->hvdvchg2_nb);
-		charger_dev_set_drvdata(info->hvdvchg2_dev, info);
 	}
 
 	if (info->mmi.factory_mode) {
