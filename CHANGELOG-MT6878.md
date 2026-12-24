@@ -10,3 +10,7 @@
 - O quê: scpsys e pinctrl do MT6878.
 - Por quê: próximos blocos básicos depois do clock.
 - Como: fontes do 6.1 sem alteração, mais Makefile, Kconfig e Bazel.
+## devapc e DCM
+- O quê: devapc e DCM do MT6878.
+- Por quê: estão na lista de módulos de boot.
+- Como: fontes do 6.1; no devapc, .remove agora retorna void.

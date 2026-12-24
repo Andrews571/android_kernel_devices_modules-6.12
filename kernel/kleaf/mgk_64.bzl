@@ -1270,6 +1270,8 @@ mgk_64_kleaf_device_modules = [
 ]
 
 mgk_64_kleaf_platform_modules = {
+    "//kernel_device_modules-{}/drivers/soc/mediatek/devapc:device-apc-mt6878".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/misc/mediatek/dcm:mt6878_dcm".format(kernel_version): "mt6878",
     "//kernel_device_modules-{}/drivers/soc/mediatek:mtk-scpsys-mt6878".format(kernel_version): "mt6878",
     "//kernel_device_modules-{}/drivers/pinctrl/mediatek:pinctrl-mt6878".format(kernel_version): "mt6878",
     "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878".format(kernel_version): "mt6878",
