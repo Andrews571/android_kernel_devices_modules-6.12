@@ -1,0 +1,43 @@
+name: Compilar clock MT6878
+on:
+  push:
+    paths: [.github/workflows/compilar-clock.yml]
+permissions:
+  contents: write
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/clock
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+      - name: Corrigir clock
+        run: sed -i 's/ | CLK_NO_RES//' drivers/clk/mediatek/clk-mt6878.c
+      - name: Preparar kernel 6.12
+        run: |
+          git init -q /tmp/k && cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          export ARCH=arm64 LLVM=1
+          make -s gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig" >/dev/null
+          make -s olddefconfig
+          make -s -j$(nproc) modules_prepare
+      - name: Compilar
+        run: |
+          C=$GITHUB_WORKSPACE/drivers/clk/mediatek
+          OBJS=$(cd $C && ls *mt6878*.c | sed 's/\.c$/.o/' | tr '\n' ' ')
+          printf 'ccflags-y += -I%s/include -I%s\nobj-m := %s\n' "$GITHUB_WORKSPACE" "$C" "$OBJS" > $C/Makefile
+          make -C /tmp/k ARCH=arm64 LLVM=1 M=$C -k -j$(nproc) $OBJS
+          git checkout -q drivers/clk/mediatek/Makefile
+      - name: Salvar
+        run: |
+          git diff --quiet && exit 0
+          printf '## clk MT6878\n- O quê: removido CLK_NO_RES de 3 PLLs.\n- Por quê: a flag não existe no 6.12.\n- Como: sem hwv_done_ofs, o 6.12 já pula o voto de recurso.\n' >> CHANGELOG-MT6878.md
+          git add CHANGELOG-MT6878.md drivers/clk/mediatek/clk-mt6878.c
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "clk: mt6878: ajustar ao 6.12"
+          git push origin port/clock
