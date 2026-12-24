@@ -1,0 +1,20 @@
+name: Copiar clock MT6878
+on:
+  push:
+    paths: [.github/workflows/copiar-clock.yml]
+permissions:
+  contents: write
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git init -q /tmp/a
+          git -C /tmp/a fetch -q --depth 1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/a checkout -q FETCH_HEAD
+          git switch -c port/clock
+          (cd /tmp/a && cp -v --parents drivers/clk/mediatek/*mt6878* include/dt-bindings/clock/mt6878-clk.h include/dt-bindings/power/mt6878-power.h "$GITHUB_WORKSPACE")
+          git add drivers include
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "clk: copiar fontes MT6878 do 6.1 (034b70b)"
+          git push origin port/clock
