@@ -2646,14 +2646,14 @@ static const struct mtk_pll_data apmixed_plls[] = {
 	PLL_HWV_SETCLR(CLK_APMIXED_MAINPLL, "mainpll", setclr_data/*base*/,
 		"hw-voter-regmap"/*comp*/, HWV_CG_7_DONE,
 		HWV_CG_7_SET, HWV_CG_7_CLR, /* hwv */
-		6, 2, HAVE_RST_BAR | PLL_AO | CLK_NO_RES,
+		6, 2, HAVE_RST_BAR | PLL_AO,
 		MAINPLL_CON1, 24/*pd*/,
 		0, 0, 0/*tuner*/,
 		MAINPLL_CON1, 0, 22/*pcw*/),
 	PLL_HWV_SETCLR(CLK_APMIXED_UNIVPLL, "univpll", setclr_data/*base*/,
 		"hw-voter-regmap"/*comp*/, HWV_CG_7_DONE,
 		HWV_CG_7_SET, HWV_CG_7_CLR, /* hwv */
-		5, 1, HAVE_RST_BAR | CLK_NO_RES,
+		5, 1, HAVE_RST_BAR,
 		UNIVPLL_CON1, 24/*pd*/,
 		0, 0, 0/*tuner*/,
 		UNIVPLL_CON1, 0, 22/*pcw*/),
@@ -2665,7 +2665,7 @@ static const struct mtk_pll_data apmixed_plls[] = {
 	PLL_HWV_SETCLR(CLK_APMIXED_MMPLL, "mmpll", setclr_data/*base*/,
 		"hw-voter-regmap"/*comp*/, HWV_CG_7_DONE,
 		HWV_CG_7_SET, HWV_CG_7_CLR, /* hwv */
-		3, 0, HAVE_RST_BAR | CLK_NO_RES,
+		3, 0, HAVE_RST_BAR,
 		MMPLL_CON1, 24/*pd*/,
 		0, 0, 0/*tuner*/,
 		MMPLL_CON1, 0, 22/*pcw*/),
