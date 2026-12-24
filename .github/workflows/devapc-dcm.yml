@@ -1,0 +1,86 @@
+name: Devapc e DCM MT6878
+on:
+  push:
+    paths: [.github/workflows/devapc-dcm.yml]
+permissions:
+  contents: write
+jobs:
+  portar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/clock
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+      - name: Copiar e ligar ao build
+        run: |
+          git init -q /tmp/a
+          git -C /tmp/a fetch -q --depth 1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/a checkout -q FETCH_HEAD
+          python3 - <<'P'
+          import re, shutil
+          V, M = 'drivers/soc/mediatek/devapc/', 'drivers/misc/mediatek/dcm/'
+          for f in [V+'devapc-mt6878.c', V+'devapc-mt6878.h'] + [M+f'mt6878_dcm_{x}.c' for x in ('internal','autogen')] + [M+f'include/mt6878_dcm_{x}.h' for x in ('internal','autogen')]:
+              shutil.copy('/tmp/a/'+f, f)
+          # 6.12: .remove passou a retornar void
+          s = open(V+'devapc-mt6878.c').read()
+          s, n = re.subn(r'static int (mt6878_devapc_remove\(.*?\n\{\n\t)return ', r'static void \1', s, flags=re.S)
+          assert n == 1
+          open(V+'devapc-mt6878.c', 'w').write(s)
+          def edit(path, fn):
+              s = open(path, newline='').read()
+              nl = '\r\n' if '\r\n' in s else '\n'
+              open(path, 'w', newline='').write(fn(s.replace('\r\n', '\n')).replace('\n', nl))
+          def devapc(s):
+              if 'mt6878' in s: return s
+              b = re.search(r'define_mgk_ddk_ko\(\n    name = "device-apc-mt6858",.*?\n\)\n', s, re.S).group(0)
+              return s + '\n' + b.replace('mt6858', 'mt6878')
+          edit(V+'BUILD.bazel', devapc)
+          k = open('/tmp/a/'+V+'Kconfig').read()
+          k = re.search(r'^config DEVAPC_MT6878\n.*?(?=^config )', k, re.M | re.S).group(0)
+          edit(V+'Kconfig', lambda s: s if 'DEVAPC_MT6878' in s else s.replace('config DEVAPC_MT6879\n', k + 'config DEVAPC_MT6879\n', 1))
+          edit(M+'BUILD.bazel', lambda s: s if 'mt6878' in s else s.replace('define_platform_dcm_ko("mt6858")', 'define_platform_dcm_ko("mt6858")\ndefine_platform_dcm_ko("mt6878")', 1))
+          m = 'kernel/kleaf/mgk_64.bzl'
+          s = open(m).read()
+          if 'device-apc-mt6878' not in s:
+              new = ''.join(f'    "//kernel_device_modules-{{}}/drivers/{t}".format(kernel_version): "mt6878",\n'
+                            for t in ['soc/mediatek/devapc:device-apc-mt6878', 'misc/mediatek/dcm:mt6878_dcm'])
+              mark = 'mgk_64_kleaf_platform_modules = {\n'
+              assert mark in s
+              open(m, 'w').write(s.replace(mark, mark + new, 1))
+          for p, t in [(V+'BUILD.bazel', 'device-apc-mt6878'), (V+'Kconfig', 'DEVAPC_MT6878'), (M+'BUILD.bazel', 'mt6878')]:
+              assert t in open(p).read(), p
+          P
+      - name: Preparar kernel 6.12
+        run: |
+          git init -q /tmp/k && cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          export ARCH=arm64 LLVM=1
+          make -s gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig" >/dev/null
+          make -s olddefconfig
+          make -s -j$(nproc) modules_prepare
+      - name: Compilar
+        run: |
+          W=$GITHUB_WORKSPACE
+          compilar() { # pasta, modulo, objetos, flags
+            C=$W/$1; [ -f $C/Makefile ] && cp $C/Makefile /tmp/Makefile.orig || rm -f /tmp/Makefile.orig
+            printf 'LINUXINCLUDE := -I%s/include -I%s/include/uapi $(LINUXINCLUDE)\nccflags-y += %s -I%s/drivers/misc/mediatek/include\nobj-m := %s.o\n%s-y := %s\n' $W $W "$4" $W $2 $2 "$3" > $C/Makefile
+            make -C /tmp/k ARCH=arm64 LLVM=1 M=$C KBUILD_MODPOST_WARN=1 -j$(nproc) modules
+            if [ -f /tmp/Makefile.orig ]; then cp /tmp/Makefile.orig $C/Makefile; else rm $C/Makefile; fi
+          }
+          compilar drivers/soc/mediatek/devapc device-apc-mt6878 devapc-mt6878.o "-I$W/drivers/soc/mediatek/devapc"
+          compilar drivers/misc/mediatek/dcm mt6878_dcm "mt6878_dcm_internal.o mt6878_dcm_autogen.o" "-I$W/drivers/misc/mediatek/dcm/include"
+      - name: Salvar
+        run: |
+          V=drivers/soc/mediatek/devapc; M=drivers/misc/mediatek/dcm
+          git add $V/{devapc-mt6878.c,devapc-mt6878.h,BUILD.bazel,Kconfig} $M/{mt6878_dcm_*.c,BUILD.bazel} $M/include/mt6878_dcm_*.h kernel/kleaf/mgk_64.bzl
+          git diff --cached --quiet && exit 0
+          printf '## devapc e DCM\n- O quê: devapc e DCM do MT6878.\n- Por quê: estão na lista de módulos de boot.\n- Como: fontes do 6.1; no devapc, .remove agora retorna void.\n' >> CHANGELOG-MT6878.md
+          git add CHANGELOG-MT6878.md
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "mt6878: devapc e dcm"
+          git push origin port/clock
