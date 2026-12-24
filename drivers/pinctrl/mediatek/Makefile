@@ -116,3 +116,7 @@ ifneq ($(wildcard $(src)/pinctrl-mt8188.c),)
 obj-$(CONFIG_DEVICE_MODULES_PINCTRL_MT8188)	+= pinctrl-mt8188.o
 endif
 obj-$(CONFIG_DEVICE_MODULES_PINCTRL_MT8195)    += pinctrl-mt8195.o
+
+ifneq ($(wildcard $(src)/pinctrl-mt6878.c),)
+obj-$(CONFIG_PINCTRL_MT6878) += pinctrl-mt6878.o
+endif

@@ -23,3 +23,7 @@ obj-$(CONFIG_DEVICE_MODULES_MTK_DEVAPC) += devapc/
 # obj-$(CONFIG_MTK_DEVMPU) += devmpu/
 obj-$(CONFIG_MTK_MMDVFS) += mmdvfs/
 obj-$(CONFIG_DEVICE_MODULES_MTK_MMSYS_MUTEX) += mtk-mutex.o
+
+ifneq ($(wildcard $(src)/mtk-scpsys-mt6878.c),)
+obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6878.o
+endif

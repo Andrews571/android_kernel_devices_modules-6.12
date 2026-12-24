@@ -1270,6 +1270,8 @@ mgk_64_kleaf_device_modules = [
 ]
 
 mgk_64_kleaf_platform_modules = {
+    "//kernel_device_modules-{}/drivers/soc/mediatek:mtk-scpsys-mt6878".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/pinctrl/mediatek:pinctrl-mt6878".format(kernel_version): "mt6878",
     "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878".format(kernel_version): "mt6878",
     "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-adsp".format(kernel_version): "mt6878",
     "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-bus".format(kernel_version): "mt6878",
@@ -1431,7 +1433,7 @@ mgk_64_kleaf_platform_modules = {
     "//kernel_device_modules-{}/drivers/power/supply:mt6379-chg".format(kernel_version): "mt6858 mt6991 mt6993",
     "//kernel_device_modules-{}/drivers/power/supply:mt6720-div2".format(kernel_version): "mt6858",
     "//kernel_device_modules-{}/drivers/regulator:mt6379-regulator".format(kernel_version): "mt6858 mt6991 mt6993",
-    "//kernel_device_modules-{}/drivers/soc/mediatek:mtk-scpsys-bringup".format(kernel_version): "mt6789 mt6833 mt6855 mt6858 mt6895 mt6886 mt6983 mt6989 mt8192 mt8188 ",
+    "//kernel_device_modules-{}/drivers/soc/mediatek:mtk-scpsys-bringup".format(kernel_version): "mt6878 mt6789 mt6833 mt6855 mt6858 mt6895 mt6886 mt6983 mt6989 mt8192 mt8188 ",
     #"//kernel_device_modules-{}/drivers/soc/mediatek:mtk-scpsys-mt6761".format(kernel_version): "mt6761",
     "//kernel_device_modules-{}/drivers/soc/mediatek:mtk-scpsys-mt6789".format(kernel_version): "mt6789",
     "//kernel_device_modules-{}/drivers/soc/mediatek:mtk-scpsys-mt6833".format(kernel_version): "mt6833",

@@ -6,3 +6,7 @@
 - O quê: Kconfig, Makefile, BUILD.bazel e mgk_64.bzl.
 - Por quê: gerar os módulos de clock do MT6878.
 - Como: entradas copiadas do 6.1 e macro v2 do 6.12.
+## Power domains e pinctrl
+- O quê: scpsys e pinctrl do MT6878.
+- Por quê: próximos blocos básicos depois do clock.
+- Como: fontes do 6.1 sem alteração, mais Makefile, Kconfig e Bazel.
