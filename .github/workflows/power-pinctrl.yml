@@ -1,0 +1,87 @@
+name: Power domains e pinctrl MT6878
+on:
+  push:
+    paths: [.github/workflows/power-pinctrl.yml]
+permissions:
+  contents: write
+jobs:
+  portar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/clock
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+      - name: Copiar e ligar ao build
+        run: |
+          git init -q /tmp/a
+          git -C /tmp/a fetch -q --depth 1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/a checkout -q FETCH_HEAD
+          python3 - <<'P'
+          import re, shutil
+          S, P = 'drivers/soc/mediatek/', 'drivers/pinctrl/mediatek/'
+          for f in [S+'mtk-scpsys-mt6878.c', P+'pinctrl-mt6878.c', P+'pinctrl-mtk-mt6878.h', 'include/dt-bindings/pinctrl/mt6878-pinfunc.h']:
+              shutil.copy('/tmp/a/'+f, f)
+          def edit(path, fn):
+              s = open(path, newline='').read()
+              if 'mt6878.o' in s or 'PINCTRL_MT6878\n' in s.replace('\r', ''): return
+              nl = '\r\n' if '\r\n' in s else '\n'
+              open(path, 'w', newline='').write(fn(s.replace('\r\n', '\n')).replace('\n', nl))
+          def block(obj, sym):
+              return f'\nifneq ($(wildcard $(src)/{obj}.c),)\nobj-$(CONFIG_{sym}) += {obj}.o\nendif\n'
+          edit(S+'Makefile', lambda s: s + block('mtk-scpsys-mt6878', 'DEVICE_MODULES_MTK_SCPSYS'))
+          edit(P+'Makefile', lambda s: s + block('pinctrl-mt6878', 'PINCTRL_MT6878'))
+          k = open('/tmp/a/'+P+'Kconfig').read()
+          k = re.search(r'^config PINCTRL_MT6878\n.*?(?=^config |^end)', k, re.M | re.S).group(0)
+          edit(P+'Kconfig', lambda s: s.replace('config PINCTRL_MT6858\n', k + 'config PINCTRL_MT6858\n', 1))
+          def bazel(path, old, new):
+              s = open(path, newline='').read()
+              if new.strip() in s: return
+              assert old in s, (path, old)
+              open(path, 'w', newline='').write(s.replace(old, new, 1))
+          bazel(S+'BUILD.bazel', 'define_platform_scpsys_ko("mt6858")', 'define_platform_scpsys_ko("mt6858")\ndefine_platform_scpsys_ko("mt6878")')
+          bazel(P+'BUILD.bazel', '"mt6877",', '"mt6877",\n    "mt6878",')
+          m = 'kernel/kleaf/mgk_64.bzl'
+          s = open(m).read()
+          if 'scpsys-mt6878' not in s:
+              new = ''.join(f'    "//kernel_device_modules-{{}}/drivers/{t}".format(kernel_version): "mt6878",\n'
+                            for t in ['soc/mediatek:mtk-scpsys-mt6878', 'pinctrl/mediatek:pinctrl-mt6878'])
+              mark = 'mgk_64_kleaf_platform_modules = {\n'
+              assert mark in s
+              s = s.replace(mark, mark + new, 1)
+              s, n = re.subn(r'(mtk-scpsys-bringup"\.format\(kernel_version\): ")', r'\1mt6878 ', s, count=1)
+              assert n == 1
+              open(m, 'w').write(s)
+          P
+      - name: Preparar kernel 6.12
+        run: |
+          git init -q /tmp/k && cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          export ARCH=arm64 LLVM=1
+          make -s gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig" >/dev/null
+          make -s olddefconfig
+          make -s -j$(nproc) modules_prepare
+      - name: Compilar
+        run: |
+          W=$GITHUB_WORKSPACE
+          compilar() { # pasta, objetos, flags
+            C=$W/$1; cp $C/Makefile /tmp/Makefile.ligado
+            printf 'LINUXINCLUDE := -I%s/include -I%s/include/uapi $(LINUXINCLUDE)\nccflags-y += -I%s %s\nobj-m := %s\n' $W $W $C "$3" "$2" > $C/Makefile
+            make -C /tmp/k ARCH=arm64 LLVM=1 M=$C KBUILD_MODPOST_WARN=1 -j$(nproc) modules
+            cp /tmp/Makefile.ligado $C/Makefile
+          }
+          compilar drivers/soc/mediatek "mtk-scpsys.o mtk-scpsys-bringup.o mtk-scpsys-mt6878.o" "-I$W/drivers/clk/mediatek"
+          compilar drivers/pinctrl/mediatek "mtk-eint.o pinctrl-mt6878.o pinctrl-mtk-common-v2.o pinctrl-paris.o" "-DCONFIG_DEVICE_MODULES_EINT_MTK=1"
+      - name: Salvar
+        run: |
+          git add drivers/soc/mediatek/{mtk-scpsys-mt6878.c,Makefile,BUILD.bazel} drivers/pinctrl/mediatek/{pinctrl-mt6878.c,pinctrl-mtk-mt6878.h,Makefile,Kconfig,BUILD.bazel} include/dt-bindings/pinctrl/mt6878-pinfunc.h kernel/kleaf/mgk_64.bzl
+          git diff --cached --quiet && exit 0
+          printf '## Power domains e pinctrl\n- O quê: scpsys e pinctrl do MT6878.\n- Por quê: próximos blocos básicos depois do clock.\n- Como: fontes do 6.1 sem alteração, mais Makefile, Kconfig e Bazel.\n' >> CHANGELOG-MT6878.md
+          git add CHANGELOG-MT6878.md
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "mt6878: power domains e pinctrl"
+          git push origin port/clock
