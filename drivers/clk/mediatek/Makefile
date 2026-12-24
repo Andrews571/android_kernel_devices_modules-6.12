@@ -402,3 +402,30 @@ endif
 #clk-dbg-mt6899-$(CONFIG_COMMON_CLK_MT6899) += clkdbg-mt6899.o
 #endif
 #endif
+
+ifneq ($(wildcard $(srctree)/$(src)/clk-mt6878.c),)
+obj-$(CONFIG_COMMON_CLK_MT6878) += clk-mt6878.o clk-bringup.o
+obj-$(CONFIG_COMMON_CLK_MT6878_ADSP) += clk-mt6878-adsp.o
+obj-$(CONFIG_COMMON_CLK_MT6878_CAM) += clk-mt6878-cam.o
+obj-$(CONFIG_COMMON_CLK_MT6878_CCU) += clk-mt6878-ccu.o
+obj-$(CONFIG_COMMON_CLK_MT6878_IMG) += clk-mt6878-img.o
+obj-$(CONFIG_COMMON_CLK_MT6878_MMSYS) += clk-mt6878-mmsys.o
+obj-$(CONFIG_COMMON_CLK_MT6878_PERI) += clk-mt6878-peri.o
+obj-$(CONFIG_COMMON_CLK_MT6878_BUS) += clk-mt6878-bus.o
+obj-$(CONFIG_COMMON_CLK_MT6878_MDPSYS) += clk-mt6878-mdpsys.o
+obj-$(CONFIG_COMMON_CLK_MT6878_VLP) += clk-mt6878-vlp.o
+obj-$(CONFIG_COMMON_CLK_MT6878_VCODEC) += clk-mt6878-vcodec.o
+endif
+
+ifneq ($(wildcard $(srctree)/$(src)/clk-mt6878.c),)
+obj-$(CONFIG_COMMON_CLK_MT6878) += clk-chk-mt6878.o
+clk-chk-mt6878-$(CONFIG_COMMON_CLK_MT6878) += clkchk-mt6878.o
+obj-$(CONFIG_COMMON_CLK_MT6878) += clk-fmeter-mt6878.o
+obj-$(CONFIG_COMMON_CLK_MT6878) += pd-chk-mt6878.o
+pd-chk-mt6878-$(CONFIG_COMMON_CLK_MT6878) += mtk-pd-chk-mt6878.o
+ifeq ($(CONFIG_DEBUG_FS), y)
+obj-$(CONFIG_COMMON_CLK_MT6878) += clk-dbg-mt6878.o
+clk-dbg-mt6878-$(CONFIG_COMMON_CLK_MT6878) += clkdbg-mt6878.o
+endif
+endif
+

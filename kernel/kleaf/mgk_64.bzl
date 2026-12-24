@@ -1270,8 +1270,23 @@ mgk_64_kleaf_device_modules = [
 ]
 
 mgk_64_kleaf_platform_modules = {
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-adsp".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-bus".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-cam".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-ccu".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-img".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-mdpsys".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-mmsys".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-peri".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-vcodec".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6878-vlp".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-chk-mt6878".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-dbg-mt6878".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-fmeter-mt6878".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:pd-chk-mt6878".format(kernel_version): "mt6878",
     # keep sorted
-    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-bringup".format(kernel_version): "mt6781 mt6789 mt6833 mt6855 mt6858 mt6895 mt6897 mt6886 mt6893 mt6983 mt6989 mt8192 mt8188 mt6899 mt6993",
+    "//kernel_device_modules-{}/drivers/clk/mediatek:clk-bringup".format(kernel_version): "mt6878 mt6781 mt6789 mt6833 mt6855 mt6858 mt6895 mt6897 mt6886 mt6893 mt6983 mt6989 mt8192 mt8188 mt6899 mt6993",
     "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6858".format(kernel_version): "mt6858",
     "//kernel_device_modules-{}/drivers/clk/mediatek:clk-mt6858-cg".format(kernel_version): "mt6858",
     "//kernel_device_modules-{}/drivers/clk/mediatek:clk-chk-mt6858".format(kernel_version): "mt6858",
