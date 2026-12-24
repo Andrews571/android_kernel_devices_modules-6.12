@@ -1,0 +1,77 @@
+name: Ligar clock MT6878 ao build
+on:
+  push:
+    paths: [.github/workflows/ligar-clock.yml]
+permissions:
+  contents: write
+jobs:
+  ligar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/clock
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+      - name: Ligar ao build
+        run: |
+          git init -q /tmp/a
+          git -C /tmp/a fetch -q --depth 1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/a checkout -q FETCH_HEAD
+          cat > /tmp/ligar.sh <<'FIM'
+          # uso: (na raiz do repo 6.12) ligar.sh <repo 6.1>
+          set -e
+          A=$1/drivers/clk/mediatek; B=drivers/clk/mediatek
+          grep -q 'config COMMON_CLK_MT6878$' $B/Kconfig && exit 0
+          awk '/^config /{p=($2 ~ /^COMMON_CLK_MT6878/)} /^end/{p=0} p' $A/Kconfig > /tmp/kc
+          sed -i '$ { /^endmenu/d }' $B/Kconfig; { cat /tmp/kc; echo endmenu; } >> $B/Kconfig
+          { echo; awk '/^ifneq .*clk-mt6878\.c/{p=1;d=0} p{print; if(/^if/)d++; if(/^endif/){d--; if(!d){p=0; print ""}}}' $A/Makefile; } >> $B/Makefile
+          { echo 'define_v2_platform_clkmgr_ko("mt6878", None)'; for s in adsp bus cam ccu img mdpsys mmsys peri vcodec vlp; do echo "define_v2_platform_clkmgr_ko(\"mt6878\", \"$s\")"; done; } >> $B/BUILD.bazel
+          python3 - <<'P'
+          p='kernel/kleaf/mgk_64.bzl'; s=open(p).read()
+          names=['clk-mt6878']+['clk-mt6878-'+x for x in 'adsp bus cam ccu img mdpsys mmsys peri vcodec vlp'.split()]+[x+'-mt6878' for x in ['clk-chk','clk-dbg','clk-fmeter','pd-chk']]
+          new=''.join('    "//kernel_device_modules-{}/drivers/clk/mediatek:%s".format(kernel_version): "mt6878",\n'%n for n in names)
+          mark='mgk_64_kleaf_platform_modules = {\n'; assert mark in s
+          s=s.replace(mark,mark+new,1)
+          import re
+          s=re.sub(r'(drivers/clk/mediatek:clk-bringup"\.format\(kernel_version\): ")',r'\1mt6878 ',s,1)
+          open(p,'w').write(s)
+          P
+          FIM
+          bash /tmp/ligar.sh /tmp/a
+      - name: Preparar kernel 6.12
+        run: |
+          git init -q /tmp/k && cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          export ARCH=arm64 LLVM=1
+          make -s gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig" >/dev/null
+          make -s olddefconfig
+          make -s -j$(nproc) modules_prepare
+      - name: Gerar módulos
+        run: |
+          W=$GITHUB_WORKSPACE; C=$W/drivers/clk/mediatek
+          {
+            echo "ccflags-y += -I$W/include -I$C -I$W/drivers/misc/mediatek/include -I$W/drivers/misc/mediatek/vcp/include"
+            echo 'obj-m += clk-common.o clk-bringup.o clk-chk-mt6878.o clk-fmeter-mt6878.o clk-dbg-mt6878.o pd-chk-mt6878.o'
+            echo 'clk-common-y := clk-mtk.o clk-pll.o clk-gate.o clk-mux.o clkchk.o clk-fmeter.o mtk-pd-chk.o clkdbg.o'
+            echo 'clk-chk-mt6878-y := clkchk-mt6878.o'
+            echo 'clk-dbg-mt6878-y := clkdbg-mt6878.o'
+            echo 'pd-chk-mt6878-y := mtk-pd-chk-mt6878.o'
+            echo "obj-m += $(cd $C; ls clk-mt6878*.c | sed 's/c$/o/' | tr '\n' ' ')"
+          } > /tmp/Kb
+          cp $C/Makefile /tmp/Makefile.ligado
+          cp /tmp/Kb $C/Makefile
+          make -C /tmp/k ARCH=arm64 LLVM=1 M=$C KBUILD_MODPOST_WARN=1 -j$(nproc) modules
+          cp /tmp/Makefile.ligado $C/Makefile
+      - name: Salvar
+        run: |
+          git diff --quiet && exit 0
+          printf '## Clock ligado ao build\n- O quê: Kconfig, Makefile, BUILD.bazel e mgk_64.bzl.\n- Por quê: gerar os módulos de clock do MT6878.\n- Como: entradas copiadas do 6.1 e macro v2 do 6.12.\n' >> CHANGELOG-MT6878.md
+          git add CHANGELOG-MT6878.md drivers/clk/mediatek/{Kconfig,Makefile,BUILD.bazel} kernel/kleaf/mgk_64.bzl
+          git status --short
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "clk: mt6878: ligar ao build"
+          git push origin port/clock
