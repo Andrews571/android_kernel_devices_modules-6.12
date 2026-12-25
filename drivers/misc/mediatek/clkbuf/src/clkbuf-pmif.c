@@ -701,7 +701,15 @@ static struct match_pmif mt6993_match_pmif = {
 	.parse_dts = &pmif_parse_dts_v2,
 };
 
+static struct match_pmif mt6878_match_pmif = {
+	.name = "mediatek,mt6878-spmi",
+	.hdlr = &pmif_hdlr_v2,
+	.init = &pmif_init_v1,
+	.parse_dts = &pmif_parse_dts_v1,
+};
+
 static struct match_pmif *matches_pmif[] = {
+	&mt6878_match_pmif,
 	&mt6761_match_pmif,
 	&mt6765_match_pmif,
 	&mt6768_match_pmif,

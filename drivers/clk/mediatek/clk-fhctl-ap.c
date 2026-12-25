@@ -433,7 +433,14 @@ static struct match mt6993_match = {
 	.hdlr = &ap_hdlr_v1,
 	.init = &ap_init_v1,
 };
+static struct match mt6878_match = {
+	.name = "mediatek,mt6878-fhctl",
+	.hdlr = &ap_hdlr_v1,
+	.init = &ap_init_v1,
+};
+
 static struct match *matches[] = {
+	&mt6878_match,
 	&mt6768_match,
 	&mt6853_match,
 	&mt6855_match,

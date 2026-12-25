@@ -524,7 +524,29 @@ static struct match mt6991_match = {
 };
 /*mt6991 end*/
 
+static struct id_map map_6878[] = {
+	{"top1", 1000},
+	{}
+};
+
+struct hdlr_data_v1 hdlr_data_6878 = {
+	.reg_tr = NULL,
+	.map = map_6878,
+};
+
+static struct fh_hdlr mcupm_hdlr_6878 = {
+	.ops = &mcupm_ops_v1,
+	.data = &hdlr_data_6878,
+};
+
+static struct match mt6878_match = {
+	.name = "mediatek,mt6878-fhctl",
+	.hdlr = &mcupm_hdlr_6878,
+	.init = &mcupm_init_v1,
+};
+
 static struct match *matches[] = {
+	&mt6878_match,
 	&mt6853_match,
 	&mt6855_match,
 	&mt6858_match,

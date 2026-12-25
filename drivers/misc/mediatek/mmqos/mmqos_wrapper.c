@@ -264,7 +264,16 @@ s32 get_virtual_port(enum virtual_source_id id)
 	}
 }
 EXPORT_SYMBOL_GPL(get_virtual_port);
+static struct wrapper_data wrapper_data_mt6878 = {
+	.max_ostd = 30,
+	.icc_dst_id = SLAVE_COMMON(0),
+};
+
 static const struct of_device_id of_mmqos_wrapper_match_tbl[] = {
+	{
+		.compatible = "mediatek,mt6878-mmqos-wrapper",
+		.data = &wrapper_data_mt6878,
+	},
 	{
 		.compatible = "mediatek,mt6983-mmqos-wrapper",
 		.data = &wrapper_data_mt6983,

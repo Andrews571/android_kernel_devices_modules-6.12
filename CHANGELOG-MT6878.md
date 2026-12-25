@@ -34,3 +34,7 @@
 - O quê: mt6878.dts e includes.
 - Por quê: descreve o chip e ativa os drivers.
 - Como: copiados do 6.1 só os arquivos ausentes no 6.12.
+## LVTS, clkbuf, FHCTL, SPMI, mmqos-wrapper, vtskin
+- O quê: dados MT6878.
+- Por quê: temperatura, clock e energia.
+- Como: blocos copiados do 6.1; vtskin usa dados do MT6985.
