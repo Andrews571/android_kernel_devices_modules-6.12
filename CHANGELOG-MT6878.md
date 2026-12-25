@@ -18,3 +18,7 @@
 - O quê: drivers MT6878 dos três.
 - Por quê: estão na lista de módulos de boot.
 - Como: fontes do 6.1; trocado header EMI no mmqos e removido const inútil no mdp.
+## SMI
+- O quê: tabelas MT6878 em mtk-smi.c.
+- Por quê: o SMI está na base de memória e multimídia.
+- Como: blocos copiados do 6.1 sem alterar valores.
