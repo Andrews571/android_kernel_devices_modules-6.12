@@ -1,0 +1,75 @@
+name: IOMMU MT6878
+on:
+  push:
+    paths: [.github/workflows/iommu.yml]
+permissions:
+  contents: write
+jobs:
+  portar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/clock
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+      - name: Copiar e ligar ao build
+        run: |
+          git init -q /tmp/a
+          git -C /tmp/a fetch -q --depth 1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/a checkout -q FETCH_HEAD
+          python3 - <<'P'
+          import re
+          F, H = 'drivers/iommu/mtk_iommu.c', 'drivers/iommu/mtk_iommu.h'
+          a = open('/tmp/a/'+F).read()
+          s, h = open(F).read(), open(H).read()
+          if 'mt6878' not in s:
+              def bloco(tipo, nome):
+                  m = re.findall(r'^static const struct %s %s(?:\[\])? = \{.*?^\};\n' % (tipo, nome), a, re.M | re.S)
+                  assert len(m) == 1, nome
+                  return m[0]
+              def antes(padrao, texto):
+                  global s
+                  m = re.search(padrao, s, re.M)
+                  assert m, padrao
+                  s = s[:m.start()] + texto + s[m.start():]
+              antes(r'^static const struct mtk_iommu_iova_region mt6858_multi_dom_mm',
+                    ''.join(bloco('mtk_iommu_iova_region', 'mt6878_multi_dom_' + x) + '\n' for x in ('mm', 'apu')))
+              antes(r'^static const struct mtk_iommu_plat_data mt6858_data_disp',
+                    ''.join(bloco('mtk_iommu_plat_data', 'mt6878_data_' + x) + '\n' for x in ('disp', 'apu0')))
+              antes(r'^\t\{ *\.compatible = "mediatek,mt6858-',
+                    '\t{ .compatible = "mediatek,mt6878-apu-iommu0", .data = &mt6878_data_apu0},\n'
+                    '\t{ .compatible = "mediatek,mt6878-disp-iommu", .data = &mt6878_data_disp},\n')
+              assert 'M4U_MT6877,\n' in h
+              h = h.replace('M4U_MT6877,\n', 'M4U_MT6877,\n\tM4U_MT6878,\n', 1)
+              open(F, 'w').write(s)
+              open(H, 'w').write(h)
+          P
+      - name: Preparar kernel 6.12
+        run: |
+          git init -q /tmp/k && cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          export ARCH=arm64 LLVM=1
+          make -s gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig" >/dev/null
+          make -s olddefconfig
+          make -s -j$(nproc) modules_prepare
+      - name: Compilar
+        run: |
+          W=$GITHUB_WORKSPACE; C=$W/drivers/iommu; M=$W/drivers/misc/mediatek
+          F="-Wno-undef -Wno-unused-variable -DCONFIG_DEVICE_MODULES_MTK_IOMMU=1 -DCONFIG_DEVICE_MODULES_MTK_SMI=1 -I$W/drivers/memory -I$W/drivers/clk/mediatek"
+          for d in include iommu smi mminfra mmdvfs; do F="$F -I$M/$d"; done
+          printf 'LINUXINCLUDE := -I%s/include -I%s/include/uapi $(LINUXINCLUDE)\nccflags-y += -I%s %s\nobj-m := mtk_iommu.o\n' $W $W $C "$F" > $C/Makefile
+          make -C /tmp/k ARCH=arm64 LLVM=1 M=$C KBUILD_MODPOST_WARN=1 -j$(nproc) modules
+          rm $C/Makefile
+      - name: Salvar
+        run: |
+          git add drivers/iommu/mtk_iommu.c drivers/iommu/mtk_iommu.h
+          git diff --cached --quiet && exit 0
+          printf '## IOMMU\n- O quê: dados MT6878 em mtk_iommu.c/.h.\n- Por quê: controla o acesso dos blocos do chip à memória.\n- Como: blocos copiados do 6.1 sem alterar valores.\n' >> CHANGELOG-MT6878.md
+          git add CHANGELOG-MT6878.md
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "iommu: mtk_iommu: adicionar MT6878"
+          git push origin port/clock
