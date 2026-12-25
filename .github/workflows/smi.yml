@@ -1,0 +1,74 @@
+name: SMI MT6878
+on:
+  push:
+    paths: [.github/workflows/smi.yml]
+permissions:
+  contents: write
+jobs:
+  portar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/clock
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+      - name: Copiar e ligar ao build
+        run: |
+          git init -q /tmp/a
+          git -C /tmp/a fetch -q --depth 1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/a checkout -q FETCH_HEAD
+          python3 - <<'P'
+          import re
+          F = 'drivers/memory/mtk-smi.c'
+          a = open('/tmp/a/'+F).read()
+          s = open(F).read()
+          if 'mt6878' not in s:
+              def bloco(nome):
+                  m = re.findall(r'^static [^\n;]*(?:\n)?' + nome + r'\b[^\n;=]*= \{.*?^\};\n', a, re.M | re.S)
+                  assert len(m) == 1, nome
+                  return m[0]
+              def antes(marca, texto):
+                  global s
+                  i = s.index(marca)
+                  i = s.rfind('\nstatic ', 0, i + 1) + 1 if not marca.startswith('static') else i
+                  s = s[:i] + texto + s[i:]
+              def larb(x): return bloco('mtk_smi_larb_mt6878' + x)
+              antes('mtk_smi_larb_mt6858_cmd_group[', ''.join(larb(x)+'\n' for x in ('_cmd_group','_bw_thrt_en','_bwl','_misc','')))
+              antes('mtk_smi_common_mt6858_bwl[', ''.join(bloco('mtk_smi_common_mt6878'+x)+'\n' for x in ('_bwl','_misc','')))
+              for tipo, var in (('larb', 'mtk_smi_larb_mt6878'), ('common', 'mtk_smi_common_mt6878')):
+                  novo = '\t{\n\t\t.compatible = "mediatek,mt6878-smi-%s",\n\t\t.data = &%s,\n\t},\n' % (tipo, var)
+                  m = re.search(r'\t\{\s*\.compatible = "mediatek,mt6858-smi-%s",' % tipo, s)
+                  assert m, tipo
+                  s = s[:m.start()] + novo + s[m.start():]
+              open(F, 'w').write(s)
+          P
+      - name: Preparar kernel 6.12
+        run: |
+          git init -q /tmp/k && cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          export ARCH=arm64 LLVM=1
+          make -s gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig" >/dev/null
+          make -s olddefconfig
+          make -s -j$(nproc) modules_prepare
+      - name: Compilar
+        run: |
+          W=$GITHUB_WORKSPACE; C=$W/drivers/memory; M=$W/drivers/misc/mediatek
+          F="-DCONFIG_DEVICE_MODULES_MTK_SMI=1 -I$M/include -I$W/drivers/clk/mediatek"
+          for d in smi mmdvfs cmdq/mailbox mtk-interconnect mminfra; do F="$F -I$M/$d"; done
+          cp $C/Makefile /tmp/Makefile.orig
+          printf 'LINUXINCLUDE := -I%s/include -I%s/include/uapi $(LINUXINCLUDE)\nccflags-y += -I%s %s\nobj-m := mtk-smi.o\n' $W $W $C "$F" > $C/Makefile
+          make -C /tmp/k ARCH=arm64 LLVM=1 M=$C KBUILD_MODPOST_WARN=1 -j$(nproc) modules
+          cp /tmp/Makefile.orig $C/Makefile
+      - name: Salvar
+        run: |
+          git add drivers/memory/mtk-smi.c
+          git diff --cached --quiet && exit 0
+          printf '## SMI\n- O quê: tabelas MT6878 em mtk-smi.c.\n- Por quê: o SMI está na base de memória e multimídia.\n- Como: blocos copiados do 6.1 sem alterar valores.\n' >> CHANGELOG-MT6878.md
+          git add CHANGELOG-MT6878.md
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "memory: mtk-smi: adicionar MT6878"
+          git push origin port/clock
