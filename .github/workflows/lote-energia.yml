@@ -1,0 +1,154 @@
+name: Temperatura, clock e energia MT6878
+on:
+  push:
+    paths: [.github/workflows/lote-energia.yml]
+permissions:
+  contents: write
+jobs:
+  portar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/clock
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+      - name: Copiar e ligar ao build
+        run: |
+          git init -q /tmp/a
+          git -C /tmp/a fetch -q --depth 1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/a checkout -q FETCH_HEAD
+          cat > /tmp/port.py <<'FIM'
+          import re
+          A = '/tmp/a/drivers/'
+          C, S, M, K = 'clk/mediatek/', 'spmi/', 'misc/mediatek/', 'misc/mediatek/clkbuf/src/'
+          FILES = [C+'clk-fhctl.c', C+'clk-fhctl-ap.c', C+'clk-fhctl-gpueb.c', C+'clk-fhctl-mcupm.c', C+'clk-fhctl-pll.c',
+                   S+'spmi-mtk-mpu.c', S+'spmi-mtk-pmif-core.c', S+'spmi-mtk-debug.c', K+'clkbuf-ctrl.c', K+'clkbuf-pmif.c',
+                   M+'mmqos/mmqos_wrapper.c', 'thermal/mediatek/vtskin_temp.c', 'thermal/mediatek/soc_temp_lvts.c']
+          
+          def blocos(txt):
+              """(inicio, fim, texto) de cada declaracao de nivel zero"""
+              lin, i, out = txt.split('\n'), 0, []
+              while i < len(lin):
+                  l = lin[i]
+                  if not l or l[0] in ' \t/*}' or l.startswith(' *'):
+                      i += 1; continue
+                  j = i
+                  if l.startswith('#'):
+                      while lin[j].endswith('\\'): j += 1
+                  else:
+                      while j < len(lin) and not (lin[j].startswith('}') or (lin[j].rstrip().endswith(';') and '{' not in '\n'.join(lin[i:j+1]))): j += 1
+                  out.append((i, j, '\n'.join(lin[i:j+1]))); i = j + 1
+              return out
+          
+          def nome(b):
+              cab = re.split(r'[=({\[]', b)[0] if not b.startswith('#') else b.split('\n')[0]
+              if b.startswith('#define'): return b.split()[1].split('(')[0]
+              if re.match(r'^[^={]*\(', b): cab = b[:b.index('(')]
+              w = re.findall(r'\w+', cab)
+              return w[-1] if w else ''
+          
+          def entradas(b):
+              """entradas de tabela que citam 6878 dentro de um bloco"""
+              achou = []
+              for comp, data in re.findall(r'\.compatible\s*=\s*"(mediatek,mt6878[^"]*)"\s*(?:,\s*\.data\s*=\s*([^,\n}]+))?', b):
+                  d = '\n\t\t.data = %s,' % data.strip() if data.strip() else ''
+                  achou.append('\t{\n\t\t.compatible = "%s",%s\n\t},\n' % (comp, d))
+              achou += re.findall(r'^\t&\w*6878\w*,\n', b + '\n', re.M)
+              return achou
+          
+          for f in FILES:
+              a = open(A + f).read()
+              bruto = open('drivers/' + f, newline='').read()
+              nl = '\r\n' if '\r\n' in bruto else '\n'
+              s = bruto.replace('\r\n', '\n')
+              if '6878' in s:
+                  print('ja tem', f); continue
+              novos, tabelas = [], []
+              for _, _, b in blocos(a):
+                  n = nome(b)
+                  if '6878' in n:
+                      novos.append(b)
+                  elif '6878' in b and b.rstrip().endswith('};'):
+                      e = entradas(b)
+                      if e: tabelas.append((n, e))
+              primeira = None
+              for n, e in tabelas:
+                  alvo = [x for x in blocos(s) if nome(x[2]) == n and x[2].rstrip().endswith('};')]
+                  assert len(alvo) == 1, (f, n, len(alvo))
+                  linhas = s.split('\n'); i = alvo[0][0]
+                  primeira = i if primeira is None else min(primeira, i)
+                  linhas[i+1:i+1] = ''.join(e).rstrip('\n').split('\n')
+                  s = '\n'.join(linhas)
+              if f.endswith('spmi-mtk-debug.c'):
+                  alvo = re.search(r'^(\t+)\} else if \(of_device_is_compatible\(ctrl->dev\.parent->of_node,', s, re.M)
+                  ramo = re.search(r'\} else if \(of_device_is_compatible\(ctrl->dev\.parent->of_node,\s*"mediatek,mt6878-spmi"\)\) \{\n(.*?)(?=\t+\})', a, re.S)
+                  assert alvo and ramo, f
+                  t = alvo.group(1)
+                  s = s[:alvo.start()] + t + '} else if (of_device_is_compatible(ctrl->dev.parent->of_node,\n' + t + '\t\t\t\t    "mediatek,mt6878-spmi")) {\n' + ramo.group(1) + s[alvo.start():]
+              if novos:
+                  linhas = s.split('\n')
+                  if primeira is None:
+                      primeira = [x for x in blocos(s) if 'of_device_id' in x[2]][0][0]
+                  linhas[primeira:primeira] = '\n\n'.join(novos).split('\n') + ['']
+                  s = '\n'.join(linhas)
+              assert '6878' in s, f
+              open('drivers/' + f, 'w', newline='').write(s.replace('\n', nl))
+              print(f, len(novos), 'blocos,', len(tabelas), 'tabelas')
+          
+          # vtskin: o MT6878 reaproveita os dados do MT6985, ausentes no 6.12
+          f = 'thermal/mediatek/vtskin_temp.c'
+          s = open('drivers/' + f, newline='').read()
+          if 'mt6985_vtskin_data = {' not in s:
+              nl = '\r\n' if '\r\n' in s else '\n'
+              a = open(A + f).read()
+              pedacos = [b for _, _, b in blocos(a) if re.search(r'mt6985_vtskin|MT6985_VTSKIN', b) and 'of_device_id' not in b]
+              assert len(pedacos) >= 3, pedacos
+              marca = 'static const struct of_device_id'
+              s = s.replace(marca, ('\n\n'.join(pedacos) + '\n\n').replace('\n', nl) + marca, 1)
+              open('drivers/' + f, 'w', newline='').write(s)
+              print('vtskin: dados mt6985', len(pedacos))
+          FIM
+          python3 /tmp/port.py
+      - name: Preparar kernel 6.12
+        run: |
+          git init -q /tmp/k && cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          export ARCH=arm64 LLVM=1
+          make -s gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig" >/dev/null
+          make -s olddefconfig
+          make -s -j$(nproc) modules_prepare
+      - name: Compilar
+        run: |
+          cat > /tmp/comp.sh <<'FIM'
+          W=$PWD; M=$W/drivers/misc/mediatek
+          F="-Wno-undef -Wno-unused-variable -I$W/drivers/clk/mediatek -I$W/drivers/spmi -I$W/drivers/thermal/mediatek"
+          for d in include mmqos clkbuf/inc clkbuf/src smi mmdvfs mtk-interconnect; do F="$F -I$M/$d"; done
+          F="$F -I$M/clkbuf -I$M/gpueb -I$M/include/mt-plat -I$M/aee -I$W/drivers/thermal -I$M/mcupm/include -I$M/mcupm/include/mt6858 -DCONFIG_INTERCONNECT_MTK_MMQOS_COMMON=1 -DCONFIG_MTK_AEE_AED=1 -DCONFIG_MTK_AEE_FEATURE=1 -I$W/drivers/gpu/mediatek/gpueb/include -I${KDIR:-/tmp/k}/drivers/thermal"
+          um() { C=$W/$1; shift; [ -f $C/Makefile ] && cp $C/Makefile /tmp/mk.orig || rm -f /tmp/mk.orig
+            { printf 'LINUXINCLUDE := -I%s/include -I%s/include/uapi $(LINUXINCLUDE)\nccflags-y += -I%s %s\n' $W $W $C "$F"; echo "obj-m := $*"; } > $C/Makefile
+            make -C ${KDIR:-/tmp/k} ARCH=arm64 LLVM=1 M=$C -k -j$(nproc) $* > /tmp/um.log 2>&1; rc=$?
+            if [ -f /tmp/mk.orig ]; then cp /tmp/mk.orig $C/Makefile; else rm $C/Makefile; fi
+            echo "$C rc=$rc"; [ $rc = 0 ] || { grep -E 'error:|ERROR' /tmp/um.log | sed "s|$W/||" | head -6; FALHA=1; }; }
+          FALHA=0
+          um drivers/clk/mediatek clk-fhctl.o clk-fhctl-ap.o clk-fhctl-gpueb.o clk-fhctl-mcupm.o clk-fhctl-pll.o
+          um drivers/spmi spmi-mtk-mpu.o spmi-mtk-pmif-core.o spmi-mtk-debug.o
+          um drivers/misc/mediatek/clkbuf/src clkbuf-ctrl.o clkbuf-pmif.o
+          um drivers/misc/mediatek/mmqos mmqos_wrapper.o
+          um drivers/thermal/mediatek vtskin_temp.o soc_temp_lvts.o
+          exit $FALHA
+          FIM
+          bash /tmp/comp.sh
+      - name: Salvar
+        run: |
+          git add -u drivers
+          git diff --cached --quiet && exit 0
+          git diff --cached --stat
+          printf '## LVTS, clkbuf, FHCTL, SPMI, mmqos-wrapper, vtskin\n- O quê: dados MT6878.\n- Por quê: temperatura, clock e energia.\n- Como: blocos copiados do 6.1; vtskin usa dados do MT6985.\n' >> CHANGELOG-MT6878.md
+          git add CHANGELOG-MT6878.md
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "mt6878: temperatura, clock e energia"
+          git push origin port/clock
