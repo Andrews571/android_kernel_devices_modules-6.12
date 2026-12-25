@@ -30,3 +30,7 @@
 - O quê: portas e dados MT6878.
 - Por quê: identifica o bloco que causou falha de memória.
 - Como: blocos copiados do 6.1 sem alterar valores.
+## Device tree
+- O quê: mt6878.dts e includes.
+- Por quê: descreve o chip e ativa os drivers.
+- Como: copiados do 6.1 só os arquivos ausentes no 6.12.
