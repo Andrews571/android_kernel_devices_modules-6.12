@@ -1,0 +1,89 @@
+name: MMQoS, CMDQ e MDP MT6878
+on:
+  push:
+    paths: [.github/workflows/mmqos-cmdq-mdp.yml]
+permissions:
+  contents: write
+jobs:
+  portar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/clock
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+      - name: Copiar e ligar ao build
+        run: |
+          git init -q /tmp/a
+          git -C /tmp/a fetch -q --depth 1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/a checkout -q FETCH_HEAD
+          python3 - <<'P'
+          import re, shutil
+          I, C, D = 'drivers/interconnect/mediatek/', 'drivers/misc/mediatek/cmdq/mailbox/', 'drivers/misc/mediatek/mdp/'
+          for f in [I+'mmqos-mt6878.c', C+'cmdq-platform-mt6878.c', D+'mdp_mt6878.c', D+'mdp_base_mt6878.h', D+'mdp_engine_mt6878.h',
+                    'include/dt-bindings/memory/mt6878-larb-port.h', 'include/dt-bindings/gce/mt6878-gce.h']:
+              shutil.copy('/tmp/a/'+f, f)
+          def sub(path, old, new):
+              s = open(path, newline='').read()
+              assert old in s, (path, old)
+              open(path, 'w', newline='').write(s.replace(old, new, 1))
+          # 6.12: header EMI mudou de nome
+          sub(I+'mmqos-mt6878.c', 'mtk,mt6873-emi.h', 'mtk,emi.h')
+          # 6.12: "const" no tipo de retorno virou erro
+          sub(D+'mdp_mt6878.c', 'const char **const mdp_get_engine_group_name', 'const char **mdp_get_engine_group_name')
+          def plataforma(path, lista):
+              s = open(path, newline='').read()
+              bloco = re.search(lista + r' = \[.*?\]', s, re.S).group(0)
+              if 'mt6878' in bloco: return
+              novo, n = re.subn(r'( +)"mt6858",(\r?\n)', r'\g<0>\1"mt6878",\2', bloco)
+              assert n == 1, path
+              open(path, 'w', newline='').write(s.replace(bloco, novo, 1))
+          plataforma(I+'BUILD.bazel', 'PLATFORMS')
+          plataforma(D+'BUILD.bazel', 'platforms')
+          m = 'kernel/kleaf/mgk_64.bzl'
+          s = open(m).read()
+          if 'mmqos-mt6878' not in s:
+              new = ''.join(f'    "//kernel_device_modules-{{}}/drivers/{t}".format(kernel_version): "mt6878",\n'
+                            for t in ['interconnect/mediatek:mmqos-mt6878', 'misc/mediatek/cmdq/mailbox:cmdq-platform-mt6878', 'misc/mediatek/mdp:mdp_drv_mt6878'])
+              mark = 'mgk_64_kleaf_platform_modules = {\n'
+              assert mark in s
+              open(m, 'w').write(s.replace(mark, mark + new, 1))
+          P
+      - name: Preparar kernel 6.12
+        run: |
+          git init -q /tmp/k && cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          export ARCH=arm64 LLVM=1
+          make -s gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig" >/dev/null
+          make -s olddefconfig
+          make -s -j$(nproc) modules_prepare
+      - name: Compilar
+        run: |
+          W=$GITHUB_WORKSPACE; M=$W/drivers/misc/mediatek
+          F="-DCONFIG_MTK_CMDQ_MBOX_EXT=1 -DCONFIG_DEVICE_MODULES_MTK_SMI=1 -I$M/include"
+          for d in smi mmdvfs mmqos cmdq/mailbox mdp iommu mtk-interconnect; do F="$F -I$M/$d"; done
+          F="$F -I$W/drivers/clk/mediatek -I$W/drivers/soc/mediatek"
+          compilar() { # pasta, modulo, objeto
+            C=$W/$1; cp $C/Makefile /tmp/Makefile.orig
+            printf 'LINUXINCLUDE := -I%s/include -I%s/include/uapi $(LINUXINCLUDE)\nccflags-y += -I%s %s\nobj-m := %s.o\n' $W $W $C "$F" $2 > $C/Makefile
+            [ $2.o = $3 ] || echo "$2-y := $3" >> $C/Makefile
+            make -C /tmp/k ARCH=arm64 LLVM=1 M=$C KBUILD_MODPOST_WARN=1 -j$(nproc) modules
+            cp /tmp/Makefile.orig $C/Makefile
+          }
+          compilar drivers/interconnect/mediatek mmqos-mt6878 mmqos-mt6878.o
+          compilar drivers/misc/mediatek/cmdq/mailbox cmdq-platform-mt6878 cmdq-platform-mt6878.o
+          compilar drivers/misc/mediatek/mdp mdp_drv_mt6878 mdp_mt6878.o
+      - name: Salvar
+        run: |
+          M=drivers/misc/mediatek
+          git add drivers/interconnect/mediatek/{mmqos-mt6878.c,BUILD.bazel} $M/cmdq/mailbox/cmdq-platform-mt6878.c $M/mdp/{mdp_mt6878.c,mdp_base_mt6878.h,mdp_engine_mt6878.h,BUILD.bazel} include/dt-bindings/{memory/mt6878-larb-port.h,gce/mt6878-gce.h} kernel/kleaf/mgk_64.bzl
+          git diff --cached --quiet && exit 0
+          printf '## MMQoS, CMDQ e MDP\n- O quê: drivers MT6878 dos três.\n- Por quê: estão na lista de módulos de boot.\n- Como: fontes do 6.1; trocado header EMI no mmqos e removido const inútil no mdp.\n' >> CHANGELOG-MT6878.md
+          git add CHANGELOG-MT6878.md
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "mt6878: mmqos, cmdq e mdp"
+          git push origin port/clock
