@@ -1270,6 +1270,9 @@ mgk_64_kleaf_device_modules = [
 ]
 
 mgk_64_kleaf_platform_modules = {
+    "//kernel_device_modules-{}/drivers/interconnect/mediatek:mmqos-mt6878".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/misc/mediatek/cmdq/mailbox:cmdq-platform-mt6878".format(kernel_version): "mt6878",
+    "//kernel_device_modules-{}/drivers/misc/mediatek/mdp:mdp_drv_mt6878".format(kernel_version): "mt6878",
     "//kernel_device_modules-{}/drivers/soc/mediatek/devapc:device-apc-mt6878".format(kernel_version): "mt6878",
     "//kernel_device_modules-{}/drivers/misc/mediatek/dcm:mt6878_dcm".format(kernel_version): "mt6878",
     "//kernel_device_modules-{}/drivers/soc/mediatek:mtk-scpsys-mt6878".format(kernel_version): "mt6878",

@@ -141,6 +141,7 @@ platforms_need_secure = [
 
 platforms = [
     "mt6858",
+    "mt6878",
     "mt6886",
     "mt6895",
     "mt6897",

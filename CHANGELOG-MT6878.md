@@ -14,3 +14,7 @@
 - O quê: devapc e DCM do MT6878.
 - Por quê: estão na lista de módulos de boot.
 - Como: fontes do 6.1; no devapc, .remove agora retorna void.
+## MMQoS, CMDQ e MDP
+- O quê: drivers MT6878 dos três.
+- Por quê: estão na lista de módulos de boot.
+- Como: fontes do 6.1; trocado header EMI no mmqos e removido const inútil no mdp.
