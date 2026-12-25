@@ -394,6 +394,23 @@ static const struct mtk_iommu_iova_region mt6855_multi_dom[] = {
  * 3.VDO_UP:         0x1_1000_0000~0x1_6FFF_FFFF(1.5GB)
  * 4.VDEC:           0x1_7000_0000~0x1_FFFF_FFFF(2.25GB)
  */
+static const struct mtk_iommu_iova_region mt6878_multi_dom_mm[] = {
+	{ .iova_base = SZ_4K, .size = (SZ_4G * 4 - SZ_4K), .type = NORMAL},	/* 0.NORMAL */
+	{ .iova_base = 0x106000000ULL, .size = SZ_32M, .type = NORMAL},		/* 1.LK_RESV:32MB */
+	{ .iova_base = 0x108000000ULL, .size = SZ_64M, .type = PROTECTED},	/* 2.CCU0:64MB */
+	{ .iova_base = 0x10C000000ULL, .size = SZ_64M, .type = PROTECTED},	/* 3.CCU1:64MB */
+	{ .iova_base = 0x110000000ULL, .size = 0x60000000, .type = PROTECTED},	/* 4.VDO_UP:1.5GB */
+	{ .iova_base = 0x170000000ULL, .size = 0x90000000, .type = NORMAL},	/* 5.VDEC:2.25GB */
+};
+
+static const struct mtk_iommu_iova_region mt6878_multi_dom_apu[] = {
+	{ .iova_base = SZ_4K, .size = (SZ_4G * 4 - SZ_4K), .type = NORMAL},	/* 0.APU_DATA */
+	{ .iova_base = SZ_4K, .size = (SZ_512M - SZ_4K), .type = SECURE},	/* 1.APU_SECURE:512M */
+	{ .iova_base = SZ_1G, .size = (SZ_1G * 3ULL), .type = NORMAL},		/* 2.APU_CODE:3GB */
+	{ .iova_base = 0x106000000ULL, .size = SZ_32M, .type = NORMAL},		/* 3.LK_RESV:32MB */
+	{ .iova_base = SZ_512M, .size = SZ_512M, .type = NORMAL}, /* 4.APU_INVALID:512M */
+};
+
 static const struct mtk_iommu_iova_region mt6858_multi_dom_mm[] = {
 #if IS_ENABLED(CONFIG_ARCH_DMA_ADDR_T_64BIT)
 	{ .iova_base = SZ_4K, .size = (SZ_4G * 4 - SZ_4K), .type = NORMAL},	/* 0.NORMAL */
@@ -3874,6 +3891,39 @@ static const struct mtk_iommu_plat_data mt6855_data_disp = {
 	/* not use larbid_remap */
 };
 
+static const struct mtk_iommu_plat_data mt6878_data_disp = {
+	.m4u_plat	= M4U_MT6878,
+	.flags          = OUT_ORDER_WR_EN | GET_DOM_ID_LEGACY |
+			  NOT_STD_AXI_MODE | TLB_SYNC_EN | IOMMU_SEC_EN |
+			  SKIP_CFG_PORT | IOVA_34_EN | PGTABLE_PA_35_EN |
+			  HAS_SMI_SUB_COMM | SAME_SUBSYS,
+	.hw_list        = &mm_iommu_list,
+	.inv_sel_reg    = REG_MMU_INV_SEL_GEN2,
+	.iommu_id	= DISP_IOMMU,
+	.iommu_type     = MM_IOMMU,
+	.tab_id		= MM_TABLE,
+	.normal_dom	= 0,
+	.iova_region    = mt6878_multi_dom_mm,
+	.iova_region_nr = ARRAY_SIZE(mt6878_multi_dom_mm),
+	.mau_count	= 4,
+};
+
+static const struct mtk_iommu_plat_data mt6878_data_apu0 = {
+	.m4u_plat	= M4U_MT6878,
+	.flags          = TLB_SYNC_EN | IOMMU_SEC_EN | PGTABLE_PA_35_EN |
+			  GET_DOM_ID_LEGACY | IOVA_34_EN | LINK_WITH_APU |
+			  PM_OPS_SKIP,
+	.hw_list        = &apu_iommu_list,
+	.inv_sel_reg    = REG_MMU_INV_SEL_GEN2,
+	.iommu_id	= APU_IOMMU0,
+	.iommu_type     = APU_IOMMU,
+	.tab_id		= APU_TABLE,
+	.normal_dom	= 0,
+	.iova_region    = mt6878_multi_dom_apu,
+	.iova_region_nr = ARRAY_SIZE(mt6878_multi_dom_apu),
+	.mau_count	= 4,
+};
+
 static const struct mtk_iommu_plat_data mt6858_data_disp = {
 	.m4u_plat	= M4U_MT6858,
 	.flags          = OUT_ORDER_WR_EN | GET_DOM_ID_LEGACY |
@@ -4461,6 +4511,8 @@ static const struct of_device_id mtk_iommu_of_ids[] = {
 	{ .compatible = "mediatek,mt6853-m4u", .data = &mt6853_data},
 	{ .compatible = "mediatek,mt6853-apu-iommu", .data = &mt6853_data_apu},
 	{ .compatible = "mediatek,mt6855-disp-iommu", .data = &mt6855_data_disp},
+	{ .compatible = "mediatek,mt6878-apu-iommu0", .data = &mt6878_data_apu0},
+	{ .compatible = "mediatek,mt6878-disp-iommu", .data = &mt6878_data_disp},
 	{ .compatible = "mediatek,mt6858-disp-iommu", .data = &mt6858_data_disp},
 	{ .compatible = "mediatek,mt6873-m4u", .data = &mt6873_data},
 	{ .compatible = "mediatek,mt6873-apu-iommu", .data = &mt6873_data_apu},

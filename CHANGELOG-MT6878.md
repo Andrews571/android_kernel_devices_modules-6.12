@@ -22,3 +22,7 @@
 - O quê: tabelas MT6878 em mtk-smi.c.
 - Por quê: o SMI está na base de memória e multimídia.
 - Como: blocos copiados do 6.1 sem alterar valores.
+## IOMMU
+- O quê: dados MT6878 em mtk_iommu.c/.h.
+- Por quê: controla o acesso dos blocos do chip à memória.
+- Como: blocos copiados do 6.1 sem alterar valores.
