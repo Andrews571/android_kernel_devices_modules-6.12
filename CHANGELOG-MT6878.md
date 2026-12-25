@@ -26,3 +26,7 @@
 - O quê: dados MT6878 em mtk_iommu.c/.h.
 - Por quê: controla o acesso dos blocos do chip à memória.
 - Como: blocos copiados do 6.1 sem alterar valores.
+## IOMMU debug
+- O quê: portas e dados MT6878.
+- Por quê: identifica o bloco que causou falha de memória.
+- Como: blocos copiados do 6.1 sem alterar valores.
