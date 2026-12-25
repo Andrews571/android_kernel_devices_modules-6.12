@@ -1,0 +1,77 @@
+name: Device tree MT6878
+on:
+  push:
+    paths: [.github/workflows/devicetree.yml]
+permissions:
+  contents: write
+jobs:
+  portar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: port/clock
+      - name: Ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang flex bison bc libssl-dev
+      - name: Preparar dtc
+        run: |
+          git init -q /tmp/k && cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          make -s ARCH=arm64 LLVM=1 gki_defconfig
+          make -s ARCH=arm64 LLVM=1 scripts_dtc
+      - name: Copiar e compilar
+        run: |
+          git init -q /tmp/a
+          git -C /tmp/a fetch -q --depth 1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/a checkout -q FETCH_HEAD
+          python3 - <<'P'
+          import subprocess, re, os, shutil
+          A, D = '/tmp/a', 'arch/arm64/boot/dts/mediatek'
+          INC = ['include', 'arch/arm64/boot/dts', D, '/tmp/k/include', '/tmp/k/scripts/dtc/include-prefixes']
+          copiados = []
+          for alvo in ('mt6878',):
+              if not os.path.exists(f'{D}/{alvo}.dts'):
+                  shutil.copy(f'{A}/{D}/{alvo}.dts', f'{D}/{alvo}.dts'); copiados.append(f'{D}/{alvo}.dts')
+              for _ in range(80):
+                  r = subprocess.run(['clang', '-E', '-nostdinc', '-undef', '-D__DTS__', '-x', 'assembler-with-cpp'] + [x for i in INC for x in ('-I', i)] + [f'{D}/{alvo}.dts', '-o', f'/tmp/{alvo}.pp'], capture_output=True, text=True)
+                  m = re.search(r"^([^:\n]+):\d+:\d+: fatal error: '([^']+)' file not found", r.stderr, re.M)
+                  if not m: break
+                  quem, falta = m.groups()
+                  cands = [os.path.join(os.path.dirname(quem), falta)] + [f'{b}/{falta}' for b in ('include', 'arch/arm64/boot/dts', D)]
+                  for c in cands:
+                      c = os.path.normpath(c)
+                      if os.path.isfile(f'{A}/{c}') and not os.path.exists(c):
+                          os.makedirs(os.path.dirname(c), exist_ok=True); shutil.copy(f'{A}/{c}', c); copiados.append(c); break
+                  else:
+                      print('NAO ACHEI', falta, 'pedido por', quem); break
+              if r.returncode:
+                  print(alvo, 'cpp falhou', r.stderr[:600]); continue
+              d = subprocess.run(['/tmp/k/scripts/dtc/dtc', '-@', '-I', 'dts', '-O', 'dtb', '-o', f'/tmp/{alvo}.dtb', f'/tmp/{alvo}.pp'], capture_output=True, text=True)
+              erros = [l for l in d.stderr.splitlines() if 'rror' in l]
+              print(alvo, 'dtc rc', d.returncode, 'avisos', d.stderr.count('Warning'), erros[:8])
+          print('copiados', len(copiados), copiados)
+          import sys
+          if not os.path.exists('/tmp/mt6878.dtb') or r.returncode or d.returncode:
+              sys.exit('mt6878.dtb nao compilou')
+          mk = D + '/Makefile'
+          s = open(mk, newline='').read()
+          if 'mt6878.dtb' not in s:
+              marca = 'dtb-$(CONFIG_ARCH_MEDIATEK) += mt8173-elm.dtb'
+              assert marca in s
+              open(mk, 'w', newline='').write(s.replace(marca, 'dtb-$(CONFIG_ARCH_MEDIATEK) += mt6878.dtb\n' + marca, 1))
+          P
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mt6878-dtb
+          path: /tmp/mt6878.dtb
+      - name: Salvar
+        run: |
+          git add include arch/arm64/boot/dts
+          git diff --cached --quiet && exit 0
+          printf '## Device tree\n- O quê: mt6878.dts e includes.\n- Por quê: descreve o chip e ativa os drivers.\n- Como: copiados do 6.1 só os arquivos ausentes no 6.12.\n' >> CHANGELOG-MT6878.md
+          git add CHANGELOG-MT6878.md
+          git -c user.name=port -c user.email=port@users.noreply.github.com commit -qm "arm64: dts: adicionar MT6878"
+          git push origin port/clock
