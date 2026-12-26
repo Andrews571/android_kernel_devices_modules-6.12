@@ -49,3 +49,9 @@
 - O teste isolado gerou 14 módulos ARM64 para 6.12.52 com modpost estrito. O wrapper inclui a dependência de device-apc-common presente na referência FMIUI.
 - HAL e PBM usam a numeração de limites do MT6878. O CI verifica os cabeçalhos utilizados e os provedores de 69 símbolos importados pelo GED de referência.
 - O teste usou os metadados do ACK sem vmlinux. Os módulos ficaram sem BTF e foram descartados ao final. GED, Mali e testes de hardware continuam pendentes. Consulte [o relatório de GPUFreq](tools/malachite/mt6878-gpu/README.md).
+
+## GED do MT6878 no 6.12
+- O CI compilou 22 arquivos do GED e gerou ged.ko com as oito dependências diretas. Foram 24 módulos ao todo, incluindo os 14 da etapa anterior.
+- O teste compila o registro de callbacks de frequência separado do DRM. A integração final deve usar uma única cópia dentro do driver de tela.
+- O aviso de prontidão ao GPUEB agora tem limite de três tentativas. O tratamento de eventos confere o tamanho da mensagem em bytes. O teste de árvores rejeitou 14 variantes incompatíveis.
+- Sem teste físico ou pacote de instalação. Veja [os resultados do GED](tools/malachite/mt6878-ged/README.md).

@@ -1,6 +1,6 @@
 # MT6878 GPU frequency control and GPUEB
 
-**Build experiment only. Do not install, load or mix with the generic GPU stack.** This is the control path for frequency and power. Mali rendering, GED and firmware execution are outside this test.
+**Build experiment only. Do not install, load or mix with the generic GPU stack.** This is the control path for frequency and power. The second stage builds [GED and nine additional modules](../mt6878-ged/README.md). Mali rendering and firmware execution remain untested.
 
 ## Sources
 
@@ -21,7 +21,7 @@ Adapted MediaTek GPL-2.0 files from [GPUFreq v2](https://github.com/mt6878-devs/
 
 The transport owns the reserved mapping. The wrapper waits for transport initialization before clearing block 0. The platform driver waits for the wrapper handshake before registering callbacks. Regulator errors propagate to the driver core. Saved interrupt state is local to each call. The disabled power-control path returns before entering the lock.
 
-The scan found 12 cross-object references with corresponding export labels and 104 other symbols across the three objects. These include kernel symbols. Ten altered board configurations were rejected.
+The scan found 12 cross-object references with corresponding export labels and 104 other symbols across the three objects. These include kernel symbols. The current board check rejects 14 altered configurations.
 
 ## Strict GPUFreq link
 
@@ -46,7 +46,7 @@ Run `bash tools/malachite/link-gpueb.sh /path/to/built/ack` at the repository ro
 
 ## Remaining integration work
 
-1. Port the matching GED source and verify its links to DRM, system_heap, SSPM and GPU QoS. The generic GED source uses PowerHAL and callbacks absent in this firmware generation. The 6.1 GED source uses FPSGO and the direct tinysys IPI path. Validate the selected Mali stack separately.
+1. Recheck GED against the full DRM module in the vendor build. The isolated link uses the standalone refresh registry. Validate the Mali stack separately.
 2. Audit late-probe failures, callback lifetimes and suspend/resume ordering. These vendor drivers assume an always-present device. Do not attempt unload or rebinding.
 3. Verify bootloader-provided gpueb_mem_addr and gpueb_mem_size, firmware version, reply semantics and the matching Mali/GED components on the actual firmware base. The static board images do not establish what firmware is running.
 4. Only after those checks, select exactly one provider set in the device build and validate the first handshake, idle power, DVFS, thermal limits and suspend on recoverable hardware.
