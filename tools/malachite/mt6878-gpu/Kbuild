@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0
+# MT6878 only. Do not combine with the generic 6.12 GPU modules.
+w := $(DEVICE_MODULES_PATH)
+m := $(w)/drivers/misc/mediatek
+g := $(w)/drivers/gpu/mediatek
+LINUXINCLUDE := -I$(src)/include -I$(w)/include -I$(w)/include/uapi $(LINUXINCLUDE)
+ccflags-y += -I$(g)/ged/include -I$(g)/mt-plat -I$(m)/include -I$(m)/include/mt-plat -I$(m)/base/power/include -I$(w)/drivers/clk/mediatek -I$(m)/power_throttling -I$(m)/pbm -I$(m)/aee/aed -I$(m)/aee/mrdump
+obj-m := mtk_gpufreq_wrapper.o mtk_gpufreq_mt6878.o
+mtk_gpufreq_wrapper-y := gpufreq_v2.o gpufreq_history.o gpufreq_debug.o gpu_misc.o
+mtk_gpufreq_mt6878-y := gpuppm.o gpufreq_mt6878.o
+obj-m += gpueb.o
+gpueb-y := gpueb_init.o gpueb_ipi.o gpueb_logger.o gpueb_plat_service.o gpueb_reserved_mem.o gpueb_gpumpu.o gpueb_hwvoter_dbg.o gpueb_debug.o gpueb_timesync.o
