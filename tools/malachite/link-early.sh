@@ -7,21 +7,22 @@ test -s "$kernel/Module.symvers"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 clocks=(clk-mt6878{,-adsp,-bus,-cam,-ccu,-img,-mdpsys,-mmsys,-peri,-vcodec,-vlp})
-for unit in clk-mtk clk-gate clk-mux clk-pll "${clocks[@]}"; do
+for unit in clk-fmeter clkchk mtk-pd-chk clk-mtk clk-gate clk-mux clk-pll "${clocks[@]}"; do
     cp "drivers/clk/mediatek/$unit.c" "$out/"
 done
+cp drivers/soc/mediatek/mtk-scpsys{,-mt6878}.c "$out/"
 cp drivers/pinctrl/mediatek/{pinctrl-mt6878,pinctrl-paris,pinctrl-mtk-common-v2,mtk-eint}.c "$out/"
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
-ccflags-y += -I$PWD/drivers/clk/mediatek -I$PWD/drivers/pinctrl/mediatek -I$kernel/drivers/pinctrl -I$kernel/drivers/pinctrl/mediatek
+ccflags-y += -I$PWD/drivers/soc/mediatek -I$PWD/drivers/clk/mediatek -I$PWD/drivers/pinctrl/mediatek -I$kernel/drivers/pinctrl -I$kernel/drivers/pinctrl/mediatek
 ccflags-y += -I$PWD/drivers/misc/mediatek/include -DCONFIG_DEVICE_MODULES_EINT_MTK_MODULE=1
 ccflags-y += -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_V2_MODULE=1 -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_PARIS_MODULE=1 -DCONFIG_DEVICE_MODULES_COMMON_CLK_MEDIATEK_MODULE=1
-obj-m := pinctrl-mt6878.o pinctrl-mtk-v2.o clk-common.o ${clocks[*]/%/.o}
+obj-m := mtk-scpsys.o mtk-scpsys-mt6878.o pinctrl-mt6878.o pinctrl-mtk-v2.o clk-common.o ${clocks[*]/%/.o}
 pinctrl-mtk-v2-y := mtk-eint.o pinctrl-mtk-common-v2.o pinctrl-paris.o
-clk-common-y := clk-mtk.o clk-gate.o clk-mux.o clk-pll.o
+clk-common-y := clk-fmeter.o clkchk.o mtk-pd-chk.o clk-mtk.o clk-gate.o clk-mux.o clk-pll.o
 EOF
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" modules
-for name in pinctrl-mt6878 pinctrl-mtk-v2 clk-common "${clocks[@]}"; do
+for name in mtk-scpsys mtk-scpsys-mt6878 pinctrl-mt6878 pinctrl-mtk-v2 clk-common "${clocks[@]}"; do
     ko=$out/$name.ko
     llvm-readelf -h "$ko" | grep AArch64
     llvm-readelf -SW "$ko" | grep __versions
@@ -31,6 +32,9 @@ done
 check_dep() {
     modinfo -F depends "$out/$1.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "$2"
 }
+check_dep mtk-scpsys-mt6878 mtk_scpsys
+check_dep mtk-scpsys clk_common
+strings "$out/mtk-scpsys-mt6878.ko" | grep -F 'mediatek,mt6878-scpsys'
 check_dep pinctrl-mt6878 pinctrl_mtk_v2
 for name in "${clocks[@]}"; do check_dep "$name" clk_common; done
 if [[ -n ${MALACHITE_EXPORTS:-} ]]; then

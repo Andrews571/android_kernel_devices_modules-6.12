@@ -53,7 +53,7 @@ wc -l "$root/imports"
 
 if [[ -n ${3:-} ]]; then
     # Compare names only. No placeholder CRCs, exported stubs or relaxed modpost.
-    sym=("$3"/{gpu,ged,panel,early}.symvers)
+    sym=("$3"/{gpu,ged,panel,early,cmdq}.symvers)
     awk '{print $2}' "$kernel/Module.symvers" "${sym[@]}" | sort -u > "$root/providers"
     if grep -Ex 'drm_(un)?register_fps_chg_callback|mi_disp_(un)?register_client' "$root/providers"; then
         echo "Unexpected competing DRM provider" >&2

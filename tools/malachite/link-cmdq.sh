@@ -1,0 +1,28 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
+set -euo pipefail
+kernel=$(realpath "$1")
+test -s "$kernel/Module.symvers"
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+m=$PWD/drivers/misc/mediatek
+d=$PWD/drivers/gpu/drm/mediatek/mediatek_v2
+cp "$m/cmdq/mailbox"/{cmdq-platform-mt6878,cmdq-util,mtk-cmdq-helper-ext,mtk-cmdq-mailbox-ext}.c "$out/"
+cp "$m/mmp/src/mmprofile.c" "$d"/{mtk_sync,mtk_disp_notify}.c "$out/"
+cat > "$out/Kbuild" <<EOF
+LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -I$d -I$m/include -I$m/cmdq/mailbox -I$m/cmdq/virtio -I$m/cmdq -I$m/smi -I$m/mmp -I$m/mminfra -I$m/iommu
+ccflags-y += -I$m/vcp/rv -I$m/vcp/rv_v2 -I$m/vcp/include -I$PWD/drivers/iommu -I$PWD/drivers/iommu/arm/arm-smmu-v3
+ccflags-y += -DCONFIG_MTK_CMDQ_MBOX_EXT_MODULE=1 -DCONFIG_MMPROFILE_MODULE=1 -DCONFIG_MTK_MMPROFILE_SUPPORT=1 -DCMDQ_DCACHE_INVAL
+obj-m := cmdq-mailbox.o cmdq-platform-mt6878.o mmprofile.o mtk_sync.o mtk_disp_notify.o
+cmdq-mailbox-y := mtk-cmdq-mailbox-ext.o mtk-cmdq-helper-ext.o cmdq-util.o
+EOF
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="$MALACHITE_EXPORTS/gpu.symvers" modules
+for name in cmdq-mailbox cmdq-platform-mt6878 mmprofile mtk_sync mtk_disp_notify; do
+    ko=$out/$name.ko
+    llvm-readelf -h "$ko" | grep AArch64
+    llvm-readelf -SW "$ko" | grep __versions
+    test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+    echo "$name depends on $(modinfo -F depends "$ko")"
+done
+cp "$out/Module.symvers" "$MALACHITE_EXPORTS/cmdq.symvers"
