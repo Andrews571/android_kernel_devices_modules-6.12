@@ -1,0 +1,32 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
+# Isolated MT6878 first-stage link check against the pinned ACK exports.
+set -euo pipefail
+kernel=$(realpath "$1")
+test -s "$kernel/Module.symvers"
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+clocks=(clk-mt6878{,-adsp,-bus,-cam,-ccu,-img,-mdpsys,-mmsys,-peri,-vcodec,-vlp})
+for unit in clk-mtk clk-gate clk-mux clk-pll "${clocks[@]}"; do
+    cp "drivers/clk/mediatek/$unit.c" "$out/"
+done
+cp drivers/pinctrl/mediatek/{pinctrl-mt6878,pinctrl-paris,pinctrl-mtk-common-v2,mtk-eint}.c "$out/"
+cat > "$out/Kbuild" <<EOF
+LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -I$PWD/drivers/clk/mediatek -I$PWD/drivers/pinctrl/mediatek -I$kernel/drivers/pinctrl -I$kernel/drivers/pinctrl/mediatek
+ccflags-y += -I$PWD/drivers/misc/mediatek/include -DCONFIG_DEVICE_MODULES_EINT_MTK_MODULE=1
+ccflags-y += -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_V2_MODULE=1 -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_PARIS_MODULE=1 -DCONFIG_DEVICE_MODULES_COMMON_CLK_MEDIATEK_MODULE=1
+obj-m := pinctrl-mt6878.o pinctrl-mtk-v2.o clk-common.o ${clocks[*]/%/.o}
+pinctrl-mtk-v2-y := mtk-eint.o pinctrl-mtk-common-v2.o pinctrl-paris.o
+clk-common-y := clk-mtk.o clk-gate.o clk-mux.o clk-pll.o
+EOF
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" modules
+for name in pinctrl-mt6878 pinctrl-mtk-v2 clk-common "${clocks[@]}"; do
+    ko=$out/$name.ko
+    llvm-readelf -h "$ko" | grep AArch64
+    llvm-readelf -SW "$ko" | grep __versions
+    test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+    echo "$name depends on $(modinfo -F depends "$ko")"
+done
+modinfo -F depends "$out/pinctrl-mt6878.ko" | grep -w pinctrl_mtk_v2
+modinfo -F depends "$out/clk-mt6878-mmsys.ko" | grep -w clk_common

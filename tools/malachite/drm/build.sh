@@ -31,6 +31,7 @@ ccflags-y += -I$M/include -I$M/include/mt-plat -I$M/mtk-interconnect -I$M/cmdq/m
 ccflags-y += -I$M/mminfra -I$M/mmp -I$M/spi_slave_drv -I$M/cmdq/bridge -I$M/clkbuf/src -I$M/base/power/include -I$M/pmic -I$W/drivers/iommu -I$W/drivers/devfreq -I$kernel/drivers/gpu/drm -I$kernel/drivers/gpu/drm/display -I$M/leds -I$M/iommu -I$W/sound/common -I$M/slbc -I$M/cmdq -I$M/vcp/rv_v2 -I$M/vcp/include -I$W/drivers/dma-buf/heaps -I$M/extcon
 ccflags-y += -DCONFIG_MI_DISP=1 -DCONFIG_MTK_CMDQ_MBOX_EXT_MODULE=1 -DCONFIG_MTK_DEVINFO_MODULE=1 -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_DRM_MEDIATEK_V2=1 -DCONFIG_MTK_DPC_MODULE=1 -DCONFIG_MTK_MML_MODULE=1 -DCONFIG_DRM_MEDIATEK_PANEL_MODULE=1 -DCONFIG_MMPROFILE_MODULE=1 -DCONFIG_MTK_MMDVFS_MODULE=1
 ccflags-y += -DCONFIG_MI_DISP_NOTIFIER=1 -DCONFIG_MI_DISP_SYSFS=1 -DCONFIG_MI_DISP_PROCFS=1 -DCONFIG_LEDS_MTK_MODULE=1
+ccflags-y += -DCONFIG_DRM_PANEL_O16U_36_02_0B_DSC_VDO_MODULE=1 -DCONFIG_DRM_PANEL_O16U_42_02_0A_DSC_VDO_MODULE=1 -DCONFIG_DRM_PANEL_O16U_42_02_0D_DSC_VDO_MODULE=1 -DCONFIG_DRM_PANEL_O16U_44_0F_0C_DSC_VDO_MODULE=1
 include \$(src)/Makefile
 EOF
 if ! make -C "$kernel" ARCH=arm64 LLVM=1 M="$out" -j3 -k DEVICE_MODULES_PATH="$W" MTK_PLATFORM=mt6878 \

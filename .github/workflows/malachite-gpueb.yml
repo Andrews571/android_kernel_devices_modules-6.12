@@ -5,6 +5,9 @@ on:
     paths:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/link-gpueb.sh
+      - tools/malachite/link-early.sh
+      - 'drivers/clk/mediatek/**'
+      - 'drivers/pinctrl/mediatek/**'
       - 'tools/malachite/mali/**'
       - 'tools/malachite/display/**'
       - 'tools/malachite/touch/**'
@@ -71,3 +74,5 @@ jobs:
         run: bash tools/malachite/link-gpueb.sh /tmp/k
       - name: Link MT6878 panel extensions and touchscreen panel identity
         run: bash tools/malachite/display/link.sh /tmp/k
+      - name: Link MT6878 clocks, pin control and external interrupts
+        run: bash tools/malachite/link-early.sh /tmp/k
