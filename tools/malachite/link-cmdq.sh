@@ -9,12 +9,14 @@ m=$PWD/drivers/misc/mediatek
 d=$PWD/drivers/gpu/drm/mediatek/mediatek_v2
 cp "$m/cmdq/mailbox"/{cmdq-platform-mt6878,cmdq-util,mtk-cmdq-helper-ext,mtk-cmdq-mailbox-ext}.c "$out/"
 cp "$m/mmp/src/mmprofile.c" "$d"/{mtk_sync,mtk_disp_notify}.c "$out/"
+cp drivers/memory/mtk-smi.c "$m/smi/mtk-smi-dbg.c" drivers/leds/leds-mtk.c "$out/"
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -I$PWD/drivers/memory -I$PWD/drivers/leds -I$PWD/drivers/clk/mediatek -I$m/mmdvfs
 ccflags-y += -I$d -I$m/include -I$m/cmdq/mailbox -I$m/cmdq/virtio -I$m/cmdq -I$m/smi -I$m/mmp -I$m/mminfra -I$m/iommu
 ccflags-y += -I$m/vcp/rv -I$m/vcp/rv_v2 -I$m/vcp/include -I$PWD/drivers/iommu -I$PWD/drivers/iommu/arm/arm-smmu-v3
 ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_MTK_CMDQ_MBOX_EXT_MODULE=1 -DCONFIG_MMPROFILE_MODULE=1 -DCONFIG_MTK_MMPROFILE_SUPPORT=1 -DCMDQ_DCACHE_INVAL
-obj-m := cmdq-mailbox.o cmdq-platform-mt6878.o mmprofile.o mtk_sync.o mtk_disp_notify.o
+obj-m := mtk-smi.o mtk-smi-dbg.o leds-mtk.o cmdq-mailbox.o cmdq-platform-mt6878.o mmprofile.o mtk_sync.o mtk_disp_notify.o
 cmdq-mailbox-y := mtk-cmdq-mailbox-ext.o mtk-cmdq-helper-ext.o cmdq-util.o
 EOF
 symbols=("$MALACHITE_EXPORTS"/{gpu,early,ged}.symvers)
@@ -24,7 +26,7 @@ awk '{print $2}' "$kernel/Module.symvers" "${symbols[@]}" | sort -u > "$out/prov
 echo "CMDQ imports outside ACK and linked providers"
 comm -23 "$out/imports" "$out/providers"
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${symbols[*]}" modules
-for name in cmdq-mailbox cmdq-platform-mt6878 mmprofile mtk_sync mtk_disp_notify; do
+for name in mtk-smi mtk-smi-dbg leds-mtk cmdq-mailbox cmdq-platform-mt6878 mmprofile mtk_sync mtk_disp_notify; do
     ko=$out/$name.ko
     llvm-readelf -h "$ko" | grep AArch64
     llvm-readelf -SW "$ko" | grep __versions

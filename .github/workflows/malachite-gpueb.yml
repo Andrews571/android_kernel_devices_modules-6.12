@@ -38,6 +38,59 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Locate MT6878 fault and interrupt providers
+        run: |
+          git grep -nE 'EXPORT_SYMBOL(_GPL)?\((mt_irq_dump_status|mtk_iommu_register_fault_callback|mtk_smi_dbg_hang_detect|mmdvfs_set_lp_mode)\)' -- drivers || true
+          git ls-files | grep -E '(iommu_debug|mtk-gic|irq-mtk|mtk_irq).*\.c
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh run list --workflow malachite-ack.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
+          run=${run:-51870553732}
+          echo "ACK metadata from run $run"
+          gh run download "$run" -n ack-build-metadata -D /tmp/metadata
+          cd /tmp/metadata
+          echo '3b8b5e1b0af92abfe35697a694c4b6665c9a265a20ed274d3712079419f600e8  .config' | sha256sum -c -
+          echo 'e16dc14737aa8fef5384e0b218df0585ae409849c0483e094c538bd488c9fb78  Module.symvers' | sha256sum -c -
+      - name: Prepare the same ARM64 ACK revision
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev libbpf-dev cmake pkg-config libzstd-dev lz4 kmod cpio zstd
+          # Ubuntu 24.04's older encoder stops at 4096 per-CPU variables.
+          git init -q /tmp/dwarves
+          git -C /tmp/dwarves fetch -q --depth=1 https://github.com/acmel/dwarves 1cb4202ed2cbd591734f6b7fb1d2b8aa8eb5a1c3
+          git -C /tmp/dwarves checkout -q FETCH_HEAD
+          cmake -S /tmp/dwarves -B /tmp/tools -DLIBBPF_EMBEDDED=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/tools --parallel 3 --target pahole
+          export PATH=/tmp/tools:$PATH
+          echo /tmp/tools >> "$GITHUB_PATH"
+          pahole --version
+          git init -q /tmp/k
+          cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          cp /tmp/metadata/.config .
+          make -s olddefconfig
+          make -s -j"$(nproc)" modules_prepare
+          diff -u /tmp/metadata/.config .config
+          cmp include/config/kernel.release /tmp/metadata/include/config/kernel.release
+          cp /tmp/metadata/Module.symvers .
+      - name: Prepare isolated provider inventory
+        run: |
+          mkdir "$RUNNER_TEMP/mt6878"
+          echo "MALACHITE_EXPORTS=$RUNNER_TEMP/mt6878" >> "$GITHUB_ENV"
+      - name: Link MT6878 GED, GPUFreq, GPUEB and MediaTek providers
+        run: bash tools/malachite/link-gpueb.sh /tmp/k
+      - name: Link MT6878 clocks, pin control and external interrupts
+        run: bash tools/malachite/link-early.sh /tmp/k
+      - name: Link command queue, fence and notification providers
+        if: ${{ !cancelled() && env.MALACHITE_EXPORTS != '' }}
+        run: bash tools/malachite/link-cmdq.sh /tmp/k
+      - name: Link MT6878 panel extensions and touchscreen panel identity
+        run: bash tools/malachite/display/link.sh /tmp/k
+ | head -80
       - name: Fetch matching ACK build metadata
         env:
           GH_TOKEN: ${{ github.token }}
