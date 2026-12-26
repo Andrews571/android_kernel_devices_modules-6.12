@@ -1,0 +1,47 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
+# Build the composite MT6878 DRM object including the real ARR and Xiaomi notifier.
+set -euo pipefail
+ref=$(realpath "$1")
+kernel=$(realpath "$2")
+test "$(git -C "$ref" rev-parse HEAD)" = 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+mkdir -p "$root/drivers/gpu"
+cp -R "$ref/drivers/gpu/drm" "$root/drivers/gpu/"
+ln -s "$ref/drivers/input" "$root/drivers/input"
+patch -d "$root" -p1 --fuzz=0 --batch < tools/malachite/display/ack-6.12.patch
+G=$root/drivers/gpu/drm/mediatek
+M=$PWD/drivers/misc/mediatek
+W=$PWD
+out=$G/mediatek_v2
+for fix in tools/malachite/drm/*.patch; do
+    if [[ -f "$fix" ]]; then
+        patch -d "$root" -p1 --fuzz=0 --batch < "$fix"
+    fi
+done
+cat > "$out/Kbuild" <<EOF
+LINUXINCLUDE := -I$W/include -I$W/include/uapi -I$ref/include -I$ref/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -I$G/mediatek_v2 -I$G/mediatek_v2/mi_disp -I$G/mml -I$G/dpc
+ccflags-y += -I$M/include -I$M/include/mt-plat -I$M/mtk-interconnect -I$M/cmdq/mailbox -I$M/smi -I$M/mmqos -I$M/mmdvfs
+ccflags-y += -I$M/mminfra -I$M/mmp -I$M/spi_slave_drv -I$M/cmdq/bridge -I$M/clkbuf/src -I$M/base/power/include -I$M/pmic -I$W/drivers/iommu -I$W/drivers/devfreq -I$kernel/drivers/gpu/drm -I$kernel/drivers/gpu/drm/display -I$M/leds -I$M/iommu -I$W/sound/common -I$M/slbc -I$M/cmdq -I$M/vcp/rv_v2 -I$M/vcp/include -I$W/drivers/dma-buf/heaps -I$M/extcon
+ccflags-y += -DCONFIG_MI_DISP=1 -DCONFIG_MTK_CMDQ_MBOX_EXT_MODULE=1 -DCONFIG_MTK_DEVINFO_MODULE=1 -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_DRM_MEDIATEK_V2=1 -DCONFIG_MTK_DPC_MODULE=1 -DCONFIG_MTK_MML_MODULE=1 -DCONFIG_DRM_MEDIATEK_PANEL_MODULE=1 -DCONFIG_MMPROFILE_MODULE=1 -DCONFIG_MTK_MMDVFS_MODULE=1
+ccflags-y += -DCONFIG_MI_DISP_NOTIFIER=1 -DCONFIG_MI_DISP_SYSFS=1 -DCONFIG_MI_DISP_PROCFS=1 -DCONFIG_MI_DISP_ESD_CHECK=1
+include \$(src)/Makefile
+EOF
+if ! make -C "$kernel" ARCH=arm64 LLVM=1 M="$out" -j3 -k DEVICE_MODULES_PATH="$W" MTK_PLATFORM=mt6878 \
+    CONFIG_DEVICE_MODULES_DRM_MEDIATEK=m CONFIG_MI_DISP=y CONFIG_MI_DISP_NOTIFIER=y \
+    CONFIG_MI_DISP_SYSFS=y CONFIG_MI_DISP_PROCFS=y CONFIG_MI_DISP_ESD_CHECK=y \
+    mediatek-drm.o > "$root/build.log" 2>&1; then
+    tail -20 "$root/build.log"
+    echo "DRM component objects compiled: $(find "$out" -name '*.o' | wc -l)"
+    sed -E "s|$out/||g; s|$W/||g" "$root/build.log" | grep -E 'error:|No rule|undefined symbol' | sort -u
+    exit 1
+fi
+llvm-readelf -h "$out/mediatek-drm.o" | grep AArch64
+llvm-nm --defined-only -j "$out/mediatek-drm.o" > "$root/defs"
+for sym in mi_disp_register_client mi_disp_unregister_client mi_disp_notifier_call_chain; do
+    grep -Fx "$sym" "$root/defs"
+done
+llvm-nm -u -j "$out/mediatek-drm.o" | sort -u > "$root/imports"
+wc -l "$root/imports"

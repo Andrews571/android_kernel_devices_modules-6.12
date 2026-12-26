@@ -148,3 +148,5 @@ jobs:
         run: bash tools/malachite/gpu-objects.sh /tmp/ref61 /tmp/k
       - name: Compile O16U panels and MT6878 display pipeline
         run: bash tools/malachite/display/build.sh /tmp/ref61 /tmp/k
+      - name: Build composite MT6878 DRM with Xiaomi display callbacks
+        run: bash tools/malachite/drm/build.sh /tmp/ref61 /tmp/k
