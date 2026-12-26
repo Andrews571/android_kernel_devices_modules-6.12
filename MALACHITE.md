@@ -53,6 +53,22 @@ Two supporting modules, `mtk_panel_ext.ko` and `tp_get_lcd_name.ko`, are linked 
 
 The [reference Goodix driver](https://github.com/mt6878-devs/android_kernel_device_modules/blob/034b70b1cbe1bb56f134bcb9d462daaec89aec7b/drivers/input/touchscreen/GT9916R/goodix_ts_core.c#L4344-L4362) registers its SPI bus only for ID 0. If the panel has not probed yet, initialization can return success without registering touch. The [FMIUI recovery list](https://github.com/FMIUI/android_device_xiaomi_malachite-kernel/blob/f999ba382c37626a336fe054672f3f048924ba38/modules.load.recovery) orders panel drivers before GT9916R, but does not establish probe completion or normal boot order. Check module dependency resolution and defer touch binding until the active panel is known. Do not infer a controller for 42_02_0d from the shared prefix.
 
+## Goodix GT9916R and Xiaomi Touch
+
+[Strict ARM64 build](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52011737072) · [Board regression run](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52011736925) · [6.12 patch](tools/malachite/touch/ack-6.12.patch) · [Probe-order test](tools/malachite/touch/test-probe.sh)
+
+The [display build](tools/malachite/display/link.sh) applies the touch patch to a disposable checkout at `034b70b1cbe1bb56f134bcb9d462daaec89aec7b`. Use `bash tools/malachite/display/link.sh /path/to/prepared/ack` from the repository root with the matching ACK configuration and Module.symvers. The [touch stage](tools/malachite/touch/link.sh) builds all nine Goodix sources, both Xiaomi Touch sources and the Xiaomi display notifier. This brings the isolated strict job to 32 modules, including test-only providers. The default vendor build is unchanged.
+
+| Linked module | Check |
+| --- | --- |
+| `gt9916r.ko` | Declares tp_get_lcd_name, xiaomi_touch_common and mi_disp_notifier |
+| `xiaomi_touch_common.ko` | Publishes readiness after setup and clears it before removal |
+| `mi_disp_notifier.ko` | Standalone notifier for this link test only |
+
+The driver registers the platform driver first, then SPI. A failed SPI registration unwinds the platform registration. SPI probe returns -EPROBE_DEFER before bus setup when the panel ID is negative or Xiaomi Touch is pending. IDs 1 and 2 return -ENODEV. Only ID 0 with a ready touch provider reaches SPI setup. An unmapped panel can remain deferred. A host harness runs the patched gate and registration routines with simulated buses. It does not exercise actual deferred probing, controller I/O or suspend. The port also uses the kernel-provided Netlink sender port for Xiaomi Touch registration. Check event delivery with the target userspace.
+
+**Packaging constraints.** Integrate the notifier into mediatek-drm before shipping. Never install the isolated provider alongside the real one. The reference module's hardware_info dependency is absent in this source build. Verify the active controller, firmware selection, hardware reporting, DT2W, FOD, panel blanking and resume on the target. The 42_02_0d controller and FocalTech path remain unverified.
+
 ## Board evidence and release blockers
 
 The [FMIUI reference](https://github.com/FMIUI/android_device_xiaomi_malachite-kernel/tree/f999ba382c37626a336fe054672f3f048924ba38) is a separate baseline. Sampled vendor modules target `6.1.115-android14-11-g15551c4b2ca8`. Never reuse those modules on 6.12. See [Android KMI scope](https://source.android.com/docs/core/architecture/kernel/stable-kmi).
@@ -60,7 +76,7 @@ The [FMIUI reference](https://github.com/FMIUI/android_device_xiaomi_malachite-k
 1. **Early boot.** Build the entire vendor module graph and verify symbol versions, dependencies and first-stage load order for storage, pinctrl, clocks, power domains, regulators and IOMMU. Check that UFS power transitions follow the board property. A matching OF string cannot establish that a driver probes.
 2. **Device tree.** The same pinned DTBO applies to both bases. The merged trees contain 571 and 576 distinct compatible strings with none lost. There are 128 property differences after heuristic phandle normalization. Check charging thresholds and battery tables against the actual SKU. CI checks the MT6369 VIN1 100 kΩ pull-up, thermal-ntc6 wiring and always-on VANT18. Validate the sensor on hardware before sustained load.
 3. **GPU.** The generic 6.12 shared GPUEB status structure grows from 9,452 to 10,456 bytes. The ceiling and floor offsets move from 172/176 to 180/184 and working_table_gpu moves from 1,004 to 1,148. Confirm the firmware protocol and both ends of the shared layout before enabling GPU DVFS. See [layout probe](tools/malachite/gpueb-layout.sh).
-4. **Display and input.** Link the full MMSYS, OVL, WDMA, MIPI TX, DSI and panel stack. Resolve Goodix GT9916R dependencies on mediatek-drm, xiaomi_touch_common, tp_get_lcd_name and hardware_info. Test touch, fingerprint, AOD, refresh switching, DT2W and suspend separately.
+4. **Display and input.** Link the full MMSYS, OVL, WDMA, MIPI TX, DSI and panel stack. Replace the temporary notifier with full mediatek-drm and reconcile hardware_info with the target build. Test touch, fingerprint, AOD, refresh switching, DT2W and suspend separately.
 5. **Packaging.** Match actual boot image headers, ramdisk and partition layout. Verify boot, vendor_boot, DTB/DTBO, system_dlkm, vendor_dlkm and any ODM modules as a set. Check VINTF, verified boot, firmware, recovery and rollback before device trials. [FMIUI BoardConfig](https://github.com/FMIUI/android_device_xiaomi_malachite/blob/shinkai/BoardConfig.mk) provides a prebuilt integration route once that set exists. A custom ROM may need additional HAL or init changes.
 
 For read-only device identification from a trusted local checkout, run `adb shell sh < tools/malachite/inventory.sh`. Do not commit personal device logs.
