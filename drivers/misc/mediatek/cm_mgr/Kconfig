@@ -38,6 +38,12 @@ config MTK_CM_MGR_MT6855
 	  on power table.
 	  If unsure, say N.
 
+config MTK_CM_MGR_MT6878
+	tristate "MTK CM_MGR for MT6878"
+	depends on MTK_CM_MGR && MTK_CM_IPI
+	help
+	  Coordinate DRAM bandwidth requests on MediaTek MT6878.
+
 config MTK_CM_MGR_MT6858
 	tristate "MTK CM_MGR for MT6858"
 	help

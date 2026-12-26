@@ -31,7 +31,7 @@ jobs:
           scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig"
           make -s olddefconfig
           make -s -j$(nproc) modules_prepare
-      - name: Compile VMM and MML objects only
+      - name: Compile VMM, CM and MML objects only
         run: |
           set -euo pipefail
           W=$PWD
@@ -41,10 +41,14 @@ jobs:
           cd /tmp/check
           ln -s "$M/vmm_spm/mtk-vmm-spm.c" .
           ln -s "$G/mml/mtk-mml-tp-mt6878.c" .
+          ln -s "$M/cm_mgr/mtk_cm_mgr_mt6878.c" .
           cat > Kbuild <<EOF
           LINUXINCLUDE := -I$W/include -I$W/include/uapi \$(LINUXINCLUDE)
           ccflags-y += -I$M/include -I$M/mtk-interconnect -I$M/cmdq/mailbox -I$G/mml -I$G/mediatek_v2 -I$G/dpc -I$M/smi -I$M/mmqos -I$M/mmdvfs
-          obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o
+          ccflags-y += -I$M/cm_mgr -I$M/include/mt-plat -I$M/tinysys_scmi -I$W/drivers/thermal/mediatek
+          # ACK alone drops the vendor-only options from olddefconfig.
+          ccflags-y += -DCONFIG_MTK_CMDQ_MBOX_EXT_MODULE=1 -DCONFIG_MTK_CM_MGR_MODULE=1 -DCONFIG_MTK_CM_IPI_MODULE=1 -DCONFIG_MTK_DRAMC_MODULE=1 -DCONFIG_MTK_DVFSRC_MODULE=1 -DMML_STASH_SUPPORT=1
+          obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o
           EOF
-          make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o
+          make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o
           llvm-readelf -h *.o | grep Machine
