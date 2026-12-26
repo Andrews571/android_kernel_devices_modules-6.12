@@ -1,0 +1,297 @@
+--- a/drivers/base/arm/protected_memory_allocator/protected_memory_allocator.c
++++ b/drivers/base/arm/protected_memory_allocator/protected_memory_allocator.c
+@@ -688,7 +688,7 @@
+ 	return 0;
+ }
+ 
+-static int protected_memory_allocator_remove(struct platform_device *pdev)
++static void protected_memory_allocator_remove(struct platform_device *pdev)
+ {
+ 	struct protected_memory_allocator_device *pma_dev =
+ 		platform_get_drvdata(pdev);
+@@ -696,7 +696,7 @@
+ 	struct device *dev;
+ 
+ 	if (!pma_dev)
+-		return -EINVAL;
++		return;
+ 
+ 	epma_dev = container_of(pma_dev, struct simple_pma_device, pma_dev);
+ 	dev = epma_dev->dev;
+@@ -712,8 +712,6 @@
+ 
+ 	dev_info(&pdev->dev,
+ 		"Protected memory allocator removed successfully\n");
+-
+-	return 0;
+ }
+ 
+ static const struct of_device_id protected_memory_allocator_dt_ids[] = {
+--- a/drivers/base/arm/memory_group_manager/memory_group_manager.c
++++ b/drivers/base/arm/memory_group_manager/memory_group_manager.c
+@@ -118,7 +118,7 @@
+ 	int rank_mode;
+ 	gfp_t gfp_mask;
+ 	size_t count;
+-	struct shrinker reclaim;
++	struct shrinker *reclaim;
+ 	uint64_t ui64RankBoundary;
+ 	size_t szRefillTarget;
+ 	size_t szSelectTarget;
+@@ -795,7 +795,7 @@
+ 	struct mgm_groups *data;
+ 	size_t ret;
+ 
+-	data = container_of(s, struct mgm_groups, reclaim);
++	data = s->private_data;
+ 	ret = 0;
+ 
+ 	ret += mtk_mgm_pool_reclaim_count_objects_local(data->nr_rank[0][0], data->szRefillTarget);
+@@ -818,7 +818,7 @@
+ 	size_t ret = 0;
+ 	struct page *p;
+ 
+-	data = container_of(s, struct mgm_groups, reclaim);
++	data = s->private_data;
+ 
+ 	target = mtk_mgm_pool_reclaim_count_objects_local(data->nr_rank[0][0], data->szRefillTarget);
+ 	for (i = 0; i < target; i++){
+@@ -1239,8 +1239,6 @@
+ 		return -ENOENT;
+ 	}
+ 
+-	platform_set_drvdata(pdev, mgm_dev);
+-	dev_info(&pdev->dev, "Memory group manager probed successfully\n");
+ 
+ #if IS_ENABLED(CONFIG_MALI_MTK_MGMM)
+ 	si_meminfo(&info);
+@@ -1263,15 +1261,17 @@
+ 	mgm_data->max_pool[0] = mgm_data->max_pool[1] = RANK_POOL_LIMIT;
+ 	mgm_data->count = 0;
+ 	mgm_data->gfp_mask = GFP_HIGHUSER|__GFP_ZERO;
+-	mgm_data->reclaim.count_objects = mtk_mgm_pool_reclaim_count_objects;
+-	mgm_data->reclaim.scan_objects = mtk_mgm_pool_reclaim_scan_objects;
+-	mgm_data->reclaim.seeks = DEFAULT_SEEKS;
+-	mgm_data->reclaim.batch = 0;
+-#if (KERNEL_VERSION(6, 0, 0) > LINUX_VERSION_CODE)
+-	register_shrinker(&mgm_data->reclaim);
+-#else
+-	register_shrinker(&mgm_data->reclaim, "mali-mGMM");
+-#endif
++	mgm_data->reclaim = shrinker_alloc(0, "mali-mGMM");
++	if (!mgm_data->reclaim) {
++		mgm_term_data(mgm_data);
++		kfree(mgm_data);
++		kfree(mgm_dev);
++		return -ENOMEM;
++	}
++	mgm_data->reclaim->private_data = mgm_data;
++	mgm_data->reclaim->count_objects = mtk_mgm_pool_reclaim_count_objects;
++	mgm_data->reclaim->scan_objects = mtk_mgm_pool_reclaim_scan_objects;
++	mgm_data->reclaim->seeks = DEFAULT_SEEKS;
+ 	mgm_data->szSelectTarget = X_GUARD;
+ 	/*
+ 	 * Enable only in multiple rank env
+@@ -1297,24 +1297,27 @@
+ 		"mGMM init completed(%d): [0] {%zu, %zu}, [1] {%zu, %zu}\n",
+ 		mgm_data->rank_mode, nr_rank[0], nr_rank[1], nr_LP_rank[0], nr_LP_rank[1]);
+ 
++	shrinker_register(mgm_data->reclaim);
+ #endif	/* CONFIG_MALI_MTK_MGMM */
+-	return 0;
+-}
+-
+-static int memory_group_manager_remove(struct platform_device *pdev)
++	platform_set_drvdata(pdev, mgm_dev);
++	return 0;
++}
++
++static void memory_group_manager_remove(struct platform_device *pdev)
+ {
+ 	struct memory_group_manager_device *mgm_dev =
+ 		platform_get_drvdata(pdev);
+ 	struct mgm_groups *mgm_data = mgm_dev->data;
+ 
++#if IS_ENABLED(CONFIG_MALI_MTK_MGMM)
++	shrinker_free(mgm_data->reclaim);
++#endif
+ 	mgm_term_data(mgm_data);
+ 	kfree(mgm_data);
+ 
+ 	kfree(mgm_dev);
+ 
+ 	dev_info(&pdev->dev, "Memory group manager removed successfully\n");
+-
+-	return 0;
+ }
+ 
+ static const struct of_device_id memory_group_manager_dt_ids[] = {
+--- a/drivers/gpu/arm/midgard/mali_kbase_defs.h
++++ b/drivers/gpu/arm/midgard/mali_kbase_defs.h
+@@ -637,7 +637,7 @@
+ 	u8 group_id;
+ 	spinlock_t pool_lock;
+ 	struct list_head page_list;
+-	struct shrinker reclaim;
++	struct shrinker *reclaim;
+ 	atomic_t isolation_in_progress_cnt;
+ 
+ 	struct kbase_mem_pool *next_pool;
+@@ -2099,7 +2099,7 @@
+ 
+ 	struct kbase_mem_pool_group mem_pools;
+ 
+-	struct shrinker         reclaim;
++	struct shrinker *reclaim;
+ 	struct list_head        evict_list;
+ 	atomic_t evict_nents;
+ 
+--- a/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
++++ b/drivers/gpu/arm/midgard/mali_kbase_core_linux.c
+@@ -701,7 +701,6 @@
+ 	}
+ 
+ 	filp->private_data = kfile;
+-	filp->f_mode |= FMODE_UNSIGNED_OFFSET;
+ 
+ 	return 0;
+ 
+@@ -2445,6 +2444,7 @@
+ 
+ static const struct file_operations kbase_fops = {
+ 	.owner = THIS_MODULE,
++	.fop_flags = FOP_UNSIGNED_OFFSET,
+ 	.open = kbase_open,
+ 	.release = kbase_release,
+ 	.read = kbase_read,
+@@ -6012,18 +6012,16 @@
+ 	put_device(kbdev->dev);
+ }
+ 
+-static int kbase_platform_device_remove(struct platform_device *pdev)
++static void kbase_platform_device_remove(struct platform_device *pdev)
+ {
+ 	struct kbase_device *kbdev = to_kbase_device(&pdev->dev);
+ 
+ 	if (!kbdev)
+-		return -ENODEV;
++		return;
+ 
+ 	kbase_device_term(kbdev);
+ 	dev_set_drvdata(kbdev->dev, NULL);
+ 	kbase_device_free(kbdev);
+-
+-	return 0;
+ }
+ 
+ void kbase_backend_devfreq_term(struct kbase_device *kbdev)
+--- a/drivers/gpu/arm/midgard/mali_kbase_mem_linux.c
++++ b/drivers/gpu/arm/midgard/mali_kbase_mem_linux.c
+@@ -683,7 +683,7 @@
+ unsigned long kbase_mem_evictable_reclaim_count_objects(struct shrinker *s,
+ 		struct shrink_control *sc)
+ {
+-	struct kbase_context *kctx = container_of(s, struct kbase_context, reclaim);
++	struct kbase_context *kctx = s->private_data;
+ 	int evict_nents = atomic_read(&kctx->evict_nents);
+ 	unsigned long nr_freeable_items;
+ #if IS_ENABLED(CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING)
+@@ -791,7 +791,7 @@
+ 	u64 now_ns;
+ #endif /* CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING */
+ 
+-	kctx = container_of(s, struct kbase_context, reclaim);
++	kctx = s->private_data;
+ #if IS_ENABLED(CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING)
+ 	kbdev = kctx->kbdev;
+ 	jit_reclaim_timeout_ns = kbdev->jit_reclaim_timeout_ms * 1000000ULL;
+@@ -860,24 +860,20 @@
+ 
+ 	atomic_set(&kctx->evict_nents, 0);
+ 
+-	kctx->reclaim.count_objects = kbase_mem_evictable_reclaim_count_objects;
+-	kctx->reclaim.scan_objects = kbase_mem_evictable_reclaim_scan_objects;
+-	kctx->reclaim.seeks = DEFAULT_SEEKS;
+-	/* Kernel versions prior to 3.1 :
+-	 * struct shrinker does not define batch
+-	 */
+-	kctx->reclaim.batch = 0;
+-#if KERNEL_VERSION(6, 0, 0) > LINUX_VERSION_CODE
+-	register_shrinker(&kctx->reclaim);
+-#else
+-	register_shrinker(&kctx->reclaim, "mali-mem");
+-#endif
++	kctx->reclaim = shrinker_alloc(0, "mali-mem");
++	if (!kctx->reclaim)
++		return -ENOMEM;
++	kctx->reclaim->private_data = kctx;
++	kctx->reclaim->count_objects = kbase_mem_evictable_reclaim_count_objects;
++	kctx->reclaim->scan_objects = kbase_mem_evictable_reclaim_scan_objects;
++	kctx->reclaim->seeks = DEFAULT_SEEKS;
++	shrinker_register(kctx->reclaim);
+ 	return 0;
+ }
+ 
+ void kbase_mem_evictable_deinit(struct kbase_context *kctx)
+ {
+-	unregister_shrinker(&kctx->reclaim);
++	shrinker_free(kctx->reclaim);
+ }
+ 
+ /**
+--- a/drivers/gpu/arm/midgard/mali_kbase_mem_pool.c
++++ b/drivers/gpu/arm/midgard/mali_kbase_mem_pool.c
+@@ -837,7 +837,7 @@
+ 	struct kbase_mem_pool *pool;
+ 	size_t pool_size;
+ 
+-	pool = container_of(s, struct kbase_mem_pool, reclaim);
++	pool = s->private_data;
+ 
+ 	kbase_mem_pool_lock(pool);
+ 	if (pool->dont_reclaim && !pool->dying) {
+@@ -859,7 +859,7 @@
+ 	struct kbase_mem_pool *pool;
+ 	unsigned long freed;
+ 
+-	pool = container_of(s, struct kbase_mem_pool, reclaim);
++	pool = s->private_data;
+ 
+ 	kbase_mem_pool_lock(pool);
+ 	if (pool->dont_reclaim && !pool->dying) {
+@@ -909,18 +909,14 @@
+ 	INIT_LIST_HEAD(&pool->deferred_pages_list);
+ #endif
+ 
+-	pool->reclaim.count_objects = kbase_mem_pool_reclaim_count_objects;
+-	pool->reclaim.scan_objects = kbase_mem_pool_reclaim_scan_objects;
+-	pool->reclaim.seeks = DEFAULT_SEEKS;
+-	/* Kernel versions prior to 3.1 :
+-	 * struct shrinker does not define batch
+-	 */
+-	pool->reclaim.batch = 0;
+-#if KERNEL_VERSION(6, 0, 0) > LINUX_VERSION_CODE
+-	register_shrinker(&pool->reclaim);
+-#else
+-	register_shrinker(&pool->reclaim, "mali-mem-pool");
+-#endif
++	pool->reclaim = shrinker_alloc(0, "mali-mem-pool");
++	if (!pool->reclaim)
++		return -ENOMEM;
++	pool->reclaim->private_data = pool;
++	pool->reclaim->count_objects = kbase_mem_pool_reclaim_count_objects;
++	pool->reclaim->scan_objects = kbase_mem_pool_reclaim_scan_objects;
++	pool->reclaim->seeks = DEFAULT_SEEKS;
++	shrinker_register(pool->reclaim);
+ 
+ 	pool_dbg(pool, "initialized\n");
+ 
+@@ -959,7 +955,7 @@
+ 
+ 	pool_dbg(pool, "terminate()\n");
+ 
+-	unregister_shrinker(&pool->reclaim);
++	shrinker_free(pool->reclaim);
+ 
+ 	/* By taking the pool lock, the ownership is established for pool related ops. */
+ 	kbase_mem_pool_lock(pool);
