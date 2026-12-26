@@ -85,7 +85,7 @@ jobs:
           ccflags-y += -I$W/drivers/ufs -I$W/drivers/ufs/vendor -I$M/blocktag -I$M/power_throttling -I/tmp/k/drivers/ufs -I/tmp/k/drivers/ufs/core -I/tmp/k/drivers/ufs/host -I/tmp/k/drivers/devfreq -I/tmp/k/kernel
           ccflags-y += -DCONFIG_UFS_MEDIATEK_INTERNAL=1 -DCONFIG_DEVICE_MODULES_SCSI_UFS_MEDIATEK_MODULE=1
           ccflags-y += -I$W/drivers/mmc/host -I$W/drivers/char/rpmb -I/tmp/k/drivers/mmc/host -I/tmp/k/include/ufs
-          ccflags-y += -DCONFIG_DEVICE_MODULES_MMC_MTK_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_MTK_PRO_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_CQHCI_MODULE=1
+          ccflags-y += -DCONFIG_DEVICE_MODULES_MMC_DEBUG_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_MTK_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_MTK_PRO_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_CQHCI_MODULE=1
           obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o mtk-mmc.o
           EOF
           make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o mtk-mmc.o
@@ -101,3 +101,6 @@ jobs:
           git -C "$W" grep -h -E 'EXPORT_SYMBOL(_[A-Z_]+)?\(' -- 'drivers/*.c' 'sound/*.c' | sed -nE 's/.*EXPORT_SYMBOL(_[A-Z_]+)?\([[:space:]]*([a-zA-Z0-9_]+).*/\2/p' | LC_ALL=C sort -u > exports
           echo "Requires composite-module linkage or further provider analysis"
           LC_ALL=C comm -23 candidates exports
+      - name: Build isolated MT6878 GPU frequency pair
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: bash tools/malachite/gpu-objects.sh /tmp/ref61 /tmp/k
