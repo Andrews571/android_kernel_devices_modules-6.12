@@ -911,6 +911,9 @@ static void ufs_mtk_init_host_caps(struct ufs_hba *hba)
 	if (of_property_read_bool(np, "mediatek,ufs-disable-ah8"))
 		host->caps |= UFS_MTK_CAP_DISABLE_AH8;
 
+	if (of_property_read_bool(np, "mediatek,ufs-bypass-vccqx-lpm"))
+		host->caps |= UFS_MTK_CAP_BYPASS_VCCQX_LPM;
+
 	if (of_property_read_bool(np, "mediatek,ufs-broken-vcc"))
 		host->caps |= UFS_MTK_CAP_BROKEN_VCC;
 
@@ -2545,7 +2548,12 @@ static int ufs_mtk_link_set_lpm(struct ufs_hba *hba)
 
 static void ufs_mtk_vccqx_set_lpm(struct ufs_hba *hba, bool lpm)
 {
+	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
 	struct ufs_vreg *vccqx = NULL;
+
+	/* Keep VSX sequencing in the caller even when the board owns VCCQx. */
+	if (host->caps & UFS_MTK_CAP_BYPASS_VCCQX_LPM)
+		return;
 
 	if (!hba->vreg_info.vccq && !hba->vreg_info.vccq2)
 		return;
