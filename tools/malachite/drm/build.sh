@@ -75,6 +75,7 @@ fi
 # Use identical include order and MI options for MML and DRM.
 sed '/^include /,$d' "$out/Kbuild" > "$G/mml/Kbuild"
 cat >> "$G/mml/Kbuild" <<'EOF'
+ccflags-y += -DCONFIG_MTK_AEE_FEATURE_MODULE=1
 include $(src)/Makefile
 obj-m := mtk-mml.o mtk-mml-mt6878.o
 mtk-mml-mt6878-objs := mtk-mml-tp-mt6878.o

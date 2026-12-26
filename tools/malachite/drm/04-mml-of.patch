@@ -1,0 +1,44 @@
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-drm-adaptor.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-drm-adaptor.c
+index b0d9a3f..ee26fb9 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-drm-adaptor.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-drm-adaptor.c
+@@ -4,6 +4,7 @@
+  * Author: Dennis YC Hsieh <dennis-yc.hsieh@mediatek.com>
+  */
+ 
++#include <linux/vmalloc.h>
+ #include <linux/atomic.h>
+ #include <linux/file.h>
+ #include <linux/module.h>
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c
+index 5b6e385..bdbf829 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c
+@@ -1058,7 +1058,6 @@ static int sys_comp_init(struct device *dev, struct mml_sys *sys,
+ 	int cnt, i;
+ 	struct property *prop;
+ 	const char *name;
+-	const __be32 *p;
+ 	u32 value, comp_id, selbit, selmask;
+ 	s32 ret;
+ 
+@@ -1102,8 +1101,8 @@ static int sys_comp_init(struct device *dev, struct mml_sys *sys,
+ 
+ 	/* Initialize dbg-regs */
+ 	i = 0;
+-	of_property_for_each_u32(node, "dbg-reg-offsets", prop, p, value) {
+-		if (i > MML_MAX_SYS_DBG_REGS) {
++	of_property_for_each_u32(node, "dbg-reg-offsets", value) {
++		if (i >= MML_MAX_SYS_DBG_REGS) {
+ 			dev_err(dev, "no dbg-reg-offsets or out of size in component %s: %d\n",
+ 				node->full_name, i);
+ 				return -EINVAL;
+@@ -1115,7 +1114,7 @@ static int sys_comp_init(struct device *dev, struct mml_sys *sys,
+ 
+ 	i = 0;
+ 	of_property_for_each_string(node, "dbg-reg-names", prop, name) {
+-		if (i > sys->dbg_reg_cnt) {
++		if (i >= sys->dbg_reg_cnt) {
+ 			dev_err(dev, "dbg-reg-names size over offsets size %s: %d\n",
+ 				node->full_name, i);
+ 				return -EINVAL;
