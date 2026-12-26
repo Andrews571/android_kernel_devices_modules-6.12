@@ -17,10 +17,31 @@ for obj in gpueb.o mtk_gpufreq_wrapper.o mtk_gpufreq_mt6878.o; do
     llvm-readelf -h "$obj" | grep AArch64
 done
 export LC_ALL=C
-llvm-nm -u -j gpueb.o mtk_gpufreq_*.o | sort -u > imports
-llvm-nm -g --defined-only -j gpueb.o mtk_gpufreq_*.o | sort -u > definitions
+# An undefined reference across objects also needs an exported definition.
+# ACK 6.12 records these labels before modpost in .export_symbol.
+objects=(gpueb.o mtk_gpufreq_wrapper.o mtk_gpufreq_mt6878.o)
+for obj in "${objects[@]}"; do
+    llvm-nm -u -j "$obj" | sort -u > "$obj.imports"
+    llvm-nm -g --defined-only -j "$obj" | sort -u > "$obj.defs"
+    llvm-nm -a -j "$obj" | sed -n 's/^__export_symbol_//p' | sort -u > "$obj.exports"
+    test -s "$obj.exports"
+done
+sort -u *.imports > imports
+sort -u *.defs > definitions
+sort -u *.exports > exports
+comm -12 imports definitions > internal
+comm -23 internal exports > unexported
+if [[ -s unexported ]]; then
+    echo "Unexported cross-module references"
+    cat unexported
+    exit 1
+fi
+grep -x mt6878_gpueb_ready gpueb.o.exports
+grep -x mt6878_gpufreq_wrapper_ready mtk_gpufreq_wrapper.o.exports
 comm -23 imports definitions > external
+echo "External dependencies (ACK or other vendor modules)"
 cat external
+wc -l internal external
 if grep -E '^(gpueb_|get_gpueb_|gpufreq_|gpuppm_|mt6878_gpueb_)' external; then
     echo 'Missing intra-stack provider' >&2
     exit 1

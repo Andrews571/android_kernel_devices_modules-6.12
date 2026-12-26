@@ -297,7 +297,9 @@ int gpueb_ipi_init(struct platform_device *pdev)
 	if (ret == 0)
 		return -ENODEV;
 
-	if (gpueb_mboxdev.send_count < 2 || gpueb_mboxdev.recv_count < 2 ||
+	if (gpueb_mboxdev.send_count != 11 || gpueb_mboxdev.recv_count != 11 ||
+	    strcmp(gpueb_mbox_pin_send_name[3], "IPI_ID_TIMER") ||
+	    gpueb_mbox_pin_send[3].msg_size != 6 ||
 	    gpueb_mbox_pin_send[1].chan_id != 1 || gpueb_mbox_pin_recv[1].chan_id != 1 ||
 	    gpueb_mbox_pin_send[1].msg_size != 8 || gpueb_mbox_pin_recv[1].msg_size != 8)
 		return -EINVAL;

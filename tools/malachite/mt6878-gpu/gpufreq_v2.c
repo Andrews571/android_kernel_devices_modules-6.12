@@ -26,6 +26,7 @@
 #include <linux/soc/mediatek/mtk_tinysys_ipi.h>
 
 #include <gpufreq_v2.h>
+#include "mt6878_ready.h"
 #include <gpufreq_ipi.h>
 #include <gpufreq_mssv.h>
 #include <gpufreq_debug.h>
@@ -81,6 +82,13 @@ static int g_ipi_channel;
 static unsigned int g_dual_buck;
 static unsigned int g_gpueb_support;
 static unsigned int g_gpufreq_bringup;
+static bool wrapper_ready;
+
+bool mt6878_gpufreq_wrapper_ready(void)
+{
+	return smp_load_acquire(&wrapper_ready);
+}
+EXPORT_SYMBOL_GPL(mt6878_gpufreq_wrapper_ready);
 static unsigned int g_ipi_magic;
 static struct gpufreq_shared_status *g_shared_status;
 static phys_addr_t g_shared_mem_pa;
@@ -726,8 +734,8 @@ int gpufreq_power_control(enum gpufreq_power_state power)
 
 	if (!gpufreq_power_ctrl_enable()) {
 		GPUFREQ_LOGD("power control is disabled");
-		ret = GPUFREQ_SUCCESS;
-		goto done;
+		GPUFREQ_TRACE_END();
+		return GPUFREQ_SUCCESS;
 	}
 
 	raw_spin_lock_irqsave(&gpufreq_power_lock, pwr_irq_flags);
@@ -1496,8 +1504,8 @@ EXPORT_SYMBOL(gpufreq_set_mfgsys_config);
  ***********************************************************************************/
 int gpufreq_mssv_commit(unsigned int target, unsigned int val)
 {
-	unsigned long ipi_irq_flags;
 #if GPUFREQ_MSSV_TEST_MODE
+	unsigned long ipi_irq_flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -1557,11 +1565,16 @@ static int gpufreq_ipi_to_gpueb(struct gpufreq_ipi_data data)
 	if (unlikely(ret != IPI_ACTION_DONE)) {
 		GPUFREQ_LOGE("[ABORT] fail to send IPI command: %s (%d)",
 			gpufreq_ipi_cmd_name[data.cmd_id], ret);
+		if (data.cmd_id == CMD_INIT_SHARED_MEM)
+			return -EIO;
 		gpufreq_abort();
 		goto done;
 	}
 
 	ret = GPUFREQ_SUCCESS;
+
+	if ((unsigned int)g_recv_msg.cmd_id >= CMD_NUM)
+		return -EPROTO;
 
 	GPUFREQ_LOGD("channel: %d receive IPI command: %s (%d)",
 		g_ipi_channel, gpufreq_ipi_cmd_name[g_recv_msg.cmd_id], g_recv_msg.cmd_id);
@@ -1896,6 +1909,9 @@ static int gpufreq_wrapper_pdrv_probe(struct platform_device *pdev)
 		goto done;
 	}
 
+	if (g_gpueb_support != 1 || g_dual_buck)
+		return -EINVAL;
+
 	/* init shared memory */
 	ret = gpufreq_shared_memory_init();
 	if (unlikely(ret)) {
@@ -1912,6 +1928,7 @@ static int gpufreq_wrapper_pdrv_probe(struct platform_device *pdev)
 		}
 	}
 
+	smp_store_release(&wrapper_ready, true);
 	GPUFREQ_LOGI("gpufreq wrapper driver probe done, dual_buck: %s, gpueb_mode: %s",
 		g_dual_buck ? "true" : "false",
 		g_gpueb_support ? "on" : "off");

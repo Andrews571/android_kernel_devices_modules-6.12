@@ -29,6 +29,7 @@
 #include <linux/timekeeping.h>
 
 #include <gpufreq_v2.h>
+#include "mt6878_ready.h"
 #include <gpufreq_mssv.h>
 #include <gpuppm.h>
 #include <gpufreq_common.h>
@@ -55,7 +56,6 @@ static void __gpufreq_dump_bringup_status(struct platform_device *pdev);
 static int __gpufreq_init_pmic(struct platform_device *pdev);
 static int __gpufreq_init_platform_info(struct platform_device *pdev);
 static int __gpufreq_pdrv_probe(struct platform_device *pdev);
-static void __gpufreq_pdrv_remove(struct platform_device *pdev);
 
 /**
  * ===============================================
@@ -68,7 +68,6 @@ static const struct of_device_id g_gpufreq_of_match[] = {
 };
 static struct platform_driver g_gpufreq_pdrv = {
 	.probe = __gpufreq_pdrv_probe,
-	.remove = __gpufreq_pdrv_remove,
 	.driver = {
 		.name = "gpufreq",
 		.owner = THIS_MODULE,
@@ -667,6 +666,7 @@ static void __iomem *__gpufreq_of_ioremap(const char *node_name, int idx)
 	else
 		base = NULL;
 
+	of_node_put(node);
 	return base;
 }
 
@@ -676,25 +676,23 @@ static int __gpufreq_init_pmic(struct platform_device *pdev)
 
 	GPUFREQ_TRACE_START("pdev=0x%lx", (unsigned long)pdev);
 
-	g_pmic = kzalloc(sizeof(struct gpufreq_pmic_info), GFP_KERNEL);
+	g_pmic = devm_kzalloc(&pdev->dev, sizeof(*g_pmic), GFP_KERNEL);
 	if (!g_pmic) {
-		__gpufreq_abort("fail to alloc g_pmic (%dB)",
-			sizeof(struct gpufreq_pmic_info));
 		ret = GPUFREQ_ENOMEM;
 		goto done;
 	}
 
-	g_pmic->reg_vgpu = regulator_get_optional(&pdev->dev, "vgpu");
+	g_pmic->reg_vgpu = devm_regulator_get_optional(&pdev->dev, "vgpu");
 	if (IS_ERR(g_pmic->reg_vgpu)) {
 		ret = PTR_ERR(g_pmic->reg_vgpu);
-		__gpufreq_abort("fail to get VGPU (%ld)", ret);
+		dev_err_probe(&pdev->dev, ret, "failed to get VGPU\n");
 		goto done;
 	}
 
-	g_pmic->reg_vsram = regulator_get_optional(&pdev->dev, "vsram");
+	g_pmic->reg_vsram = devm_regulator_get_optional(&pdev->dev, "vsram");
 	if (IS_ERR(g_pmic->reg_vsram)) {
 		ret = PTR_ERR(g_pmic->reg_vsram);
-		__gpufreq_abort("fail to get VSRAM (%ld)", ret);
+		dev_err_probe(&pdev->dev, ret, "failed to get VSRAM\n");
 		goto done;
 	}
 
@@ -725,6 +723,9 @@ static int __gpufreq_init_platform_info(struct platform_device *pdev)
 
 	/* ignore return error and use default value if property doesn't exist */
 	of_property_read_u32(of_wrapper, "gpueb-support", &g_gpueb_support);
+	of_node_put(of_wrapper);
+	if (!g_gpueb_support)
+		return -EINVAL;
 
 	/* 0x13000000 */
 	g_mali_base = __gpufreq_of_ioremap("mediatek,mali", 0);
@@ -922,6 +923,7 @@ static unsigned int __gpufreq_bringup(void)
 	/* check bringup state by dts */
 	of_property_read_u32(of_wrapper, "gpufreq-bringup", &bringup_state);
 
+	of_node_put(of_wrapper);
 	return bringup_state;
 }
 
@@ -938,6 +940,9 @@ static int __gpufreq_pdrv_probe(struct platform_device *pdev)
 		__gpufreq_dump_bringup_status(pdev);
 		goto done;
 	}
+
+	if (!mt6878_gpufreq_wrapper_ready())
+		return -EPROBE_DEFER;
 
 	/* init footprint */
 	__gpufreq_reset_footprint();
@@ -977,12 +982,6 @@ static int __gpufreq_pdrv_probe(struct platform_device *pdev)
 
 done:
 	return ret;
-}
-
-/* API: gpufreq driver remove */
-static void __gpufreq_pdrv_remove(struct platform_device *pdev)
-{
-	kfree(g_pmic);
 }
 
 /* API: register gpufreq platform driver */
