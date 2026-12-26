@@ -9,7 +9,7 @@ on:
       - tools/malachite/link-supply.sh
       - drivers/phy/mediatek/phy-mtk-ufs.c
       - drivers/mfd/mtk-spmi-pmic.c
-      - drivers/spmi/spmi-mtk-pmif.c
+      - 'drivers/spmi/**'
       - drivers/soc/mediatek/mtk-pmic-wrap.c
       - 'drivers/regulator/mt63*-regulator.c'
       - tools/malachite/link-cmdq.sh
