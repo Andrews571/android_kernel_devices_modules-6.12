@@ -1,0 +1,67 @@
+name: Malachite ACK and strict modpost
+on:
+  push:
+    branches: [malachite/6.12-integration]
+    paths:
+      - .github/workflows/malachite-ack.yml
+      - drivers/misc/mediatek/vmm_spm/mtk-vmm-spm.c
+permissions:
+  contents: read
+concurrency:
+  group: malachite-ack
+  cancel-in-progress: true
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      ARCH: arm64
+      LLVM: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare pinned ACK
+        id: prepare
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev pahole libzstd-dev lz4 kmod cpio zstd
+          git init -q /tmp/k
+          cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          make -s gki_defconfig
+          df -h /tmp
+          clang --version
+          grep -E '^CONFIG_(ARM64_.*K_PAGES|RUST|MODVERSIONS|MODULES|CFI_CLANG|DEBUG_INFO_BTF)=' .config
+          grep -qx 'CONFIG_MODVERSIONS=y' .config
+      - name: Build ACK and in-tree modules from source
+        run: |
+          set -euo pipefail
+          cd /tmp/k
+          make -j"$(nproc)" Image modules > /tmp/build.log || { tail -40 /tmp/build.log; exit 1; }
+          test -s Module.symvers
+          make -s kernelrelease
+          wc -l Module.symvers
+          sha256sum .config Module.symvers arch/arm64/boot/Image
+      - name: Link the VMM SPM driver against this exact build
+        run: |
+          set -euo pipefail
+          mkdir /tmp/vmm
+          cp drivers/misc/mediatek/vmm_spm/mtk-vmm-spm.c /tmp/vmm/
+          echo 'obj-m := mtk-vmm-spm.o' > /tmp/vmm/Kbuild
+          make -C /tmp/k M=/tmp/vmm modules
+          modinfo /tmp/vmm/mtk-vmm-spm.ko
+          llvm-readelf -S /tmp/vmm/mtk-vmm-spm.ko | grep __versions
+          strings /tmp/vmm/mtk-vmm-spm.ko | grep -F 'mediatek,vmm_spm_mt6878'
+      - name: Retain build metadata only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ack-build-metadata
+          path: |
+            /tmp/k/Module.symvers
+            /tmp/k/.config
+            /tmp/k/include/config/kernel.release
+          include-hidden-files: true
+          retention-days: 7

@@ -2,6 +2,9 @@ name: Malachite ARM64 object checks
 on:
   push:
     branches: [malachite/6.12-integration]
+    paths-ignore:
+      - '**.md'
+      - '.github/workflows/malachite-ack.yml'
 permissions:
   contents: read
 concurrency:
