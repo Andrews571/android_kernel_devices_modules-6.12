@@ -1531,7 +1531,7 @@ static int set_heap_dev_dma(struct device *heap_dev)
 	if (!heap_dev)
 		return -EINVAL;
 
-	dma_coerce_mask_and_coherent(heap_dev, DMA_BIT_MASK(64));
+	dma_coerce_mask_and_coherent(heap_dev, U64_MAX);
 
 	if (!heap_dev->dma_parms) {
 		heap_dev->dma_parms = devm_kzalloc(heap_dev,
@@ -1540,7 +1540,7 @@ static int set_heap_dev_dma(struct device *heap_dev)
 		if (!heap_dev->dma_parms)
 			return -ENOMEM;
 
-		dma_set_max_seg_size(heap_dev, (unsigned int)DMA_BIT_MASK(64));
+		dma_set_max_seg_size(heap_dev, U32_MAX);
 	}
 
 	return 0;

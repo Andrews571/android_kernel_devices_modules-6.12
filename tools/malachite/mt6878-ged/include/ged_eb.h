@@ -342,7 +342,7 @@ struct fastdvfs_event_data {
 #define FDVFS_IPI_DATA_LEN \
 	DIV_ROUND_UP(sizeof(struct fdvfs_ipi_data), MBOX_SLOT_SIZE)
 
-extern void fdvfs_init(void);
+extern int fdvfs_init(void);
 extern void fdvfs_exit(void);
 extern int ged_to_fdvfs_command(unsigned int cmd,
 	struct fdvfs_ipi_data *fdvfs_d);

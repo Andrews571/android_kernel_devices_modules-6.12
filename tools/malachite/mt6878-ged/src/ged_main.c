@@ -49,6 +49,7 @@
 #include "mtk_drm_arr.h"
 #if defined(CONFIG_MTK_GPUFREQ_V2)
 #include <ged_gpufreq_v2.h>
+#include "mt6878_ready.h"
 #else
 #include <ged_gpufreq_v1.h>
 #endif /* CONFIG_MTK_GPUFREQ_V2 */
@@ -697,7 +698,11 @@ done:
  */
 static int ged_pdrv_probe(struct platform_device *pdev)
 {
-	GED_ERROR err = GED_OK;
+	int err = GED_OK;
+	bool eb_started = false;
+
+	if (!mt6878_gpufreq_wrapper_ready())
+		return -EPROBE_DEFER;
 
 	GED_LOGI("@%s: start to probe ged driver\n", __func__);
 
@@ -737,8 +742,15 @@ static int ged_pdrv_probe(struct platform_device *pdev)
 
 
 	if (g_ged_gpueb_support) {
-		fastdvfs_proc_init();
-		fdvfs_init();
+		err = fdvfs_init();
+		if (err)
+			goto ERROR;
+		err = fastdvfs_proc_init();
+		if (err) {
+			fdvfs_exit();
+			goto ERROR;
+		}
+		eb_started = true;
 		GED_LOGI("@%s: fdvfs init done\n", __func__);
 	}
 
@@ -868,9 +880,15 @@ static int ged_pdrv_probe(struct platform_device *pdev)
 #endif /* GED_BUFFER_LOG_DISABLE */
 
 	GED_LOGI("@%s: ged driver probe done\n", __func__);
+	return 0;
 
 ERROR:
-	return err;
+	if (eb_started) {
+		fastdvfs_proc_exit();
+		fdvfs_exit();
+	}
+	remove_proc_entry(GED_DRIVER_DEVICE_NAME, NULL);
+	return err < 0 ? err : -EINVAL;
 }
 
 /*
@@ -878,6 +896,11 @@ ERROR:
  */
 static void ged_pdrv_remove(struct platform_device *pdev)
 {
+	if (g_ged_gpueb_support) {
+		fastdvfs_proc_exit();
+		fdvfs_exit();
+	}
+
 #ifndef GED_BUFFER_LOG_DISABLE
 	ged_log_buf_free(gpufreq_ged_log);
 	gpufreq_ged_log = 0;
@@ -887,10 +910,6 @@ static void ged_pdrv_remove(struct platform_device *pdev)
 	ghLogBuf_DVFS = 0;
 #endif
 
-	if (g_ged_gpueb_support) {
-		fastdvfs_proc_exit();
-		fdvfs_exit();
-	}
 
 	ged_log_buf_free(ghLogBuf_ftrace);
 	ghLogBuf_ftrace = 0;
