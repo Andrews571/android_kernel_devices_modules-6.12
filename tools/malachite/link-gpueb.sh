@@ -138,3 +138,5 @@ awk '{print $2}' "$ged/Module.symvers" | sort -u > "$ged/extra"
 comm -23 "$ged/pending" "$ged/extra" > "$ged/left"
 test "$(cat "$ged/left")" = __this_module
 echo "GED: 8 direct providers and 24 module version sections verified"
+
+bash tools/malachite/mali/build.sh "$kernel" "$work"

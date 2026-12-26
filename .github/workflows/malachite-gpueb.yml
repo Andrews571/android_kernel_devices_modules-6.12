@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/link-gpueb.sh
+      - 'tools/malachite/mali/**'
       - 'tools/malachite/mt6878-ged/**'
       - drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_arr.c
       - drivers/dma-buf/heaps/mtk_system_heap.c
