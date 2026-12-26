@@ -5,7 +5,14 @@
 
 #include <linux/mutex.h>
 #include "mtk_drm_arr.h"
+#ifdef MTK_ARR_STANDALONE
+#include <linux/module.h>
+#define DDPMSG pr_debug
+#define DDPINFO pr_debug
+#define DDPPR_ERR pr_err
+#else
 #include "mtk_log.h"
+#endif
 
 
 static DEFINE_MUTEX(cb_table_lock);
@@ -20,6 +27,9 @@ int drm_register_fps_chg_callback(FPS_CHG_CALLBACK fps_chg_cb)
 	int i = 0;
 	int j = 0;
 
+	if (!fps_chg_cb)
+		return -EINVAL;
+
 	mutex_lock(&cb_table_lock);
 
 	for (i = 0; i < DISP_MAX_FPSCHG_CALLBACK; i++) {
@@ -33,7 +43,7 @@ int drm_register_fps_chg_callback(FPS_CHG_CALLBACK fps_chg_cb)
 	for (j = 0; j < DISP_MAX_FPSCHG_CALLBACK; j++) {
 		if (fps_chg_callback_table[j] == NULL) {
 			fps_chg_callback_table[j] = fps_chg_cb;
-			fisrt_invoke = true;
+			WRITE_ONCE(fisrt_invoke, true);
 			DDPMSG("[fps]: %s, entry[%d] done!\n", __func__, j);
 			break;
 		}
@@ -52,12 +62,16 @@ int drm_unregister_fps_chg_callback(FPS_CHG_CALLBACK fps_chg_cb)
 	int ret = 0;
 	int i = 0;
 
+	if (!fps_chg_cb)
+		return -EINVAL;
+
 	mutex_lock(&cb_table_lock);
 	for (i = 0; i < DISP_MAX_FPSCHG_CALLBACK; i++) {
 		if (fps_chg_callback_table[i] == fps_chg_cb) {
 			fps_chg_callback_table[i] = NULL;
-			DDPMSG("[fps]: %s, register cb %p\n",
+			DDPMSG("[fps]: %s, unregister cb %p\n",
 				__func__, fps_chg_cb);
+			break;
 		}
 	}
 	if (i == DISP_MAX_FPSCHG_CALLBACK) {
@@ -87,10 +101,11 @@ void drm_invoke_fps_chg_callbacks(unsigned int new_fps)
 
 bool drm_need_fisrt_invoke_fps_callbacks(void)
 {
-	if (fisrt_invoke) {
-		fisrt_invoke = false;
-		return true;
-	}
-
-	return false;
+	return xchg(&fisrt_invoke, false);
 }
+
+#ifdef MTK_ARR_STANDALONE
+EXPORT_SYMBOL_GPL(drm_invoke_fps_chg_callbacks);
+EXPORT_SYMBOL_GPL(drm_need_fisrt_invoke_fps_callbacks);
+MODULE_LICENSE("GPL");
+#endif

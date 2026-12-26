@@ -9,7 +9,7 @@
 #include <linux/version.h>
 #include <linux/vmalloc.h>
 #include <linux/slab.h>
-#include <linux/sched.h>
+#include <linux/pid.h>
 #include <linux/sched/clock.h>
 #include <linux/interrupt.h>
 

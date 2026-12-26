@@ -20,7 +20,6 @@ struct gpu_slc_stat {
 	unsigned int isoverflow;
 };
 
-static GED_ERROR gpu_slc_sysram_init(void);
 GED_ERROR ged_gpu_slc_init(void);
 struct gpu_slc_stat *get_gpu_slc_stat(void);
 void ged_gpu_slc_dynamic_mode(unsigned int idx);

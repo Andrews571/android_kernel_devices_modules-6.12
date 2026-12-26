@@ -21,6 +21,7 @@
 #include <linux/uaccess.h>
 
 
+#include <linux/platform_device.h>
 #include <gpueb_ipi.h>
 #include <linux/soc/mediatek/mtk_tinysys_ipi.h>
 

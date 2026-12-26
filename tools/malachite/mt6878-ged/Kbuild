@@ -2,9 +2,9 @@
 w := $(DEVICE_MODULES_PATH)
 m := $(w)/drivers/misc/mediatek
 g := $(w)/drivers/gpu/mediatek
-LINUXINCLUDE := -I$(src)/include -I$(w)/tools/malachite/mt6878-gpu/include -I$(w)/include -I$(w)/include/uapi $(LINUXINCLUDE)
-ccflags-y += -I$(g) -I$(g)/hal -I$(g)/gpu_bm -I$(g)/mt-plat -I$(m)/include -I$(m)/include/mt-plat
-ccflags-y += -I$(m)/sspm -I$(m)/sspm/v2 -I$(m)/sspm/v3 -I$(m)/qos -I$(m)/performance/fpsgo_v3
+LINUXINCLUDE := -I$(src)/include -I$(src) -I$(w)/tools/malachite/mt6878-gpu/include -I$(w)/include -I$(w)/include/uapi $(LINUXINCLUDE)
+ccflags-y += -I$(g) -I$(g)/hal -I$(g)/mt-plat -I$(m)/include -I$(m)/include/mt-plat
+ccflags-y += -I$(m)/sspm -I$(m)/sspm/v3 -I$(m)/qos -I$(m)/performance/fpsgo_v3
 ccflags-y += -I$(w)/drivers/dma-buf/heaps -I$(w)/drivers/gpu/drm/mediatek/mediatek_v2 -I$(w)/drivers/thermal/mediatek
 ccflags-y += -DMTK_GPUFREQ_V2 -DMTK_GED_KPI -DMET_USER_EVENT_SUPPORT -DMTK_GPU_DVFS -DGED_DVFS_DEBUG_BUF
 ccflags-y += -DMTK_GPU_BM_2 -DCONFIG_MTK_GPU_FW_IDLE -DCONFIG_MTK_GPU_APO_SUPPORT -DMTK_GPU_SLC_POLICY
@@ -36,3 +36,24 @@ ged-y := src/ged_gpufreq_v2.o \
 ccflags-$(CONFIG_DEBUG_FS) += -DGED_DEBUG_FS
 ged-$(CONFIG_DEBUG_FS) += src/ged_debugFS.o
 ged-$(CONFIG_SYNC_FILE) += src/ged_sync.o
+
+# GED companion providers for isolated modpost. The ARR registry normally
+# belongs to mediatek-drm and must only be linked once in a device build.
+obj-m += mtk_gpu_qos.o mtk_qos.o sspm_v3.o tinysys-scmi.o system_heap.o
+obj-m += mtk_dramc.o emi.o emi-mpu.o mtk_drm_arr.o
+mtk_gpu_qos-y := gpu_bm.o
+mtk_qos-y := mtk_qos_common.o mtk_qos_bound.o mtk_qos_sysfs.o mtk_qos_share.o qos-v6893.o mtk_qos_scmi.o
+sspm_v3-y := sspm_helper.o sspm_logger_impl.o sspm_plt.o sspm_reservedmem.o sspm_sysfs.o sspm_timesync.o
+tinysys-scmi-y := tinysys-scmi-drv.o tinysys.o
+system_heap-y := mtk-deferred-free-helper.o mtk_cache_pool.o mtk_dmabuf_monitor.o mtk_page_pool.o mtk_system_heap.o
+mtk_dramc-y := dramc.o dramc_bin.o
+emi-y := emi-cen.o emi-isu.o emi-dbg.o
+emi-mpu-y := mtk-emi-mpu.o
+CFLAGS_mtk_drm_arr.o += -DMTK_ARR_STANDALONE
+CFLAGS_tinysys.o += -DTINYSYS_SCMI_DEBUG
+CFLAGS_tinysys-scmi-drv.o += -DTINYSYS_SCMI_DEBUG
+ccflags-y += -DMTK_SCMI -DCONFIG_MTK_QOS_MT6893=1 -DCONFIG_MTK_QOS_FRAMEWORK_MODULE=1
+ccflags-y += -DCONFIG_MTK_DRAMC_MODULE=1 -DCONFIG_MTK_EMI_MODULE=1 -DCONFIG_MTK_TINYSYS_SCMI_MODULE=1
+ccflags-y += -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_AEE_AED_MODULE=1 -DCONFIG_MTK_AEE_IPANIC_MODULE=1
+ccflags-y += -I$(w)/drivers/memory/mediatek -I$(w)/include/soc/mediatek -I$(m)/tinysys_scmi
+ccflags-y += -I$(srctree)/drivers/firmware/arm_scmi -I$(w)/drivers/iommu/arm/arm-smmu-v3
