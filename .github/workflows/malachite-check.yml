@@ -1,0 +1,50 @@
+name: Malachite ARM64 object checks
+on:
+  push:
+    branches: [malachite/6.12-integration]
+permissions:
+  contents: read
+concurrency:
+  group: malachite-objects
+  cancel-in-progress: true
+jobs:
+  objects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ARCH: arm64
+      LLVM: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare pinned ACK
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+          git init -q /tmp/k
+          cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          make -s gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig"
+          make -s olddefconfig
+          make -s -j$(nproc) modules_prepare
+      - name: Compile VMM and MML objects only
+        run: |
+          set -euo pipefail
+          W=$PWD
+          M=$W/drivers/misc/mediatek
+          G=$W/drivers/gpu/drm/mediatek
+          mkdir /tmp/check
+          cd /tmp/check
+          ln -s "$M/vmm_spm/mtk-vmm-spm.c" .
+          ln -s "$G/mml/mtk-mml-tp-mt6878.c" .
+          cat > Kbuild <<EOF
+          LINUXINCLUDE := -I$W/include -I$W/include/uapi \$(LINUXINCLUDE)
+          ccflags-y += -I$M/include -I$M/mtk-interconnect -I$M/cmdq/mailbox -I$G/mml -I$G/mediatek_v2 -I$G/dpc -I$M/smi -I$M/mmqos -I$M/mmdvfs
+          obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o
+          EOF
+          make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o
+          llvm-readelf -h *.o | grep Machine
