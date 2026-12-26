@@ -108,4 +108,36 @@ EOF
         test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
         echo "$(basename "$ko") depends on $(modinfo -F depends "$ko")"
     done
+    cp "$G/Module.symvers" "$3/drm.symvers"
+    sym+=("$3/drm.symvers")
+    for symbol in drm_register_fps_chg_callback drm_unregister_fps_chg_callback mi_disp_register_client mi_disp_unregister_client; do
+        awk -v s="$symbol" '$2 == s && $3 ~ /\/mediatek-drm$/ {print $2, $3; found=1} END {exit !found}' "$3/drm.symvers"
+    done
+
+    # Relink GED without the temporary ARR implementation, preserving all
+    # exports consumed by Mali. Never present GED with its own old exports.
+    ged=$root/ged
+    cp -R tools/malachite/mt6878-ged "$ged"
+    sed -i '/^obj-m +=/d' "$ged/Kbuild"
+    awk '$3 !~ /\/ged$/' "$3/ged.symvers" > "$root/companions.symvers"
+    make -C "$kernel" ARCH=arm64 LLVM=1 M="$ged" -j3 DEVICE_MODULES_PATH="$W" \
+        KBUILD_EXTRA_SYMBOLS="$3/gpu.symvers $root/companions.symvers $3/drm.symvers" modules
+    modinfo -F depends "$ged/ged.ko" | tr ',' '\n' | grep -Fx mediatek-drm
+    awk '$3 ~ /\/ged$/ {print $1, $2}' "$3/ged.symvers" | sort > "$root/before"
+    awk '{print $1, $2}' "$ged/Module.symvers" | sort > "$root/after"
+    test -s "$root/before"
+    diff -u "$root/before" "$root/after"
+    echo "GED relinked against mediatek-drm with unchanged export CRCs"
+
+    panel=$G/../panel
+    sed '/^include /,$d' "$out/Kbuild" > "$panel/Kbuild"
+    panels=(panel-o16u-{36-02-0b,42-02-0a,42-02-0d,44-0f-0c,virtual-default}-dsc-vdo)
+    echo "obj-m := ${panels[*]/%/.o}" >> "$panel/Kbuild"
+    make -C "$kernel" ARCH=arm64 LLVM=1 M="$(realpath "$panel")" -j3 -k KBUILD_EXTRA_SYMBOLS="${sym[*]}" modules
+    for name in "${panels[@]}"; do
+        ko=$panel/$name.ko
+        llvm-readelf -SW "$ko" | grep __versions
+        test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+        echo "$name depends on $(modinfo -F depends "$ko")"
+    done
 fi

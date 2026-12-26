@@ -38,9 +38,11 @@ for symbol in get_panel_name goodix_focal_panel_name mtk_panel_ext_create find_p
     awk -v s="$symbol" '$2 == s { print $2, $3; found=1 } END { exit !found }' "$out/Module.symvers"
 done
 
-bash tools/malachite/touch/link.sh "$kernel" "$ref" "$out"
 
 if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
     cp "$out/Module.symvers" "$MALACHITE_EXPORTS/panel.symvers"
     bash tools/malachite/drm/build.sh "$ref" "$kernel" "$MALACHITE_EXPORTS"
+    bash tools/malachite/touch/link.sh "$kernel" "$ref" "$out" "$MALACHITE_EXPORTS/drm.symvers"
+else
+    bash tools/malachite/touch/link.sh "$kernel" "$ref" "$out"
 fi
