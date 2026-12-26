@@ -51,6 +51,8 @@ jobs:
           git -C /tmp/ref61 fetch -q --depth=1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
           git -C /tmp/ref61 checkout -q FETCH_HEAD
           /usr/bin/python3 tools/malachite/compare_dt.py /tmp/board /tmp/ref61
+      - name: Measure shared GPU firmware offsets
+        run: bash tools/malachite/gpueb-layout.sh /tmp/ref61 /tmp/k
       - name: Compile seven ARM64 objects and list symbol dependencies
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: |

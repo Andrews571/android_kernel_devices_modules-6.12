@@ -90,6 +90,8 @@ for stem in ("old", "new"):
 compare("old.dtb", "new.dtb")
 board = compare("old-board.dtb", "new-board.dtb")
 for (node, key), value in board.items():
+    if key in ("gpueb-support", "gpueb-mem-table"):
+        print("GPUEB board", node, key, value.hex())
     if key == "compatible" and any(part in value for part in
           (b"ufshci", b"mt6878-uarthub", b"vmm_spm_mt6878", b"mt6878-mdpm",
            b"mt6878-cm_mgr", b"mt6878-oc-debug", b"mt6878-mml\0")):
