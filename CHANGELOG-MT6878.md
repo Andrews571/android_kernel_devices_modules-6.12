@@ -44,3 +44,8 @@
 - Ajustados o VIN1 do MT6369 e o regulador VANT18 com base na árvore do aparelho. Habilitados clocks, pinctrl, DEVAPC, CM Manager e MMQoS do MT6878 na configuração MGK.
 - O CI compilou 30 objetos ARM64. Em uma compilação separada do ACK, gerou o módulo VMM SPM com verificação de símbolos.
 - A comunicação com o firmware da GPU ainda requer adaptação. Sem imagem para instalação. Consulte [MALACHITE.md](MALACHITE.md) para resultados e pendências.
+
+## GPUFreq e provedores do MT6878
+- O teste isolado gerou 14 módulos ARM64 para 6.12.52 com modpost estrito. O wrapper inclui a dependência de device-apc-common presente na referência FMIUI.
+- HAL e PBM usam a numeração de limites do MT6878. O CI verifica os cabeçalhos utilizados e os provedores de 69 símbolos importados pelo GED de referência.
+- O teste usou os metadados do ACK sem vmlinux. Os módulos ficaram sem BTF e foram descartados ao final. GED, Mali e testes de hardware continuam pendentes. Consulte [o relatório de GPUFreq](tools/malachite/mt6878-gpu/README.md).
