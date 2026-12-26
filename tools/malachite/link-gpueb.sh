@@ -12,8 +12,10 @@ m=drivers/misc/mediatek
 cp drivers/gpu/mediatek/hal/mtk_gpu_utility.c "$m/pbm/mtk_pbm.c" "$m/mdpm/mtk_mdpm.c" \
    "$m/power_throttling/mtk_dynamic_loading_throttling.c" "$work/"
 cp "$m/aee/mrdump"/{mboot_params,mrdump_control,mrdump_helper,mrdump_mini,mrdump_panic,mrdump_arm64}.c "$work/"
+cp "$m/aee/aed"/{aed-main,aed-debug,aee-common,slog}.c "$work/"
+cp drivers/soc/mediatek/devapc/{devapc-mtk-multi-ao,devapc-mt6878}.c "$work/"
 cfg=arch/arm64/configs/mgk_64_k612_defconfig
-for key in MTK_GPU_SUPPORT MTK_PBM MTK_MDPM MTK_ECCCI_DRIVER MTK_AEE_FEATURE MTK_AEE_IPANIC MTK_AEE_AED MTK_DYNAMIC_LOADING_POWER_THROTTLING MTK_LOW_BATTERY_POWER_THROTTLING; do
+for key in DEVAPC_MT6878 MTK_GPU_SUPPORT MTK_PBM MTK_MDPM MTK_ECCCI_DRIVER MTK_AEE_FEATURE MTK_AEE_IPANIC MTK_AEE_AED MTK_DYNAMIC_LOADING_POWER_THROTTLING MTK_LOW_BATTERY_POWER_THROTTLING; do
     grep -qx "CONFIG_${key}=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$work/Kbuild"
 done
@@ -21,6 +23,15 @@ grep -qx CONFIG_MTK_GPUFREQ_V2=y "$cfg"
 cat >> "$work/Kbuild" <<'EOF'
 obj-m += mtk-mbox.o mtk_rpmsg_mbox.o mtk_tinysys_ipi.o
 obj-m += mtk_gpu_hal.o mtk_pbm.o mtk_mdpm.o mtk_dynamic_loading_throttling.o mrdump.o
+# DEVAPC_MT6878 selects these two features in the vendor Kconfig.
+ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_DEVAPC_MODULE=1 -DCONFIG_DEVAPC_ARCH_MULTI_MODULE=1
+ccflags-y += -I$(w)/drivers/soc/mediatek/devapc
+obj-m += device-apc-common.o device-apc-mt6878.o aee_aed.o
+device-apc-common-y := devapc-mtk-multi-ao.o
+device-apc-mt6878-y := devapc-mt6878.o
+CFLAGS_devapc-mtk-multi-ao.o += -DDBG_ENABLE=1
+CFLAGS_devapc-mt6878.o += -DDBG_ENABLE=1
+aee_aed-y := aed-main.o aed-debug.o aee-common.o slog.o
 mtk_gpu_hal-y := mtk_gpu_utility.o
 mrdump-y := mboot_params.o mrdump_control.o mrdump_helper.o mrdump_mini.o mrdump_panic.o mrdump_arm64.o
 ccflags-y += -DCONFIG_MTK_GPUFREQ_V2=1 -I$(m)/mdpm -I$(g) -I$(g)/gpueb
@@ -37,7 +48,8 @@ for unit in mtk_gpu_utility mtk_pbm; do
     fi
 done
 for name in mtk-mbox mtk_rpmsg_mbox mtk_tinysys_ipi gpueb mtk_gpu_hal mtk_pbm mtk_mdpm \
-            mtk_dynamic_loading_throttling mrdump mtk_gpufreq_wrapper mtk_gpufreq_mt6878; do
+            mtk_dynamic_loading_throttling mrdump mtk_gpufreq_wrapper mtk_gpufreq_mt6878 \
+            device-apc-common device-apc-mt6878 aee_aed; do
     ko=$work/$name.ko
     modinfo "$ko" | grep -E '^(name|depends|vermagic|alias):'
     llvm-readelf -SW "$ko" | grep __versions
@@ -58,9 +70,25 @@ check_deps() {
     done
 }
 check_deps mtk_gpufreq_mt6878 mtk_gpufreq_wrapper mrdump
-check_deps mtk_gpufreq_wrapper gpueb mtk_tinysys_ipi mtk_gpu_hal mtk_pbm
+check_deps mtk_gpufreq_wrapper gpueb mtk_tinysys_ipi mtk_gpu_hal mtk_pbm device_apc_common
+check_deps device-apc-mt6878 device_apc_common
+check_deps device-apc-common aee_aed
 check_deps mtk_pbm mtk_mdpm mtk_dynamic_loading_throttling
 check_deps gpueb mtk_tinysys_ipi mtk_mbox
 check_deps mtk_tinysys_ipi mtk_rpmsg_mbox mtk_mbox
 check_deps mtk_rpmsg_mbox mtk_mbox
 echo "MT6878 GPUFreq provider checks passed"
+
+# Intersection of ELF imports in FMIUI ged.ko with the three provider
+# export tables at f999ba382c37626a336fe054672f3f048924ba38. Names only.
+export LC_ALL=C
+awk '{n=split($3,p,"/"); print p[n] "\t" $2}' "$work/Module.symvers" | sort -u > "$work/actual"
+sort -u tools/malachite/ged-provider-symbols.tsv > "$work/expected"
+test "$(wc -l < "$work/expected")" -eq 69
+comm -23 "$work/expected" "$work/actual" > "$work/missing"
+if [[ -s "$work/missing" ]]; then
+    echo "Missing GED provider exports"
+    cat "$work/missing"
+    exit 1
+fi
+echo "69/69 reference GED provider names matched"

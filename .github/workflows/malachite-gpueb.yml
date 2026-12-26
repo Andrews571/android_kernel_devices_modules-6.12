@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/link-gpueb.sh
+      - tools/malachite/ged-provider-symbols.tsv
+      - 'drivers/soc/mediatek/devapc/devapc-mt6878.*'
       - 'tools/malachite/mt6878-gpu/**.c'
       - 'tools/malachite/mt6878-gpu/**.h'
       - tools/malachite/mt6878-gpu/Kbuild
