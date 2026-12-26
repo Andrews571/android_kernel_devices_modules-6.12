@@ -16,6 +16,7 @@ sed -i -e 's/static int __gpufreq_pdrv_remove/static void __gpufreq_pdrv_remove/
        -e '/^static void __gpufreq_pdrv_remove(.*)$/,/^}/ { /return GPUFREQ_SUCCESS;/d; }' gpufreq_mt6878.c
 sed -i 's/__assign_str(str0, string)/__assign_str(str0)/; s/__assign_str(str1, sub_string)/__assign_str(str1)/' include/gpu_hardstop.h
 sed -i 's|<mt-plat/mboot_params.h>|<mboot_params.h>|' include/gpufreq_common.h
+sed -i 's/int power_count = 0, active_count = 0;/int power_count = 0;/' gpufreq_v2.c
 cmp "$ref/include/gpufreq_v2.h" include/gpufreq_v2.h
 cmp "$ref/include/gpufreq_ipi.h" include/gpufreq_ipi.h
 cat > Kbuild <<EOF
