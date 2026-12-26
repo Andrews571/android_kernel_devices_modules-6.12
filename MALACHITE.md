@@ -1,0 +1,67 @@
+# Malachite · MT6878 · Linux 6.12 integration
+
+**Development only. No flashable build.** No boot, hardware or power tests have run. This branch starts at [port/clock](https://github.com/Andrews571/android_kernel_devices_modules-6.12/commit/427f64b08a1d2ca5a11055d7183d690d35563a08).
+
+## Reproducing the checks
+
+Both jobs run on Ubuntu 24.04 for ARM64. Open the linked runs and use Re-run jobs on the same revision for an exact source replay. The workflows pin source revisions, but distribution tools can change.
+
+* [ACK build and strict modpost](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51870553732) runs on changes to the VMM SPM source or [its workflow](.github/workflows/malachite-ack.yml). It builds [Android common](https://github.com/aosp-mirror/kernel_common/tree/105b5745f1d771060aa9fb7f75821f69bb2298fd) with gki_defconfig, Clang, 4 KiB pages, CFI, BTF and MODVERSIONS. The Image and in-tree modules built successfully. Module.symvers has 17,155 entries. External Kbuild linked mtk-vmm-spm.ko with vermagic starting with `6.12.52-4k-g105b5745f1d7`. The job checked __versions and the MT6878 compatible string. Only build metadata is retained for seven days. This check uses a source build and does not certify Android KMI compliance.
+* [Board and object checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51957099775) run on pushes to this branch except documentation and the ACK workflow. [The workflow](.github/workflows/malachite-check.yml) uses modules_prepare with an MGK fragment and explicit vendor defines for isolated compilation. External Kconfig symbols can disappear during olddefconfig. This is separate from the strict ACK job. All 30 objects compiled in two groups of 15, including MT6878 clocks, pinctrl, power domains, DEVAPC, MMQoS, UFS, MMC, MML, DRM and video components. The import scan covers the first group only. A successful compile does not resolve external dependencies.
+* The GPU job stages code from the pinned [6.1 modules](https://github.com/mt6878-devs/android_kernel_device_modules/tree/034b70b1cbe1bb56f134bcb9d462daaec89aec7b) temporarily. It builds relocatable objects only. Do not install them. A proper vendor build still needs the platform's Kleaf workspace, external dependencies, symbol lists and release toolchain.
+
+## Board evidence and release blockers
+
+The [FMIUI reference](https://github.com/FMIUI/android_device_xiaomi_malachite-kernel/tree/f999ba382c37626a336fe054672f3f048924ba38) is a separate baseline. Sampled vendor modules target `6.1.115-android14-11-g15551c4b2ca8`. Never reuse those modules on 6.12. See [Android KMI scope](https://source.android.com/docs/core/architecture/kernel/stable-kmi).
+
+1. **Early boot.** Build the entire vendor module graph and verify symbol versions, dependencies and first-stage load order for storage, pinctrl, clocks, power domains, regulators and IOMMU. Check that UFS power transitions follow the board property. A matching OF string cannot establish that a driver probes.
+2. **Device tree.** The same pinned DTBO applies to both bases. The merged trees contain 571 and 576 distinct compatible strings with none lost. There are 128 property differences after heuristic phandle normalization. Check charging thresholds and battery tables against the actual SKU. CI checks the MT6369 VIN1 100 kΩ pull-up, thermal-ntc6 wiring and always-on VANT18. Validate the sensor on hardware before sustained load.
+3. **GPU.** The shared GPUEB status structure grows from 9,452 to 10,456 bytes. The ceiling and floor offsets move from 172/176 to 180/184 and working_table_gpu moves from 1,004 to 1,148. Confirm the firmware protocol and both ends of the shared layout before enabling GPU DVFS. See [layout probe](tools/malachite/gpueb-layout.sh).
+4. **Display and input.** Finish MMSYS, OVL, WDMA, MIPI TX, DSI and the correct panel. Resolve Goodix GT9916R dependencies on mediatek-drm, xiaomi_touch_common, tp_get_lcd_name and hardware_info. Test touch, fingerprint, AOD, refresh switching, DT2W and suspend separately.
+5. **Packaging.** Match actual boot image headers, ramdisk and partition layout. Verify boot, vendor_boot, DTB/DTBO, system_dlkm, vendor_dlkm and any ODM modules as a set. Check VINTF, verified boot, firmware, recovery and rollback before device trials. [FMIUI BoardConfig](https://github.com/FMIUI/android_device_xiaomi_malachite/blob/shinkai/BoardConfig.mk) provides a prebuilt integration route once that set exists. A custom ROM may need additional HAL or init changes.
+
+For read-only device identification from a trusted local checkout, run `adb shell sh < tools/malachite/inventory.sh`. Do not commit personal device logs.
+
+## Enabled nodes for source review
+
+The [comparison](tools/malachite/compare_dt.py) found these 37 compatible strings in the 6.1 C or header files and the enabled merged tree, but did not find the same literals in the 6.12 drivers or sound sources. The last column indicates another literal for that node was found. This heuristic misses generated strings and external drivers. Multiple panels may represent alternative SKUs.
+
+| Compatible | First matching node | Alternative literal |
+| --- | --- | --- |
+| `acl,slg` | `/acl_slg` | No |
+| `arm,mali-valhall` | `/soc/mali@13000000` | Yes |
+| `arm,physical-memory-group-manager` | `/mgm` | No |
+| `arm,protected-memory-allocator` | `/soc/protected-memory-allocator@13c3f000` | No |
+| `awinic,aw882xx_smartpa` | `/soc/i2c@11e01000/aw882xx@34` | No |
+| `awinic,awinic_haptic` | `/soc/i2c@11d72000/haptic_hv@5A` | No |
+| `bq,bq25960-standalone` | `/soc/i2c@11e00000/bq25960@65` | No |
+| `etek,et5904` | `/soc/i2c@11e01000/etek,ldo@50` | No |
+| `goodix,gt9916r` | `/soc/spi3@11013000/gdx-cli@0` | No |
+| `maxim,ds28e30` | `/maxim_ds28e16` | No |
+| `mediatek,et7480-audioswitch` | `/soc/i2c@11e01000/et7480@42` | No |
+| `mediatek,mt6878-disp` | `/soc/dispsys-config@14000000` | No |
+| `mediatek,mt6878-disp-mutex` | `/soc/disp-mutex0@14001000` | Yes |
+| `mediatek,mt6878-disp-ovl` | `/soc/disp-ovl0-2l@14002000` | No |
+| `mediatek,mt6878-disp-wdma` | `/soc/disp-wdma1@1401c000` | No |
+| `mediatek,mt6878-dsi` | `/soc/dsi0@1401a000` | No |
+| `mediatek,mt6878-mipi-tx` | `/soc/mipi-tx-config0@11e50000` | No |
+| `mediatek,mt6878-mt6369-sound` | `/sound` | No |
+| `mediatek,mt6878-sound` | `/soc/mt6878-afe-pcm@11050000` | No |
+| `mediatek,pmic-auxadc` | `/soc/i2c@11280000/mt6375@34/auxadc` | Yes |
+| `mt6878,apu_top_3` | `/soc/apu-top-3@1c000000` | No |
+| `nxp,p61` | `/soc/spi5@11015000/p61@0` | No |
+| `o16u_36_02_0b_dsc_vdo,lcm` | `/soc/dsi0@1401a000/panel2@1` | No |
+| `o16u_42_02_0a_dsc_vdo,lcm` | `/soc/dsi0@1401a000/panel1@0` | No |
+| `o16u_42_02_0d_dsc_vdo,lcm` | `/soc/dsi0@1401a000/panel4@3` | No |
+| `o16u_44_0f_0c_dsc_vdo,lcm` | `/soc/dsi0@1401a000/panel3@2` | No |
+| `o16u_virtual_default_dsc_vdo,lcm` | `/soc/dsi0@1401a000/panel5@4` | No |
+| `qcom,nq-nci` | `/soc/i2c@11c22000/nxp@28` | No |
+| `sc,sc8541-standalone` | `/soc/i2c@11e00000/sc8541@6A` | No |
+| `si,sia91xx` | `/odm/sia91xx@L` | No |
+| `si,sia91xx-i2c` | `/soc/i2c@11e01000/sia91xx_i2c@L` | No |
+| `silicon,sih_haptic_688X` | `/soc/i2c@11d72000/sih6887_haptic@6B` | No |
+| `st,stick` | `/st_stick` | No |
+| `xiaomi,mitee` | `/mitee` | No |
+| `xiaomi,onewire_gpio` | `/onewire_gpio` | No |
+| `xiaomi,simtray-status` | `/simtray` | No |
+| `xiaomi,xiaomi-fp` | `/soc/spi0@11010000/fingerprint@0` | No |

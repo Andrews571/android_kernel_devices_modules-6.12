@@ -38,3 +38,9 @@
 - O quê: dados MT6878.
 - Por quê: temperatura, clock e energia.
 - Como: blocos copiados do 6.1; vtskin usa dados do MT6985.
+
+## Integração do Malachite no 6.12
+- Adicionados dados e adaptações para VMM SPM, MML, CM Manager, MDPM, PMIC, UART Hub, UFS, MMC, DRM e vídeo.
+- Ajustados o VIN1 do MT6369 e o regulador VANT18 com base na árvore do aparelho. Habilitados clocks, pinctrl, DEVAPC, CM Manager e MMQoS do MT6878 na configuração MGK.
+- O CI compilou 30 objetos ARM64. Em uma compilação separada do ACK, gerou o módulo VMM SPM com verificação de símbolos.
+- A comunicação com o firmware da GPU ainda requer adaptação. Sem imagem para instalação. Consulte [MALACHITE.md](MALACHITE.md) para resultados e pendências.
