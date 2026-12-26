@@ -26,12 +26,22 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev pahole libzstd-dev lz4 kmod cpio zstd
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev libbpf-dev cmake pkg-config libzstd-dev lz4 kmod cpio zstd
+          # Ubuntu 24.04's older encoder stops at 4096 per-CPU variables.
+          git init -q /tmp/dwarves
+          git -C /tmp/dwarves fetch -q --depth=1 https://github.com/acmel/dwarves 1cb4202ed2cbd591734f6b7fb1d2b8aa8eb5a1c3
+          git -C /tmp/dwarves checkout -q FETCH_HEAD
+          cmake -S /tmp/dwarves -B /tmp/tools -DLIBBPF_EMBEDDED=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/tools --parallel 3 --target pahole
+          export PATH=/tmp/tools:$PATH
+          echo /tmp/tools >> "$GITHUB_PATH"
+          pahole --version
           git init -q /tmp/k
           cd /tmp/k
           git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
           git checkout -q FETCH_HEAD
           make -s gki_defconfig
+          grep -qx CONFIG_DEBUG_INFO_BTF=y .config
           df -h /tmp
           clang --version
           grep -E '^CONFIG_(ARM64_.*K_PAGES|RUST|MODVERSIONS|MODULES|CFI_CLANG|DEBUG_INFO_BTF)=' .config
@@ -40,6 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           cd /tmp/k
+          pahole --version
           make -j"$(nproc)" Image modules > /tmp/build.log || { tail -40 /tmp/build.log; exit 1; }
           test -s Module.symvers
           make -s kernelrelease
@@ -53,9 +64,10 @@ jobs:
           echo 'obj-m := mtk-vmm-spm.o' > /tmp/vmm/Kbuild
           make -C /tmp/k M=/tmp/vmm modules
           modinfo /tmp/vmm/mtk-vmm-spm.ko
-          llvm-readelf -S /tmp/vmm/mtk-vmm-spm.ko | grep __versions
+          llvm-readelf -SW /tmp/vmm/mtk-vmm-spm.ko | grep __versions
           strings /tmp/vmm/mtk-vmm-spm.ko | grep -F 'mediatek,vmm_spm_mt6878'
       - name: Retain build metadata only
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ack-build-metadata
