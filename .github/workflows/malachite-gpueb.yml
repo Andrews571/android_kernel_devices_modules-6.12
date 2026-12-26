@@ -5,6 +5,9 @@ on:
     paths:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/link-gpueb.sh
+      - 'tools/malachite/mt6878-gpu/**.c'
+      - 'tools/malachite/mt6878-gpu/**.h'
+      - tools/malachite/mt6878-gpu/Kbuild
 permissions:
   actions: read
   contents: read

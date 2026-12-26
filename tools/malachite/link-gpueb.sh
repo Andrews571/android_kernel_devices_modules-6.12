@@ -23,13 +23,19 @@ obj-m += mtk-mbox.o mtk_rpmsg_mbox.o mtk_tinysys_ipi.o
 obj-m += mtk_gpu_hal.o mtk_pbm.o mtk_mdpm.o mtk_dynamic_loading_throttling.o mrdump.o
 mtk_gpu_hal-y := mtk_gpu_utility.o
 mrdump-y := mboot_params.o mrdump_control.o mrdump_helper.o mrdump_mini.o mrdump_panic.o mrdump_arm64.o
-ccflags-y += -DCONFIG_MTK_GPUFREQ_V2=1 -I$(m)/mdpm -I$(g)/gpufreq -I$(g) -I$(g)/gpueb
+ccflags-y += -DCONFIG_MTK_GPUFREQ_V2=1 -I$(m)/mdpm -I$(g) -I$(g)/gpueb
 ccflags-y += -I$(w)/drivers/gpu/drm/mediatek/mediatek_v2 -I$(m)/aee -I$(m)/mmp -I$(m)/log_store -I$(m)/mtprof -I$(srctree)/kernel -I$(srctree)/drivers/android
 ccflags-y += -I$(srctree)/drivers/rpmsg -DCONFIG_MTK_IPI_MODULE=1 -DCONFIG_MTK_MBOX_MODULE=1 -DCONFIG_RPMSG_MTK_MODULE=1 -DCONFIG_MTK_TINYSYS_GPUEB_SUPPORT_MODULE=1
 EOF
-# Record remaining DVFS providers in the log before linking the transport.
-git grep -nE 'EXPORT_SYMBOL(_GPL)?\((mtk_get_gpu_(cur_freq|cur_oppidx|limit_index|limiter)_fp|register_pbm_gpu_notify|aee_rr_rec_gpu_dvfs_[[:alnum:]_]+)\)' -- drivers || true
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$work" DEVICE_MODULES_PATH="$PWD" modules
+# Both consumer objects must use the same MT6878 ABI as the wrapper.
+for unit in mtk_gpu_utility mtk_pbm; do
+    grep -Fq "$work/include/mtk_gpufreq.h" "$work/.$unit.o.cmd"
+    if grep -Fq '/gpufreq/v2/include/gpufreq_v2.h' "$work/.$unit.o.cmd"; then
+        echo "Generic GPUFreq header used by $unit" >&2
+        exit 1
+    fi
+done
 for name in mtk-mbox mtk_rpmsg_mbox mtk_tinysys_ipi gpueb mtk_gpu_hal mtk_pbm mtk_mdpm \
             mtk_dynamic_loading_throttling mrdump mtk_gpufreq_wrapper mtk_gpufreq_mt6878; do
     ko=$work/$name.ko
@@ -38,3 +44,23 @@ for name in mtk-mbox mtk_rpmsg_mbox mtk_tinysys_ipi gpueb mtk_gpu_hal mtk_pbm mt
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
 done
 grep -w mt6878_gpueb_ready "$work/Module.symvers"
+
+# Ensure configuration changes cannot silently remove provider paths.
+check_deps() {
+    local consumer=$1 provider deps
+    shift
+    deps=$(modinfo -F depends "$work/$consumer.ko" | tr ',' '\n' | tr '-' '_')
+    for provider in "$@"; do
+        if ! grep -Fxq "$provider" <<< "$deps"; then
+            echo "$consumer is missing $provider" >&2
+            exit 1
+        fi
+    done
+}
+check_deps mtk_gpufreq_mt6878 mtk_gpufreq_wrapper mrdump
+check_deps mtk_gpufreq_wrapper gpueb mtk_tinysys_ipi mtk_gpu_hal mtk_pbm
+check_deps mtk_pbm mtk_mdpm mtk_dynamic_loading_throttling
+check_deps gpueb mtk_tinysys_ipi mtk_mbox
+check_deps mtk_tinysys_ipi mtk_rpmsg_mbox mtk_mbox
+check_deps mtk_rpmsg_mbox mtk_mbox
+echo "MT6878 GPUFreq provider checks passed"
