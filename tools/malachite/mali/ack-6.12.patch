@@ -302,7 +302,7 @@
  	enum kbase_memory_zone idx;
  
 -	if (get_file_rcu(kctx->filp) == 0)
-+	if (!get_file_rcu(&kctx->filp))
++	if (!get_file_active(&kctx->filp))
  		return -ENOENT;
  
  	/* Check if file was opened in write mode. GPU memory contents

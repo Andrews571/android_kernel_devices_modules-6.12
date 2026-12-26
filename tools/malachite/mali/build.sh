@@ -54,3 +54,10 @@ grep -Fq "$work/ged/include/ged_dvfs.h" "$cmd"
 test "$failed" = 0
 build "$midgard" modules
 verify "$midgard/mali_kbase_mt6878_r44.ko"
+
+# A successful link must actually use both board providers.
+deps=$(modinfo -F depends "$midgard/mali_kbase_mt6878_r44.ko" | tr ',' '\n' | tr '-' '_')
+for provider in ged mtk_gpufreq_wrapper mtk_gpu_hal emi; do
+    grep -Fxq "$provider" <<< "$deps" || { echo "Missing Mali dependency: $provider"; exit 1; }
+done
+echo "Mali r44: 3 ARM64 modules verified with GED and GPUFreq"
