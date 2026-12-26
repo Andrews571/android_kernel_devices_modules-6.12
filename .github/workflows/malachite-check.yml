@@ -111,7 +111,7 @@ jobs:
           git -C "$W" grep -h -E 'EXPORT_SYMBOL(_[A-Z_]+)?\(' -- 'drivers/*.c' 'sound/*.c' | sed -nE 's/.*EXPORT_SYMBOL(_[A-Z_]+)?\([[:space:]]*([a-zA-Z0-9_]+).*/\2/p' | LC_ALL=C sort -u > exports
           echo "Requires composite-module linkage or further provider analysis"
           LC_ALL=C comm -23 candidates exports
-      - name: Compile MT6878 clock providers and pin control
+      - name: Compile MT6878 clocks, pins, power domains, DEVAPC and MMQoS
         run: |
           set -euo pipefail
           W=$PWD
@@ -127,8 +127,13 @@ jobs:
             ln -s "$W/drivers/$dir/mediatek/$unit.c" .
             objects+=("$unit.o")
           done
+          for src in soc/mediatek/mtk-scpsys-mt6878 soc/mediatek/devapc/devapc-mt6878 interconnect/mediatek/mmqos-mt6878; do
+            ln -s "$W/drivers/$src.c" .
+            objects+=("${src##*/}.o")
+          done
           cat > Kbuild <<EOF
           LINUXINCLUDE := -I$W/include -I$W/include/uapi \$(LINUXINCLUDE)
+          ccflags-y += -I$W/drivers/soc/mediatek -I$W/drivers/soc/mediatek/devapc -I$W/drivers/interconnect/mediatek -I/tmp/k/drivers/interconnect -I$W/drivers/iommu -I$W/drivers/misc/mediatek/mtk-interconnect
           ccflags-y += -I$W/drivers/clk/mediatek -I$W/drivers/pinctrl/mediatek -I/tmp/k/drivers/pinctrl -I$W/drivers/misc/mediatek/include
           obj-m := ${objects[*]}
           EOF
