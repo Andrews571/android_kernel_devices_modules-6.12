@@ -170,6 +170,8 @@ def check_gpu(props):
         labels = names(direction + "-name-table")
         if len(table) != 11 * width or len(labels) != 11 or labels[1] != b"IPI_ID_GPUFREQ":
             raise ValueError(f"unexpected {direction} channels")
+        if direction == "send" and (labels[3] != b"IPI_ID_TIMER" or table[11] != 6):
+            raise ValueError("unexpected timer channel")
         for i, channel in enumerate(range(0, len(table), width)):
             ident, box, slots = table[channel:channel + 3]
             if ident != i or box or not slots or (i == 1 and slots != 8):
@@ -182,3 +184,24 @@ def check_gpu(props):
 
 for image in (read("old-board.dtb"), board):
     check_gpu(image)
+
+
+# Exercise the rejection paths on copies of the merged tree.
+def test_invalid_gpu(props):
+    cases = [("slot-size", 0, 8), ("mbox-size", 0, 80), ("gpueb-logger-support", 0, 1),
+             ("gpueb-mem-table", 1, 8192), ("send-table", 5, 9), ("recv-table", 7, 7),
+             ("recv-table", 0, 1), ("send-table", 0, 9), ("recv-table", 2, 160),
+             ("send-table", 11, 5)]
+    for key, idx, value in cases:
+        path = ("/soc/gpueb@13c00000", key)
+        data = bytearray(props[path])
+        struct.pack_into(">I", data, idx * 4, value)
+        try:
+            check_gpu({**props, path: bytes(data)})
+        except ValueError:
+            continue
+        raise AssertionError(f"invalid {key}[{idx}] accepted")
+    print(f"GPUEB rejected {len(cases)} incompatible DT variants")
+
+
+test_invalid_gpu(board)
