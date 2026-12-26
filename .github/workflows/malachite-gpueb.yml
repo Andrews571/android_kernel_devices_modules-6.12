@@ -41,7 +41,7 @@ jobs:
       - name: Locate MT6878 fault and interrupt providers
         run: |
           git grep -nE 'EXPORT_SYMBOL(_GPL)?\((mt_irq_dump_status|mtk_iommu_register_fault_callback|mtk_smi_dbg_hang_detect|mmdvfs_set_lp_mode)\)' -- drivers || true
-          git ls-files | grep -E '(iommu_debug|mtk-gic|irq-mtk|mtk_irq).*\.c$' | sed -n '1,80p' || true
+          git ls-files | grep -E '(smmu_reg|mtk-smmu-ela|iommu_port|mmdvfs_v3|mtk_iommu)\.h' || true
       - name: Fetch matching ACK build metadata
         env:
           GH_TOKEN: ${{ github.token }}
