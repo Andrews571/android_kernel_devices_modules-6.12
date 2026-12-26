@@ -37,7 +37,11 @@ def collect(root, directories):
             if not imports:
                 raise ValueError(f"{name}: no import versions")
             exports = {}
-            for line in (ko.parent / "Module.symvers").read_text().splitlines():
+            table = ko.parent / "Module.symvers"
+            # A shared Kbuild invocation links mediatek_v2 and mml from their parent.
+            if ko.parent.name in ("mediatek_v2", "mml"):
+                table = ko.parent.parent / "Module.symvers"
+            for line in table.read_text().splitlines():
                 crc, sym, owner, *_ = line.split()
                 if canonical(Path(owner).name) == name:
                     exports[sym] = int(crc, 16)
