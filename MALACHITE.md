@@ -34,6 +34,25 @@ The [FMIUI proprietary file list](https://github.com/FMIUI/android_device_xiaomi
 
 Before device testing, compare the CSF firmware and device tree with the target ROM, confirm protected memory and IOMMU mappings, and integrate the full DRM stack. Runtime checks should cover GPU context teardown under memory pressure, protected playback, suspend/resume and frequency transitions.
 
+## Display and touchscreen bring-up
+
+[Board run](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52008995801) · [Object build](tools/malachite/display/build.sh) · [6.12 adaptations](tools/malachite/display/ack-6.12.patch)
+
+The test builds ten ARM64 objects from the pinned [MT6878 source](https://github.com/mt6878-devs/android_kernel_device_modules/tree/034b70b1cbe1bb56f134bcb9d462daaec89aec7b/drivers/gpu/drm), including Xiaomi display support. It checks the four physical O16U variants and virtual fallback against the reference compatible strings. The physical objects contain callbacks for doze brightness, fingerprint illumination and dynamic FPS. DSI, MIPI TX, OVL and WDMA match the MT6878 identifiers. The tenth object is the MediaTek panel extension. No panel command sequence or voltage table has changed. This is an isolated build outside the default target. The ten objects still need integration with the rest of DRM, CMDQ, clocks and power management.
+
+[Strict module run](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52008995816) · [Module test](tools/malachite/display/link.sh) · [Panel identity](tools/malachite/display/tp_get_lcd_name.c)
+
+Two supporting modules, `mtk_panel_ext.ko` and `tp_get_lcd_name.ko`, are linked separately against ACK. The latter stores an integer instead of retaining a panel-owned string. Reading before registration returns -1. A host test covers initial state, released name storage, three known IDs and unknown inputs.
+
+| O16U suffix | Reference touch ID |
+| --- | --- |
+| 42_02_0a | 0 |
+| 36_02_0b | 1 |
+| 44_0f_0c | 2 |
+| 42_02_0d or virtual | Unmapped (-1) |
+
+The [reference Goodix driver](https://github.com/mt6878-devs/android_kernel_device_modules/blob/034b70b1cbe1bb56f134bcb9d462daaec89aec7b/drivers/input/touchscreen/GT9916R/goodix_ts_core.c#L4344-L4362) registers its SPI bus only for ID 0. If the panel has not probed yet, initialization can return success without registering touch. The [FMIUI recovery list](https://github.com/FMIUI/android_device_xiaomi_malachite-kernel/blob/f999ba382c37626a336fe054672f3f048924ba38/modules.load.recovery) orders panel drivers before GT9916R, but does not establish probe completion or normal boot order. Check module dependency resolution and defer touch binding until the active panel is known. Do not infer a controller for 42_02_0d from the shared prefix.
+
 ## Board evidence and release blockers
 
 The [FMIUI reference](https://github.com/FMIUI/android_device_xiaomi_malachite-kernel/tree/f999ba382c37626a336fe054672f3f048924ba38) is a separate baseline. Sampled vendor modules target `6.1.115-android14-11-g15551c4b2ca8`. Never reuse those modules on 6.12. See [Android KMI scope](https://source.android.com/docs/core/architecture/kernel/stable-kmi).
@@ -41,7 +60,7 @@ The [FMIUI reference](https://github.com/FMIUI/android_device_xiaomi_malachite-k
 1. **Early boot.** Build the entire vendor module graph and verify symbol versions, dependencies and first-stage load order for storage, pinctrl, clocks, power domains, regulators and IOMMU. Check that UFS power transitions follow the board property. A matching OF string cannot establish that a driver probes.
 2. **Device tree.** The same pinned DTBO applies to both bases. The merged trees contain 571 and 576 distinct compatible strings with none lost. There are 128 property differences after heuristic phandle normalization. Check charging thresholds and battery tables against the actual SKU. CI checks the MT6369 VIN1 100 kΩ pull-up, thermal-ntc6 wiring and always-on VANT18. Validate the sensor on hardware before sustained load.
 3. **GPU.** The generic 6.12 shared GPUEB status structure grows from 9,452 to 10,456 bytes. The ceiling and floor offsets move from 172/176 to 180/184 and working_table_gpu moves from 1,004 to 1,148. Confirm the firmware protocol and both ends of the shared layout before enabling GPU DVFS. See [layout probe](tools/malachite/gpueb-layout.sh).
-4. **Display and input.** Finish MMSYS, OVL, WDMA, MIPI TX, DSI and the correct panel. Resolve Goodix GT9916R dependencies on mediatek-drm, xiaomi_touch_common, tp_get_lcd_name and hardware_info. Test touch, fingerprint, AOD, refresh switching, DT2W and suspend separately.
+4. **Display and input.** Link the full MMSYS, OVL, WDMA, MIPI TX, DSI and panel stack. Resolve Goodix GT9916R dependencies on mediatek-drm, xiaomi_touch_common, tp_get_lcd_name and hardware_info. Test touch, fingerprint, AOD, refresh switching, DT2W and suspend separately.
 5. **Packaging.** Match actual boot image headers, ramdisk and partition layout. Verify boot, vendor_boot, DTB/DTBO, system_dlkm, vendor_dlkm and any ODM modules as a set. Check VINTF, verified boot, firmware, recovery and rollback before device trials. [FMIUI BoardConfig](https://github.com/FMIUI/android_device_xiaomi_malachite/blob/shinkai/BoardConfig.mk) provides a prebuilt integration route once that set exists. A custom ROM may need additional HAL or init changes.
 
 For read-only device identification from a trusted local checkout, run `adb shell sh < tools/malachite/inventory.sh`. Do not commit personal device logs.
