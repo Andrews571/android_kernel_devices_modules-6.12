@@ -37,3 +37,7 @@ for name in iommu-debug irq-dbg mtk-mmdvfs mtk-smi mtk-smi-dbg leds-mtk cmdq-mai
     echo "$name depends on $(modinfo -F depends "$ko")"
 done
 cp "$out/Module.symvers" "$MALACHITE_EXPORTS/cmdq.symvers"
+
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    python3 tools/malachite/drm/audit.py collect "$out"
+fi

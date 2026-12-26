@@ -40,3 +40,7 @@ modinfo -F depends "$out/gt9916r.ko" | tr ',' '\n' > "$out/deps"
 for provider in xiaomi_touch_common tp_get_lcd_name "$notifier"; do
     grep -Fx "$provider" "$out/deps"
 done
+
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    python3 tools/malachite/drm/audit.py collect "$out"
+fi

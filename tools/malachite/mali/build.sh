@@ -61,3 +61,7 @@ for provider in ged mtk_gpufreq_wrapper mtk_gpu_hal emi; do
     grep -Fxq "$provider" <<< "$deps" || { echo "Missing Mali dependency: $provider"; exit 1; }
 done
 echo "Mali r44: 3 ARM64 modules verified with GED and GPUFreq"
+
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    python3 tools/malachite/drm/audit.py collect "$drivers/base/arm/protected_memory_allocator" "$drivers/base/arm/memory_group_manager" "$midgard"
+fi

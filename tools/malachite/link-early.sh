@@ -40,3 +40,7 @@ for name in "${clocks[@]}"; do check_dep "$name" clk_common; done
 if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
     cp "$out/Module.symvers" "$MALACHITE_EXPORTS/early.symvers"
 fi
+
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    python3 tools/malachite/drm/audit.py collect "$out"
+fi

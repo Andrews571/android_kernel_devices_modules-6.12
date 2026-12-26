@@ -46,3 +46,7 @@ if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
 else
     bash tools/malachite/touch/link.sh "$kernel" "$ref" "$out"
 fi
+
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    python3 tools/malachite/drm/audit.py collect "$out"
+fi

@@ -141,3 +141,7 @@ EOF
         echo "$name depends on $(modinfo -F depends "$ko")"
     done
 fi
+
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    python3 tools/malachite/drm/audit.py collect "$out" "$G/mml" "$helper" "$ged" "$panel"
+fi

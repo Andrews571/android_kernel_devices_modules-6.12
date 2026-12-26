@@ -93,3 +93,5 @@ jobs:
         run: bash tools/malachite/link-cmdq.sh /tmp/k
       - name: Link MT6878 panel extensions and touchscreen panel identity
         run: bash tools/malachite/display/link.sh /tmp/k
+      - name: Check integrated module graph and all versioned imports
+        run: python3 tools/malachite/drm/audit.py /tmp/k/Module.symvers

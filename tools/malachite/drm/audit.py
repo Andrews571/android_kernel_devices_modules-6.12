@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
+"""Collect link evidence from temporary builds. No driver is installed or loaded."""
+import json
+import os
+import subprocess
+import sys
+from graphlib import TopologicalSorter
+from pathlib import Path
+
+
+def canonical(name):
+    return name.replace("-", "_")
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def collect(root, directories):
+    for directory in directories:
+        for ko in Path(directory).glob("*.ko"):
+            if ko.name == "mtk_drm_arr.ko" or (
+                ko.name == "ged.ko" and Path(directory).name == "ged" and
+                (ko.parent / "mtk_drm_arr.ko").exists()
+            ):
+                continue
+            name = canonical(ko.stem)
+            if name in ("mtk_drm_arr", "mi_disp_notifier"):
+                raise ValueError(f"test-only provider {name}")
+            info = output("modinfo", "-F", "depends", ko)
+            deps = sorted(canonical(n) for n in info.split(",") if n)
+            imports = {}
+            for line in output("modprobe", "--show-modversions", ko).splitlines():
+                crc, sym = line.split()
+                imports[sym] = int(crc, 16)
+            if not imports:
+                raise ValueError(f"{name}: no import versions")
+            exports = {}
+            for line in (ko.parent / "Module.symvers").read_text().splitlines():
+                crc, sym, owner, *_ = line.split()
+                if canonical(Path(owner).name) == name:
+                    exports[sym] = int(crc, 16)
+            with (root / (name + ".json")).open("x") as fp:
+                json.dump(dict(deps=deps, imports=imports, exports=exports), fp)
+
+
+def verify(mods, ack):
+    providers = {}
+    for line in ack.splitlines():
+        crc, sym, owner, *_ = line.split()
+        providers[sym] = (canonical(Path(owner).name), int(crc, 16))
+    for name, mod in mods.items():
+        for sym, crc in mod["exports"].items():
+            if sym in providers:
+                raise ValueError(f"duplicate export {sym} in {name} and {providers[sym][0]}")
+            providers[sym] = (name, crc)
+    graph = {}
+    count = 0
+    for name, mod in mods.items():
+        required = set()
+        for sym, crc in mod["imports"].items():
+            owner, expected = providers[sym]
+            if expected != crc:
+                raise ValueError(f"{name}: {sym} CRC {crc:#x} != {expected:#x} from {owner}")
+            if owner not in ("vmlinux", name):
+                required.add(owner)
+            count += 1
+        declared = set(mod["deps"])
+        if required != declared:
+            raise ValueError(f"{name}: dependency mismatch {sorted(required ^ declared)}")
+        graph[name] = declared & mods.keys()
+    order = list(TopologicalSorter(graph).static_order())
+    print(f"Verified {count} import versions across {len(order)} modules")
+    print("Dependency order only, not a first-stage load list:", *order)
+    return graph
+
+
+if __name__ == "__main__":
+    root = Path(os.environ["MALACHITE_EXPORTS"]) / "evidence"
+    root.mkdir(exist_ok=True)
+    if sys.argv[1] == "collect":
+        collect(root, sys.argv[2:])
+    else:
+        mods = {p.stem: json.loads(p.read_text()) for p in sorted(root.glob("*.json"))}
+        if len(mods) != 67 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+            raise ValueError(f"unexpected module set: {sorted(mods)}")
+        graph = verify(mods, Path(sys.argv[1]).read_text())
+        for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
+            if "mediatek_drm" not in graph[consumer]:
+                raise ValueError(f"{consumer}: missing integrated DRM provider")

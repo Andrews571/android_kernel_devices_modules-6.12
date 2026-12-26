@@ -146,3 +146,7 @@ if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
     # The composite DRM driver supplies its own ARR callbacks.
     awk '$3 !~ /\/mtk_drm_arr$/ {print}' "$ged/Module.symvers" > "$MALACHITE_EXPORTS/ged.symvers"
 fi
+
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    python3 tools/malachite/drm/audit.py collect "$work" "$ged"
+fi
