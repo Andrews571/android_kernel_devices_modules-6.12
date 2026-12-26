@@ -146,3 +146,5 @@ jobs:
       - name: Compile MT6878 GPUEB transport, GPUFreq wrapper and platform objects
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: bash tools/malachite/gpu-objects.sh /tmp/ref61 /tmp/k
+      - name: Compile O16U panels and MT6878 display pipeline
+        run: bash tools/malachite/display/build.sh /tmp/ref61 /tmp/k
