@@ -1,0 +1,332 @@
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp_comp.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp_comp.c
+index 2e455dd..1dfb248 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp_comp.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp_comp.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2021 MediaTek Inc.
+  */
+ 
++#include <dt-bindings/memory/mtk-memory-port.h>
+ #include <linux/clk.h>
+ #include <linux/iopoll.h>
+ #include <linux/of.h>
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_drv.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_drv.c
+index f4584e7..ac7e69c 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_drv.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_drv.c
+@@ -8266,7 +8266,6 @@ static struct drm_driver mtk_drm_driver = {
+ 	.prime_fd_to_handle = drm_gem_prime_fd_to_handle,
+ 	.gem_prime_import = mtk_gem_prime_import,
+ 	.gem_prime_import_sg_table = mtk_gem_prime_import_sg_table,
+-	.gem_prime_mmap = mtk_drm_gem_mmap_buf,
+ 	.ioctls = mtk_ioctls,
+ 	.num_ioctls = ARRAY_SIZE(mtk_ioctls),
+ 	.fops = &mtk_drm_fops,
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layer_layout_trace.h b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layer_layout_trace.h
+index 51ab27c..67a36a1 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layer_layout_trace.h
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layer_layout_trace.h
+@@ -21,7 +21,7 @@ TRACE_EVENT(layer_layout,
+ 	),
+ 
+ 	TP_fast_assign(
+-		__assign_str(msg, msg);
++		__assign_str(msg);
+ 	),
+ 
+ 	TP_printk("%s", __get_str(msg))
+@@ -37,7 +37,7 @@ TRACE_EVENT(layer_bw,
+ 	),
+ 
+ 	TP_fast_assign(
+-		__assign_str(msg, msg);
++		__assign_str(msg);
+ 	),
+ 
+ 	TP_printk("%s", __get_str(msg))
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-aal.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-aal.c
+index 4e36146..7c61e38 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-aal.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-aal.c
+@@ -2586,11 +2586,10 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_aal_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-c3d.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-c3d.c
+index b8db765..e122d91 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-c3d.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-c3d.c
+@@ -565,10 +565,9 @@ static int probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_c3d_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-color.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-color.c
+index 5f02532..d122f8d 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-color.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-color.c
+@@ -529,11 +529,10 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_color_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c
+index 8bacae0..2a698e2 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c
+@@ -1797,7 +1797,7 @@ err_sys_add:
+ 	return ret;
+ }
+ 
+-static int mml_remove(struct platform_device *pdev)
++static void mml_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mml_dev *mml = platform_get_drvdata(pdev);
+@@ -1806,8 +1806,6 @@ static int mml_remove(struct platform_device *pdev)
+ 	comp_master_deinit(dev);
+ 	mml_sys_destroy(pdev, mml->sys, &sys_comp_ops);
+ 	devm_kfree(dev, mml);
+-
+-	return 0;
+ }
+ 
+ static int __maybe_unused mml_pm_suspend(struct device *dev)
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-fg.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-fg.c
+index 1f247a1..795e8f2 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-fg.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-fg.c
+@@ -749,10 +749,9 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_fg_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-hdr.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-hdr.c
+index f9cf574..d6cc53e 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-hdr.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-hdr.c
+@@ -1776,11 +1776,10 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_hdr_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-merge.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-merge.c
+index 1f44281..3a7e128 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-merge.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-merge.c
+@@ -344,10 +344,9 @@ static int probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_merge_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-mutex.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-mutex.c
+index 91f818d..419ae38 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-mutex.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-mutex.c
+@@ -516,11 +516,10 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_mutex_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-birsz.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-birsz.c
+index 5c6b9b4..7ceb9d1 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-birsz.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-birsz.c
+@@ -524,11 +524,10 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_pq_birsz_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-rdma.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-rdma.c
+index 711b2a7..3bcc772 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-rdma.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-rdma.c
+@@ -1236,10 +1236,9 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_pq_rdma_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-rdma.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-rdma.c
+index a5658df..152a100 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-rdma.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-rdma.c
+@@ -2584,10 +2584,9 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_rdma_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-rrot.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-rrot.c
+index 246fda6..5ca6728 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-rrot.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-rrot.c
+@@ -2308,10 +2308,9 @@ static int probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_rrot_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-rsz.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-rsz.c
+index 4777a2a..163be74 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-rsz.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-rsz.c
+@@ -855,11 +855,10 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_rsz_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c
+index 736f276..5b6e385 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c
+@@ -2236,10 +2236,9 @@ static int probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	mml_sys_destroy(pdev, platform_get_drvdata(pdev), &mml_comp_ops);
+-	return 0;
+ }
+ 
+ static const struct mml_data mt6893_mml_data = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-tcc.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-tcc.c
+index a32bcbe..a870c7d 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-tcc.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-tcc.c
+@@ -219,10 +219,9 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_tcc_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-tdshp.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-tdshp.c
+index c2778e4..6edeabc 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-tdshp.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-tdshp.c
+@@ -1378,11 +1378,10 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_tdshp_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-wrot.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-wrot.c
+index 38159bc..67964af 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-wrot.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-wrot.c
+@@ -2666,11 +2666,10 @@ static int probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int remove(struct platform_device *pdev)
++static void remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mml_comp_ops);
+ 	component_del(&pdev->dev, &mml_comp_ops);
+-	return 0;
+ }
+ 
+ const struct of_device_id mml_wrot_driver_dt_match[] = {

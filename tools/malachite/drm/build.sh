@@ -71,3 +71,40 @@ if [[ -n ${3:-} ]]; then
         echo '```'
     } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 fi
+
+# Use identical include order and MI options for MML and DRM.
+sed '/^include /,$d' "$out/Kbuild" > "$G/mml/Kbuild"
+cat >> "$G/mml/Kbuild" <<'EOF'
+include $(src)/Makefile
+obj-m := mtk-mml.o mtk-mml-mt6878.o
+mtk-mml-mt6878-objs := mtk-mml-tp-mt6878.o
+EOF
+printf '\nobj-m := mediatek-drm.o\n' >> "$out/Kbuild"
+printf 'obj-m := mediatek_v2/ mml/\n' > "$G/Kbuild"
+args=(ARCH=arm64 LLVM=1 -j3 -k DEVICE_MODULES_PATH="$W" MTK_PLATFORM=mt6878
+      CONFIG_DEVICE_MODULES_DRM_MEDIATEK=m CONFIG_MI_DISP=y CONFIG_MI_DISP_NOTIFIER=y
+      CONFIG_MI_DISP_SYSFS=y CONFIG_MI_DISP_PROCFS=y CONFIG_MTK_MML=m)
+make -C "$kernel" M="$G/mml" "${args[@]}" mtk-mml.o mtk-mml-mt6878.o
+llvm-readelf -h "$G/mml/mtk-mml.o" | grep AArch64
+if [[ -n ${3:-} ]]; then
+    # Use the matching ACK source for the external helper experiment.
+    helper=$root/helper
+    mkdir "$helper"
+    cp "$kernel"/drivers/gpu/drm/{drm_gem_dma_helper,drm_fb_dma_helper}.c "$helper/"
+    cp "$kernel"/drivers/gpu/drm/display/{drm_display_helper_mod,drm_dp_dual_mode_helper,drm_dp_helper,drm_dp_mst_topology,drm_dsc_helper}.c "$helper/"
+    cat > "$helper/Kbuild" <<EOF
+ccflags-y += -I$kernel/drivers/gpu/drm/display -I$kernel/drivers/gpu/drm -DCONFIG_DRM_DISPLAY_DP_HELPER=1
+obj-m := drm_dma_helper.o drm_display_helper.o
+drm_dma_helper-y := drm_gem_dma_helper.o drm_fb_dma_helper.o
+drm_display_helper-y := drm_display_helper_mod.o drm_dp_dual_mode_helper.o drm_dp_helper.o drm_dp_mst_topology.o drm_dsc_helper.o
+EOF
+    make -C "$kernel" M="$helper" ARCH=arm64 LLVM=1 -j3 -k modules
+    sym+=("$helper/Module.symvers")
+    make -C "$kernel" M="$G" "${args[@]}" KBUILD_EXTRA_SYMBOLS="${sym[*]}" modules
+    for ko in "$out/mediatek-drm.ko" "$G/mml/mtk-mml.ko" "$G/mml/mtk-mml-mt6878.ko" "$helper"/drm_{dma,display}_helper.ko; do
+        llvm-readelf -h "$ko" | grep AArch64
+        llvm-readelf -SW "$ko" | grep __versions
+        test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+        echo "$(basename "$ko") depends on $(modinfo -F depends "$ko")"
+    done
+fi
