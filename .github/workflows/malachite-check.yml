@@ -31,7 +31,7 @@ jobs:
           scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig"
           make -s olddefconfig
           make -s -j$(nproc) modules_prepare
-      - name: Compile VMM, CM and MML objects only
+      - name: Compile six MT6878 objects
         run: |
           set -euo pipefail
           W=$PWD
@@ -42,13 +42,22 @@ jobs:
           ln -s "$M/vmm_spm/mtk-vmm-spm.c" .
           ln -s "$G/mml/mtk-mml-tp-mt6878.c" .
           ln -s "$M/cm_mgr/mtk_cm_mgr_mt6878.c" .
+          ln -s "$M/mdpm/mtk_mdpm.c" .
+          ln -s "$M/pmic_protect/mtk-pmic-oc-debug.c" .
+          ln -s "$M/uarthub/common/uarthub_drv_core.c" .
+          cfg="$W/arch/arm64/configs/mgk_64_k612_defconfig"
+          opts=""
+          for key in CMDQ_MBOX_EXT CM_MGR CM_IPI DRAMC DVFSRC DVFSRC_HELPER ECCCI_DRIVER AEE_FEATURE AEE_AED PBM MDPM UARTHUB PMIC_PROTECT; do
+            grep -qx "CONFIG_MTK_${key}=m" "$cfg"
+            opts="$opts -DCONFIG_MTK_${key}_MODULE=1"
+          done
           cat > Kbuild <<EOF
           LINUXINCLUDE := -I$W/include -I$W/include/uapi \$(LINUXINCLUDE)
           ccflags-y += -I$M/include -I$M/mtk-interconnect -I$M/cmdq/mailbox -I$G/mml -I$G/mediatek_v2 -I$G/dpc -I$M/smi -I$M/mmqos -I$M/mmdvfs
           ccflags-y += -I$M/cm_mgr -I$M/include/mt-plat -I$M/tinysys_scmi -I$W/drivers/thermal/mediatek
           # ACK alone drops the vendor-only options from olddefconfig.
-          ccflags-y += -DCONFIG_MTK_CMDQ_MBOX_EXT_MODULE=1 -DCONFIG_MTK_CM_MGR_MODULE=1 -DCONFIG_MTK_CM_IPI_MODULE=1 -DCONFIG_MTK_DRAMC_MODULE=1 -DCONFIG_MTK_DVFSRC_MODULE=1 -DMML_STASH_SUPPORT=1
-          obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o
+          ccflags-y += $opts -DMML_STASH_SUPPORT=1 -I$M/mdpm -I$M/pbm -I$M/pmic_protect/include -I$M/uarthub/common -I$W/drivers/clk/mediatek -I$W/drivers/pinctrl/mediatek -I$M/aee
+          obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o
           EOF
-          make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o
+          make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o
           llvm-readelf -h *.o | grep Machine

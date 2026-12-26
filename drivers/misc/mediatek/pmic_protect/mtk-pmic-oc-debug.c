@@ -44,6 +44,45 @@ struct oc_debug_info {
 	.md_data = _md_data,		\
 }
 
+static struct oc_debug_t mt6878_oc_debug[] = {
+	MD_REG_OC_DEBUG(mt6363_vcn15, BIT(5)),
+	REG_OC_DEBUG(mt6363_vcn13),
+	MD_REG_OC_DEBUG(mt6363_vrf09, BIT(2)),
+	REG_OC_DEBUG(mt6363_vrf12),
+	MD_REG_OC_DEBUG(mt6363_vrf13, BIT(3)),
+	MD_REG_OC_DEBUG(mt6363_vrf18, BIT(4)),
+	REG_OC_DEBUG(mt6363_vrfio18),
+	REG_OC_DEBUG(mt6363_vsram_mdfe),
+	REG_OC_DEBUG(mt6363_vtref18),
+	REG_OC_DEBUG(mt6363_vsram_apu),
+	REG_OC_DEBUG(mt6363_vaux18),
+	REG_OC_DEBUG(mt6363_vemc),
+	REG_OC_DEBUG(mt6363_vufs12),
+	REG_OC_DEBUG(mt6363_vufs18),
+	REG_OC_DEBUG(mt6363_vio18),
+	REG_OC_DEBUG(mt6363_vio075),
+	REG_OC_DEBUG(mt6363_va12_1),
+	REG_OC_DEBUG(mt6363_va12_2),
+	REG_OC_DEBUG(mt6363_va15),
+	REG_OC_DEBUG(mt6369_vio28),
+	REG_OC_DEBUG(mt6369_vfp),
+	REG_OC_DEBUG(mt6369_vusb),
+	REG_OC_DEBUG(mt6369_vaud28),
+	REG_OC_DEBUG(mt6369_vcn33_1),
+	REG_OC_DEBUG(mt6369_vcn33_2),
+	REG_OC_DEBUG(mt6369_vefuse),
+	REG_OC_DEBUG(mt6369_vmch),
+	REG_OC_DEBUG(mt6369_vmc),
+	REG_OC_DEBUG(mt6369_vant18),
+	REG_OC_DEBUG(mt6369_vaux18),
+	MD_REG_OC_DEBUG(VPA, BIT(0)),
+};
+
+static struct oc_debug_info mt6878_debug_info = {
+	.oc_debug = mt6878_oc_debug,
+	.oc_debug_num = ARRAY_SIZE(mt6878_oc_debug),
+};
+
 static struct oc_debug_t mt6835_oc_debug[] = {
 	MD_REG_OC_DEBUG(VPA, BIT(0)),
 	REG_OC_DEBUG(mt6377_vaux18),
@@ -422,6 +461,10 @@ static int pmic_oc_debug_probe(struct platform_device *pdev)
 }
 
 static const struct of_device_id pmic_oc_debug_of_match[] = {
+	{
+		.compatible = "mediatek,mt6878-oc-debug",
+		.data = &mt6878_debug_info,
+	},
 	{
 		.compatible = "mediatek,mt6835-oc-debug",
 		.data = &mt6835_debug_info,
