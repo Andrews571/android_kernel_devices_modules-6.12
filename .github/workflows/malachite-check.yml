@@ -19,10 +19,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare pinned ACK
+        id: prepare
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev device-tree-compiler python3-libfdt
           git init -q /tmp/k
           cd /tmp/k
           git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
@@ -31,7 +32,21 @@ jobs:
           scripts/kconfig/merge_config.sh -m .config "$GITHUB_WORKSPACE/arch/arm64/configs/mgk_64_k612_defconfig"
           make -s olddefconfig
           make -s -j$(nproc) modules_prepare
+      - name: Apply and compare the pinned Malachite overlay
+        run: |
+          set -euo pipefail
+          mkdir /tmp/board
+          url=https://raw.githubusercontent.com/FMIUI/android_device_xiaomi_malachite-kernel/f999ba382c37626a336fe054672f3f048924ba38
+          curl -fsSL --retry 3 "$url/dtb/mt6878.dtb" -o /tmp/board/base.img
+          curl -fsSL --retry 3 "$url/dtbo.img" -o /tmp/board/dtbo.img
+          test "$(git hash-object /tmp/board/base.img)" = a473db21a243f20bc4198b1f1a6873f1ae5f85d6
+          test "$(git hash-object /tmp/board/dtbo.img)" = 104608dcde05aca64aa3457ef05e3d8607dbf4e2
+          d=arch/arm64/boot/dts/mediatek
+          clang -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp -Iinclude -Iarch/arm64/boot/dts -I"$d" -I/tmp/k/include -I/tmp/k/scripts/dtc/include-prefixes "$d/mt6878.dts" -o /tmp/board/soc.dts
+          /tmp/k/scripts/dtc/dtc -@ -I dts -O dtb -o /tmp/board/new.dtb /tmp/board/soc.dts
+          /usr/bin/python3 tools/malachite/compare_dt.py /tmp/board
       - name: Compile seven ARM64 objects and list symbol dependencies
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: |
           set -euo pipefail
           W=$PWD

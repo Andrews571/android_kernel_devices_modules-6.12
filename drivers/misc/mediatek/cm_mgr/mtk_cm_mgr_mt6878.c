@@ -69,7 +69,7 @@ void __iomem *csram_base;
 /*****************************************************************************
  *  Platform functions
  *****************************************************************************/
-static int cm_get_base_addr(void)
+static int cm_get_base_addr(struct device *dev)
 {
 	int ret = 0;
 	struct device_node *dn = NULL;
@@ -87,7 +87,7 @@ static int cm_get_base_addr(void)
 	pdev = of_find_device_by_node(dn);
 	of_node_put(dn);
 	if (!pdev) {
-		ret = -ENODEV;
+		ret = -EPROBE_DEFER;
 		pr_info("cpuhvfs is not ready\n");
 		goto ERROR;
 	}
@@ -99,7 +99,7 @@ static int cm_get_base_addr(void)
 		goto ERROR;
 	}
 
-	csram_base = ioremap(csram_res->start, resource_size(csram_res));
+	csram_base = devm_ioremap(dev, csram_res->start, resource_size(csram_res));
 	if (IS_ERR_OR_NULL((void *)csram_base)) {
 		ret = -ENOMEM;
 		pr_info("find csram base failed\n");
@@ -107,6 +107,8 @@ static int cm_get_base_addr(void)
 	}
 
 ERROR:
+	if (pdev)
+		put_device(&pdev->dev);
 	return ret;
 }
 
@@ -316,9 +318,9 @@ static int cm_mgr_check_dts_setting_mt6878(struct platform_device *pdev)
 			cm_mgr_get_num_array());
 	}
 
-	bw_path = of_icc_get(&pdev->dev, "cm-perf-bw");
+	bw_path = devm_of_icc_get(&pdev->dev, "cm-perf-bw");
 	if (IS_ERR(bw_path)) {
-		ret = -1;
+		ret = PTR_ERR(bw_path);
 		dev_info(&pdev->dev, "get cm_perf_bw fail\n");
 		cm_mgr_set_bw_path(NULL);
 		pr_info("%s(%d): fail to get cm_perf_bw path from dts.\n",
@@ -396,14 +398,14 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 	if (ret) {
 		pr_info("%s(%d): fail to check dram type. ret %d\n", __func__,
 			__LINE__, ret);
-		goto ERROR;
+		goto exit_common;
 	}
 
-	ret = cm_get_base_addr();
+	ret = cm_get_base_addr(&pdev->dev);
 	if (ret) {
 		pr_info("%s(%d): fail to get cm csram base. ret %d\n", __func__,
 			__LINE__, ret);
-		goto ERROR;
+		goto exit_common;
 	}
 
 	INIT_DELAYED_WORK(&cm_mgr_timeout_work, cm_mgr_timeout_process);
@@ -428,7 +430,11 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 
 	return 0;
 
+exit_common:
+	cm_mgr_common_exit();
 ERROR:
+	if (ret)
+		cm_mgr_set_bw_path(NULL);
 	return ret;
 }
 
@@ -438,7 +444,8 @@ static void platform_cm_mgr_remove(struct platform_device *pdev)
 	timer_shutdown_sync(&cm_mgr_perf_timeout_timer);
 	cancel_delayed_work_sync(&cm_mgr_timeout_work);
 	cm_mgr_common_exit();
-	icc_put(cm_mgr_get_bw_path());
+	cm_mgr_set_bw_path(NULL);
+	csram_base = NULL;
 }
 
 static const struct of_device_id platform_cm_mgr_of_match[] = {
