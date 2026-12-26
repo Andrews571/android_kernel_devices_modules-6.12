@@ -8,7 +8,31 @@ Both jobs run on Ubuntu 24.04 for ARM64. Open the linked runs and use Re-run job
 
 * [ACK build and strict modpost](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51870553732) runs on changes to the VMM SPM source or [its workflow](.github/workflows/malachite-ack.yml). It builds [Android common](https://github.com/aosp-mirror/kernel_common/tree/105b5745f1d771060aa9fb7f75821f69bb2298fd) with gki_defconfig, Clang, 4 KiB pages, CFI, BTF and MODVERSIONS. The Image and in-tree modules built successfully. Module.symvers has 17,155 entries. External Kbuild linked mtk-vmm-spm.ko with vermagic starting with `6.12.52-4k-g105b5745f1d7`. The job checked __versions and the MT6878 compatible string. Only build metadata is retained for seven days. This check uses a source build and does not certify Android KMI compliance.
 * [Board and object checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51957099775) run on pushes to this branch except documentation and the ACK workflow. [The workflow](.github/workflows/malachite-check.yml) uses modules_prepare with an MGK fragment and explicit vendor defines for isolated compilation. External Kconfig symbols can disappear during olddefconfig. This is separate from the strict ACK job. All 30 objects compiled in two groups of 15, including MT6878 clocks, pinctrl, power domains, DEVAPC, MMQoS, UFS, MMC, MML, DRM and video components. The import scan covers the first group only. A successful compile does not resolve external dependencies.
-* [The staged MT6878 GPU port](tools/malachite/mt6878-gpu/README.md) keeps the 6.1 firmware headers together with a dedicated transport. [Object checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51967785288) compiled the DVFS pair and transport. [Strict modpost](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51964328149) linked both GPUFreq modules with twelve other modules, including the MT6878 DEVAPC driver and real PBM, GPU HAL and AEE providers. The test also checks the names and providers of 69 symbols used by the reference GED binary. [The extended job](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51967785299) links [GED and its providers](tools/malachite/mt6878-ged/README.md) for 24 modules in total. The test isolates the DRM refresh registry. Full DRM and Mali integration are pending. This experiment is outside the default build.
+* [The staged MT6878 GPU port](tools/malachite/mt6878-gpu/README.md) keeps the 6.1 firmware headers together with a dedicated transport. [Object checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51967785288) compiled the DVFS pair and transport. [Strict modpost](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51964328149) linked both GPUFreq modules with twelve other modules, including the MT6878 DEVAPC driver and real PBM, GPU HAL and AEE providers. The test also checks the names and providers of 69 symbols used by the reference GED binary. [The extended job](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/51967785299) links [GED and its providers](tools/malachite/mt6878-ged/README.md) for 24 modules in total. The test isolates the DRM refresh registry. Full DRM and runtime integration are pending. This experiment is outside the default build.
+
+## Mali r44p1 on MT6878
+
+The FMIUI vendor load list names r44 modules. The [r44p1-01eac0 source](https://github.com/mt6878-devs/android_vendor_mediatek_kernel_modules/tree/ce0e09550e0952ede49a10b602aa0198f52d625f/gpu/gpu_mali/mali_avalon/mali-r44p1) has a dedicated MT6878 platform configuration. Matching the suffix alone cannot identify the exact SAGA revision or confirm userspace compatibility.
+
+[Strict ARM64 run](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52007603187) · [Build script](tools/malachite/mali/build.sh) · [API changes](tools/malachite/mali/ack-6.12.patch)
+
+The job links 27 modules including three external Mali drivers. The table maps their OF aliases to the merged reference tree. The inventory below only scans in-tree literals. None of these devices has been probed on hardware.
+
+| Module | Direct dependencies | Matching node |
+| --- | --- | --- |
+| `mali_prot_alloc_mt6878_r44.ko` | None declared | `/soc/protected-memory-allocator@13c3f000` |
+| `mali_mgm_mt6878_r44.ko` | emi | `/mgm` |
+| `mali_kbase_mt6878_r44.ko` | mtk_gpufreq_wrapper, ged, mtk_gpu_hal, emi | `/soc/mali@13000000` |
+
+The workflow checks AArch64, release, version sections and provider names. External module BTF is skipped because the metadata bundle omits vmlinux.
+
+Run `bash tools/malachite/link-gpueb.sh /path/to/prepared/ack` from the repository root with the same ARM64 configuration, kernel release and Module.symvers as the workflow. The script downloads the pinned tree, patches a temporary checkout and builds against the preceding stages. No kernel modules are installed. The test excludes mali_dmabuf_test.
+
+The port moves reclaim callbacks for the memory group manager, contexts, pools and CSF tiler heaps to dynamically allocated shrinkers. It also adapts platform removal, DMA segment sizing, debugfs file lifetime and unsigned offsets. The board configuration must select the same GPUFreq v2 and GED headers as the provider builds.
+
+The [FMIUI proprietary file list](https://github.com/FMIUI/android_device_xiaomi_malachite/blob/0925324ab96c02fd817a1fbe371fc531e843f0fc/proprietary-files.txt) includes `vendor/firmware/mali_csffw.bin`, the default filename requested by Kbase. It also lists GLES and Vulkan libraries. File names do not establish firmware protocol or userspace ABI compatibility.
+
+Before device testing, compare the CSF firmware and device tree with the target ROM, confirm protected memory and IOMMU mappings, and integrate the full DRM stack. Runtime checks should cover GPU context teardown under memory pressure, protected playback, suspend/resume and frequency transitions.
 
 ## Board evidence and release blockers
 
