@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0
+w := $(DEVICE_MODULES_PATH)
+m := $(w)/drivers/misc/mediatek
+g := $(w)/drivers/gpu/mediatek
+LINUXINCLUDE := -I$(src)/include -I$(w)/tools/malachite/mt6878-gpu/include -I$(w)/include -I$(w)/include/uapi $(LINUXINCLUDE)
+ccflags-y += -I$(g) -I$(g)/hal -I$(g)/gpu_bm -I$(g)/mt-plat -I$(m)/include -I$(m)/include/mt-plat
+ccflags-y += -I$(m)/sspm -I$(m)/sspm/v2 -I$(m)/sspm/v3 -I$(m)/qos -I$(m)/performance/fpsgo_v3
+ccflags-y += -I$(w)/drivers/dma-buf/heaps -I$(w)/drivers/gpu/drm/mediatek/mediatek_v2 -I$(w)/drivers/thermal/mediatek
+ccflags-y += -DMTK_GPUFREQ_V2 -DMTK_GED_KPI -DMET_USER_EVENT_SUPPORT -DMTK_GPU_DVFS -DGED_DVFS_DEBUG_BUF
+ccflags-y += -DMTK_GPU_BM_2 -DCONFIG_MTK_GPU_FW_IDLE -DCONFIG_MTK_GPU_APO_SUPPORT -DMTK_GPU_SLC_POLICY
+ccflags-y += -DENABLE_COMMON_DVFS -DENABLE_TIMER_BACKUP -DGED_DCS_POLICY
+ccflags-y += -DCONFIG_MTK_GPU_SUPPORT_MODULE=1 -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_MTK_GPU_COMMON_DVFS_SUPPORT=1
+ccflags-y += -DCONFIG_MTK_TINYSYS_SSPM_SUPPORT_MODULE=1 -DCONFIG_MTK_TINYSYS_SSPM_V3=1 -DCONFIG_MTK_TINYSYS_GPUEB_SUPPORT_MODULE=1
+ccflags-y += -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_DRM_MEDIATEK_V2=1 -DCONFIG_DMABUF_HEAPS_MTK_MM_MODULE=1
+obj-m := ged.o
+ged-y := src/ged_gpufreq_v2.o \
+	src/ged_dcs.o \
+	src/ged.o \
+	src/ged_base.o \
+	src/ged_main.o \
+	src/ged_sysfs.o \
+	src/ged_hal.o \
+	src/ged_log.o \
+	src/ged_bridge.o \
+	src/ged_monitor_3D_fence.o \
+	src/ged_notify_sw_vsync.o \
+	src/ged_hashtable.o \
+	src/ged_thread.o \
+	src/ged_ge.o \
+	src/ged_dvfs.o \
+	src/ged_gpu_tuner.o \
+	src/ged_kpi.o \
+	src/ged_eb.o \
+	src/ged_gpu_bm.o \
+	src/ged_gpu_slc.o
+ccflags-$(CONFIG_DEBUG_FS) += -DGED_DEBUG_FS
+ged-$(CONFIG_DEBUG_FS) += src/ged_debugFS.o
+ged-$(CONFIG_SYNC_FILE) += src/ged_sync.o

@@ -92,3 +92,15 @@ if [[ -s "$work/missing" ]]; then
     exit 1
 fi
 echo "69/69 reference GED provider names matched"
+
+# Compile GED separately to keep the verified provider graph intact.
+ged="$work/ged"
+cp -R tools/malachite/mt6878-ged "$ged"
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$ged" DEVICE_MODULES_PATH="$PWD" ged.o
+llvm-readelf -h "$ged/ged.o" | grep AArch64
+llvm-nm -u -j "$ged/ged.o" | sort -u > "$ged/imports"
+awk '{print $2}' "$kernel/Module.symvers" "$work/Module.symvers" | sort -u > "$ged/providers"
+comm -23 "$ged/imports" "$ged/providers" > "$ged/pending"
+echo "GED imports outside ACK and GPU providers"
+cat "$ged/pending"
+wc -l "$ged/imports" "$ged/pending"

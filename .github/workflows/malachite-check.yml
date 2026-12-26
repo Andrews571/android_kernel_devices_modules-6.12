@@ -7,6 +7,7 @@ on:
       - '.github/workflows/malachite-ack.yml'
       - '.github/workflows/malachite-gpueb.yml'
       - 'tools/malachite/link-gpueb.sh'
+      - 'tools/malachite/mt6878-ged/**'
 permissions:
   contents: read
 concurrency:
