@@ -139,6 +139,6 @@ jobs:
           EOF
           make -C /tmp/k M=$PWD -j2 -k "${objects[@]}"
           llvm-readelf -h *.o | grep Machine
-      - name: Build isolated MT6878 GPU frequency pair
+      - name: Compile MT6878 GPUEB transport, GPUFreq wrapper and platform objects
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: bash tools/malachite/gpu-objects.sh /tmp/ref61 /tmp/k

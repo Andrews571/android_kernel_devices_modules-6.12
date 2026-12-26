@@ -141,3 +141,44 @@ def check_ntc(props):
 
 check_ntc(read("old-board.dtb"))
 check_ntc(board)
+
+
+def check_gpu(props):
+    node = "/soc/gpueb@13c00000"
+
+    def cells(key):
+        data = props[node, key]
+        return struct.unpack(f">{len(data) // 4}I", data)
+
+    def names(key):
+        return props[node, key].rstrip(b"\0").split(b"\0")
+
+    if (cells("gpueb-support") != (1,) or cells("gpueb-logger-support") != (0,)
+            or cells("gpueb-mem-table") != (0, 0x4000, 1, 0x180000)
+            or names("gpueb-mem-name-table") != [b"MEM_ID_GPUFREQ", b"MEM_ID_LOG"]):
+        raise ValueError("unexpected GPUEB memory contract")
+    if (cells("slot-size") != (4,) or cells("mbox-size") != (160,)
+            or cells("mbox-count") != (1,) or cells("ts-mbox") != (0,)):
+        raise ValueError("unexpected GPUEB mailbox")
+    required = {b"gpueb_base", b"gpueb_gpr_base", b"gpueb_reg_base",
+                b"mbox0_base", b"mbox0_send", b"mbox0_recv", b"mbox0_set", b"mbox0_clr"}
+    if not required.issubset(names("reg-names")):
+        raise ValueError("missing MT6878 GPUEB register resource")
+    used = 0
+    for direction, width in [("send", 3), ("recv", 5)]:
+        table = cells(direction + "-table")
+        labels = names(direction + "-name-table")
+        if len(table) != 11 * width or len(labels) != 11 or labels[1] != b"IPI_ID_GPUFREQ":
+            raise ValueError(f"unexpected {direction} channels")
+        for i, channel in enumerate(range(0, len(table), width)):
+            ident, box, slots = table[channel:channel + 3]
+            if ident != i or box or not slots or (i == 1 and slots != 8):
+                raise ValueError(f"invalid {direction} channel {i}")
+            used += slots
+    if used > 160:
+        raise ValueError("GPUEB pin tables exceed mailbox")
+    print(f"GPUEB MT6878: 16 KiB GPUFreq, TX/RX 32 bytes, {used}/160 slots")
+
+
+for image in (read("old-board.dtb"), board):
+    check_gpu(image)

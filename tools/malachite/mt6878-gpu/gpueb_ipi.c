@@ -20,6 +20,7 @@
 #include <linux/random.h>
 #include <linux/seq_file.h>
 #include <linux/pm_runtime.h>
+#include <linux/vmalloc.h>
 #include <mboot_params.h>
 
 #include "gpueb_ipi.h"
@@ -55,14 +56,14 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 		recv_item_num = 5
 	};
 	int ret;
-	u32 i, mbox_id, recv_opt, cb_opt, pin_name_size, cnt_elems;
+	u32 i, mbox_id, recv_opt, cb_opt, cnt_elems, used = 0;
 
 	gpueb_mboxdev.name = GPUEB_MBOXDEV_NAME;
 
 	// Get MBOX num
 	of_property_read_u32(pdev->dev.of_node, "mbox-count",
 			&gpueb_mboxdev.count);
-	if (!gpueb_mboxdev.count) {
+	if (gpueb_mboxdev.count != 1) {
 		gpueb_pr_debug("mbox count not found");
 		return false;
 	}
@@ -70,7 +71,7 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 	// Get MBOX size
 	of_property_read_u32(pdev->dev.of_node, "mbox-size",
 			&g_mbox_size);
-	if (g_mbox_size == 0) {
+	if (g_mbox_size != 160) {
 		gpueb_pr_debug("mbox size not found");
 		return false;
 	}
@@ -78,7 +79,7 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 	// Get SLOT size
 	of_property_read_u32(pdev->dev.of_node, "slot-size",
 			&g_slot_size);
-	if (g_slot_size == 0) {
+	if (g_slot_size != 4) {
 		gpueb_pr_debug("slot size not found");
 		return false;
 	}
@@ -86,7 +87,7 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 	// Get mbox for timesync
 	of_property_read_u32(pdev->dev.of_node, "ts-mbox",
 			&g_ts_mbox);
-	if (g_ts_mbox > gpueb_mboxdev.count) {
+	if (g_ts_mbox >= gpueb_mboxdev.count) {
 		gpueb_pr_debug("ts-mbox(%d) > mbox-count(%d)",
 			g_ts_mbox, gpueb_mboxdev.count);
 		return false;
@@ -95,7 +96,7 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 	// Get send PIN num
 	cnt_elems = of_property_count_u32_elems(
 			pdev->dev.of_node, "send-table");
-	if (cnt_elems <= 0) {
+	if (cnt_elems != 11 * send_item_num) {
 		gpueb_pr_debug("send table not found");
 		return false;
 	}
@@ -104,57 +105,20 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 	// Get recv PIN num
 	cnt_elems = of_property_count_u32_elems(
 			pdev->dev.of_node, "recv-table");
-	if (cnt_elems <= 0) {
+	if (cnt_elems != 11 * recv_item_num) {
 		gpueb_pr_debug("recv table not found");
 		return false;
 	}
 	gpueb_mboxdev.recv_count = cnt_elems / recv_item_num;
 
-	// Get send PIN name
-	ret = of_property_read_string_array(pdev->dev.of_node,
-			"send-name-table",
-			gpueb_mbox_pin_send_name,
-			gpueb_mboxdev.send_count);
-	if (ret < 0) {
-		gpueb_pr_debug("Could not find send-name-table in dts");
+	/* Check lengths before filling the fixed-size name tables. */
+	if (of_property_count_strings(pdev->dev.of_node, "send-name-table") != 11 ||
+	    of_property_count_strings(pdev->dev.of_node, "recv-name-table") != 11 ||
+	    of_property_read_string_array(pdev->dev.of_node, "send-name-table",
+					gpueb_mbox_pin_send_name, 11) != 11 ||
+	    of_property_read_string_array(pdev->dev.of_node, "recv-name-table",
+					gpueb_mbox_pin_recv_name, 11) != 11)
 		return false;
-	}
-
-	// Check if #element in gpueb_mbox_pin_send_name is enough or not
-	pin_name_size = ARRAY_SIZE(gpueb_mbox_pin_send_name);
-	if (pin_name_size < gpueb_mboxdev.send_count) {
-		gpueb_pr_debug("gpueb_mbox_pin_send_name size(%d) smaller than send_count:%d",
-				pin_name_size, gpueb_mboxdev.send_count);
-		return false;
-	}
-
-	for (i = 0; i < gpueb_mboxdev.send_count; i++) {
-		gpueb_pr_debug("send-name-table[%d] = %s",
-				i, gpueb_mbox_pin_send_name[i]);
-	}
-
-	// Get recv PIN name
-	ret = of_property_read_string_array(pdev->dev.of_node,
-			"recv-name-table",
-			gpueb_mbox_pin_recv_name,
-			gpueb_mboxdev.recv_count);
-	if (ret < 0) {
-		gpueb_pr_debug("Could not find recv-name-table in dts");
-		return false;
-	}
-
-	// Check if #element in gpueb_mbox_pin_send_name is enough or not
-	pin_name_size = ARRAY_SIZE(gpueb_mbox_pin_recv_name);
-	if (pin_name_size < gpueb_mboxdev.recv_count) {
-		gpueb_pr_debug("gpueb_mbox_pin_recv_name size(%d) smaller than recv_count:%d",
-				pin_name_size, gpueb_mboxdev.recv_count);
-		return false;
-	}
-
-	for (i = 0; i < gpueb_mboxdev.recv_count; i++) {
-		gpueb_pr_debug("recv-name-table[%d] = %s",
-				i, gpueb_mbox_pin_recv_name[i]);
-	}
 
 	// Alloc and init mtk_mbox_info for GPUEB
 	gpueb_mboxdev.info_table = vzalloc(sizeof(struct mtk_mbox_info)
@@ -195,7 +159,8 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 			gpueb_pr_debug("Cannot get mbox id (%d):%d", i, __LINE__);
 			return false;
 		}
-		/* Because mbox is a bit-field */
+		if (mbox_id != 0)
+			return false;
 		gpueb_mbox_pin_send[i].mbox = mbox_id;
 
 		ret = of_property_read_u32_index(pdev->dev.of_node,
@@ -206,6 +171,11 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 			gpueb_pr_debug("Cannot get pin size (%d):%d", i, __LINE__);
 			return false;
 		}
+		if (gpueb_mbox_pin_send[i].chan_id != i ||
+		    !gpueb_mbox_pin_send[i].msg_size ||
+		    gpueb_mbox_pin_send[i].msg_size > g_mbox_size - used)
+			return false;
+		used += gpueb_mbox_pin_send[i].msg_size;
 	}
 
 	// Alloc and init recv PIN table
@@ -233,7 +203,8 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 			gpueb_pr_debug("Cannot get mbox id (%d):%d", i, __LINE__);
 			return false;
 		}
-		/* Because mbox is a bit-field */
+		if (mbox_id != 0)
+			return false;
 		gpueb_mbox_pin_recv[i].mbox = mbox_id;
 
 		ret = of_property_read_u32_index(pdev->dev.of_node,
@@ -244,6 +215,11 @@ static int gpueb_ipi_table_init(struct platform_device *pdev)
 			gpueb_pr_debug("Cannot get pin size (%d):%d", i, __LINE__);
 			return false;
 		}
+		if (gpueb_mbox_pin_recv[i].chan_id != i ||
+		    !gpueb_mbox_pin_recv[i].msg_size ||
+		    gpueb_mbox_pin_recv[i].msg_size > g_mbox_size - used)
+			return false;
+		used += gpueb_mbox_pin_recv[i].msg_size;
 
 		ret = of_property_read_u32_index(pdev->dev.of_node,
 				"recv-table",
