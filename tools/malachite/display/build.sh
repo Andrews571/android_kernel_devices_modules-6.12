@@ -10,6 +10,7 @@ trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/drivers/gpu"
 cp -R "$ref/drivers/gpu/drm" "$root/drivers/gpu/"
 ln -s "$ref/drivers/input" "$root/drivers/input"
+patch -d "$root" -p1 --fuzz=0 --batch < tools/malachite/display/ack-6.12.patch
 G=$root/drivers/gpu/drm/mediatek
 M=$PWD/drivers/misc/mediatek
 W=$PWD
@@ -36,5 +37,13 @@ for panel in "${panels[@]}"; do
     id=${panel#panel-}
     strings "$panel.o" | grep -F "${id//-/_},lcm"
 done
-strings mtk_dsi.o | grep -F mediatek,mt6878-dsi
+for panel in "${panels[@]:0:4}"; do
+    llvm-nm --defined-only -j "$panel.o" > "$panel.symbols"
+    for cb in panel_set_doze_brightness panel_hbm_fod_control panel_get_dynamic_fps; do
+        grep -Fx "$cb" "$panel.symbols"
+    done
+done
+for pair in mtk_dsi:dsi mtk_mipi_tx:mipi-tx mtk_disp_ovl:disp-ovl mtk_disp_wdma:disp-wdma; do
+    strings "${pair%:*}.o" | grep -F "mediatek,mt6878-${pair#*:}"
+done
 llvm-nm -u -j "${objects[@]}" | sort -u | wc -l
