@@ -283,7 +283,7 @@ config PINCTRL_MT6878
 	select DEVICE_MODULES_PINCTRL_MTK_PARIS
 	help
 	  This is the pin controller and gpio driver for mediatek
-	  mt6886 chipset. It will enable mediatek common v2,
+	  mt6878 chipset. It will enable mediatek common v2,
 	  paris and eint core driver.
 	  Say Y here to enable it.
 

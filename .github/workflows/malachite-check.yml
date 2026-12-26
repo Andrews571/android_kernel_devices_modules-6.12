@@ -111,6 +111,29 @@ jobs:
           git -C "$W" grep -h -E 'EXPORT_SYMBOL(_[A-Z_]+)?\(' -- 'drivers/*.c' 'sound/*.c' | sed -nE 's/.*EXPORT_SYMBOL(_[A-Z_]+)?\([[:space:]]*([a-zA-Z0-9_]+).*/\2/p' | LC_ALL=C sort -u > exports
           echo "Requires composite-module linkage or further provider analysis"
           LC_ALL=C comm -23 candidates exports
+      - name: Compile MT6878 clock providers and pin control
+        run: |
+          set -euo pipefail
+          W=$PWD
+          mkdir /tmp/early
+          cd /tmp/early
+          cfg="$W/arch/arm64/configs/mgk_64_k612_defconfig"
+          objects=()
+          for unit in clk-mt6878{,-adsp,-bus,-cam,-ccu,-img,-mdpsys,-mmsys,-peri,-vcodec,-vlp} pinctrl-mt6878; do
+            dir=clk
+            key=COMMON_${unit^^}
+            if [[ $unit == pinctrl-* ]]; then dir=pinctrl; key=${unit^^}; fi
+            grep -qx "CONFIG_${key//-/_}=m" "$cfg"
+            ln -s "$W/drivers/$dir/mediatek/$unit.c" .
+            objects+=("$unit.o")
+          done
+          cat > Kbuild <<EOF
+          LINUXINCLUDE := -I$W/include -I$W/include/uapi \$(LINUXINCLUDE)
+          ccflags-y += -I$W/drivers/clk/mediatek -I$W/drivers/pinctrl/mediatek -I/tmp/k/drivers/pinctrl -I$W/drivers/misc/mediatek/include
+          obj-m := ${objects[*]}
+          EOF
+          make -C /tmp/k M=$PWD -j2 -k "${objects[@]}"
+          llvm-readelf -h *.o | grep Machine
       - name: Build isolated MT6878 GPU frequency pair
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: bash tools/malachite/gpu-objects.sh /tmp/ref61 /tmp/k

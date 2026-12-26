@@ -403,7 +403,7 @@ endif
 #endif
 #endif
 
-ifneq ($(wildcard $(srctree)/$(src)/clk-mt6878.c),)
+ifneq ($(wildcard $(src)/clk-mt6878.c),)
 obj-$(CONFIG_COMMON_CLK_MT6878) += clk-mt6878.o clk-bringup.o
 obj-$(CONFIG_COMMON_CLK_MT6878_ADSP) += clk-mt6878-adsp.o
 obj-$(CONFIG_COMMON_CLK_MT6878_CAM) += clk-mt6878-cam.o
@@ -417,7 +417,7 @@ obj-$(CONFIG_COMMON_CLK_MT6878_VLP) += clk-mt6878-vlp.o
 obj-$(CONFIG_COMMON_CLK_MT6878_VCODEC) += clk-mt6878-vcodec.o
 endif
 
-ifneq ($(wildcard $(srctree)/$(src)/clk-mt6878.c),)
+ifneq ($(wildcard $(src)/clk-mt6878.c),)
 obj-$(CONFIG_COMMON_CLK_MT6878) += clk-chk-mt6878.o
 clk-chk-mt6878-$(CONFIG_COMMON_CLK_MT6878) += clkchk-mt6878.o
 obj-$(CONFIG_COMMON_CLK_MT6878) += clk-fmeter-mt6878.o
