@@ -23,8 +23,8 @@ build() {
     shift
     make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$dir" DEVICE_MODULES_PATH="$PWD" \
         BUILD_RULE=OOT MTK_PLATFORM_VERSION=mt6878 CONFIG_MTK_GPU_SUPPORT=m \
-        CONFIG_MALI_PLATFORM_NAME=mt6878 CONFIG_MALI_KUTF=n \
-        KCFLAGS="-DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_MTK_GPU_SUPPORT_MODULE=1" \
+        CONFIG_MALI_PLATFORM_NAME=mt6878 CONFIG_MALI_KUTF=n CONFIG_MTK_GPU_COMMON_DVFS_SUPPORT=y \
+        KCFLAGS="-I$work/ged/include -I$work/include -I$work -DCONFIG_MTK_GPU_COMMON_DVFS_SUPPORT=1 -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_MTK_GPU_SUPPORT_MODULE=1" \
         KBUILD_EXTRA_SYMBOLS="$symbols" "$@"
 }
 verify() {
@@ -48,6 +48,9 @@ done
 
 midgard=$drivers/gpu/arm/midgard
 build "$midgard" mali_kbase_core_linux.o mali_kbase_mem_linux.o mali_kbase_mem_pool.o platform/mt6878/mali_kbase_config_mt6878.o
+cmd=$midgard/platform/mt6878/.mali_kbase_config_mt6878.o.cmd
+grep -Fq "$work/include/mtk_gpufreq.h" "$cmd"
+grep -Fq "$work/ged/include/ged_dvfs.h" "$cmd"
 test "$failed" = 0
 build "$midgard" modules
 verify "$midgard/mali_kbase_mt6878_r44.ko"

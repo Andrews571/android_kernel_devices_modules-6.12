@@ -295,3 +295,158 @@
  
  	/* By taking the pool lock, the ownership is established for pool related ops. */
  	kbase_mem_pool_lock(pool);
+--- a/drivers/gpu/arm/midgard/mali_kbase_debug_mem_view.c
++++ b/drivers/gpu/arm/midgard/mali_kbase_debug_mem_view.c
+@@ -236,7 +236,7 @@
+ 	int ret;
+ 	enum kbase_memory_zone idx;
+ 
+-	if (get_file_rcu(kctx->filp) == 0)
++	if (!get_file_rcu(&kctx->filp))
+ 		return -ENOENT;
+ 
+ 	/* Check if file was opened in write mode. GPU memory contents
+--- a/drivers/gpu/arm/midgard/device/mali_kbase_device.c
++++ b/drivers/gpu/arm/midgard/device/mali_kbase_device.c
+@@ -309,9 +309,7 @@
+ 
+ 	/* There is no limit for Mali, so set to max. */
+ 	if (kbdev->dev->dma_parms)
+-		err = dma_set_max_seg_size(kbdev->dev, UINT_MAX);
+-	if (err)
+-		goto dma_set_mask_failed;
++		dma_set_max_seg_size(kbdev->dev, UINT_MAX);
+ 
+ 	kbdev->nr_hw_address_spaces = kbdev->gpu_props.num_address_spaces;
+ 
+--- a/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_pm_metrics.c
++++ b/drivers/gpu/arm/midgard/backend/gpu/mali_kbase_pm_metrics.c
+@@ -311,7 +311,7 @@
+ #else
+ 	err = kbase_ipa_control_query(
+ 		kbdev, kbdev->pm.backend.metrics.ipa_control_client,
+-		&gpu_active_counter, 1, &protected_time);
++		&gpu_active_counter, 1, &protected_time, &now);
+ #endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY */
+ 
+ 	if (err) {
+--- a/drivers/gpu/arm/midgard/csf/mali_kbase_csf_firmware_log.c
++++ b/drivers/gpu/arm/midgard/csf/mali_kbase_csf_firmware_log.c
+@@ -237,7 +237,6 @@
+ 	.owner = THIS_MODULE,
+ 	.open = kbasep_csf_firmware_log_debugfs_open,
+ 	.read = kbasep_csf_firmware_log_debugfs_read,
+-	.llseek = no_llseek,
+ };
+ 
+ DEFINE_DEBUGFS_ATTRIBUTE(kbase_csf_firmware_log_mode_fops, kbase_csf_firmware_log_mode_read,
+--- a/drivers/gpu/arm/midgard/csf/mali_kbase_csf_defs.h
++++ b/drivers/gpu/arm/midgard/csf/mali_kbase_csf_defs.h
+@@ -954,7 +954,7 @@
+  *                  number is indicative for use with reclaim shrinker's count method.
+  */
+ struct kbase_csf_sched_heap_reclaim_mgr {
+-	struct shrinker heap_reclaim;
++	struct shrinker *heap_reclaim;
+ 	struct list_head ctx_lists[KBASE_QUEUE_GROUP_PRIORITY_COUNT];
+ 	atomic_t unused_pages;
+ };
+--- a/drivers/gpu/arm/midgard/csf/mali_kbase_csf_tiler_heap_reclaim.h
++++ b/drivers/gpu/arm/midgard/csf/mali_kbase_csf_tiler_heap_reclaim.h
+@@ -66,8 +66,9 @@
+  *
+  * @kbdev: Pointer to the device.
+  *
++ * Return: 0 on success or -ENOMEM on allocation failure.
+  */
+-void kbase_csf_tiler_heap_reclaim_mgr_init(struct kbase_device *kbdev);
++int kbase_csf_tiler_heap_reclaim_mgr_init(struct kbase_device *kbdev);
+ 
+ /**
+  * kbase_csf_tiler_heap_reclaim_mgr_term - Termination call for the tiler heap reclaim manger.
+--- a/drivers/gpu/arm/midgard/csf/mali_kbase_csf_scheduler.c
++++ b/drivers/gpu/arm/midgard/csf/mali_kbase_csf_scheduler.c
+@@ -7637,7 +7637,10 @@
+ 	scheduler->apo_idle_timer.function = apo_idle_timer_callback;
+ #endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
+ 
+-	kbase_csf_tiler_heap_reclaim_mgr_init(kbdev);
++	if (kbase_csf_tiler_heap_reclaim_mgr_init(kbdev)) {
++		kbase_csf_scheduler_early_term(kbdev);
++		return -ENOMEM;
++	}
+ 
+ 	return 0;
+ }
+--- a/drivers/gpu/arm/midgard/csf/mali_kbase_csf_tiler_heap_reclaim.c
++++ b/drivers/gpu/arm/midgard/csf/mali_kbase_csf_tiler_heap_reclaim.c
+@@ -322,8 +322,7 @@
+ static unsigned long kbase_csf_tiler_heap_reclaim_count_objects(struct shrinker *s,
+ 								struct shrink_control *sc)
+ {
+-	struct kbase_device *kbdev =
+-		container_of(s, struct kbase_device, csf.scheduler.reclaim_mgr.heap_reclaim);
++	struct kbase_device *kbdev = s->private_data;
+ 
+ 	return kbase_csf_tiler_heap_reclaim_count_free_pages(kbdev, sc);
+ }
+@@ -331,8 +330,7 @@
+ static unsigned long kbase_csf_tiler_heap_reclaim_scan_objects(struct shrinker *s,
+ 							       struct shrink_control *sc)
+ {
+-	struct kbase_device *kbdev =
+-		container_of(s, struct kbase_device, csf.scheduler.reclaim_mgr.heap_reclaim);
++	struct kbase_device *kbdev = s->private_data;
+ 
+ 	return kbase_csf_tiler_heap_reclaim_scan_free_pages(kbdev, sc);
+ }
+@@ -344,10 +342,10 @@
+ 	INIT_LIST_HEAD(&kctx->csf.sched.heap_info.mgr_link);
+ }
+ 
+-void kbase_csf_tiler_heap_reclaim_mgr_init(struct kbase_device *kbdev)
++int kbase_csf_tiler_heap_reclaim_mgr_init(struct kbase_device *kbdev)
+ {
+ 	struct kbase_csf_scheduler *scheduler = &kbdev->csf.scheduler;
+-	struct shrinker *reclaim = &scheduler->reclaim_mgr.heap_reclaim;
++	struct shrinker *reclaim;
+ 	u8 prio;
+ 
+ 	for (prio = KBASE_QUEUE_GROUP_PRIORITY_REALTIME; prio < KBASE_QUEUE_GROUP_PRIORITY_COUNT;
+@@ -356,18 +354,20 @@
+ 
+ 	atomic_set(&scheduler->reclaim_mgr.unused_pages, 0);
+ 
++#if !defined(CONFIG_MALI_VECTOR_DUMP)
++	reclaim = shrinker_alloc(0, "mali-csf-tiler-heap");
++	if (!reclaim)
++		return -ENOMEM;
++	scheduler->reclaim_mgr.heap_reclaim = reclaim;
++	reclaim->private_data = kbdev;
+ 	reclaim->count_objects = kbase_csf_tiler_heap_reclaim_count_objects;
+ 	reclaim->scan_objects = kbase_csf_tiler_heap_reclaim_scan_objects;
+ 	reclaim->seeks = HEAP_SHRINKER_SEEKS;
+ 	reclaim->batch = HEAP_SHRINKER_BATCH;
+ 
+-#if !defined(CONFIG_MALI_VECTOR_DUMP)
+-#if KERNEL_VERSION(6, 0, 0) > LINUX_VERSION_CODE
+-	register_shrinker(reclaim);
+-#else
+-	register_shrinker(reclaim, "mali-csf-tiler-heap");
++	shrinker_register(reclaim);
+ #endif
+-#endif
++	return 0;
+ }
+ 
+ void kbase_csf_tiler_heap_reclaim_mgr_term(struct kbase_device *kbdev)
+@@ -376,7 +376,8 @@
+ 	u8 prio;
+ 
+ #if !defined(CONFIG_MALI_VECTOR_DUMP)
+-	unregister_shrinker(&scheduler->reclaim_mgr.heap_reclaim);
++	if (scheduler->reclaim_mgr.heap_reclaim)
++		shrinker_free(scheduler->reclaim_mgr.heap_reclaim);
+ #endif
+ 
+ 	for (prio = KBASE_QUEUE_GROUP_PRIORITY_REALTIME; prio < KBASE_QUEUE_GROUP_PRIORITY_COUNT;
