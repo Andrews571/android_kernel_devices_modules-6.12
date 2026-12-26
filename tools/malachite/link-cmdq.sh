@@ -13,7 +13,7 @@ cp drivers/memory/mtk-smi.c "$m/smi/mtk-smi-dbg.c" drivers/leds/leds-mtk.c "$out
 cp "$m/iommu/iommu-debug.c" "$m/sda/irq-dbg.c" drivers/soc/mediatek/mtk-mmdvfs.c "$out/"
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
-ccflags-y += -I$PWD/include/soc/mediatek -I$PWD/drivers/soc/mediatek -I$kernel/drivers/iommu/arm/arm-smmu-v3 -I$kernel/kernel/irq
+ccflags-y += -I$PWD/include/soc/mediatek -I$PWD/drivers/soc/mediatek -I$kernel/drivers/iommu/arm/arm-smmu-v3 -I$kernel/kernel/irq -I$kernel/kernel
 ccflags-y += -DCONFIG_MTK_MMDVFS_MODULE=1 -DCONFIG_MTK_IRQ_DBG_MODULE=1
 ccflags-y += -I$PWD/drivers/memory -I$PWD/drivers/leds -I$PWD/drivers/clk/mediatek -I$m/mmdvfs
 ccflags-y += -I$d -I$m/include -I$m/cmdq/mailbox -I$m/cmdq/virtio -I$m/cmdq -I$m/smi -I$m/mmp -I$m/mminfra -I$m/iommu
