@@ -298,6 +298,13 @@ int gpueb_ipi_init(struct platform_device *pdev)
 		return -ENODEV;
 
 	if (gpueb_mboxdev.send_count != 11 || gpueb_mboxdev.recv_count != 11 ||
+	    strcmp(gpueb_mbox_pin_recv_name[0], "IPI_ID_FAST_DVFS_EVENT") ||
+	    gpueb_mbox_pin_recv[0].msg_size != 4 ||
+	    gpueb_mbox_pin_recv[0].recv_opt != MBOX_RECV_MESSAGE ||
+	    gpueb_mbox_pin_recv[0].cb_ctx_opt != MBOX_CB_IN_ISR ||
+	    strcmp(gpueb_mbox_pin_send_name[7], "IPI_ID_FAST_DVFS") ||
+	    strcmp(gpueb_mbox_pin_recv_name[7], "IPI_ID_FAST_DVFS") ||
+	    gpueb_mbox_pin_send[7].msg_size != 6 || gpueb_mbox_pin_recv[7].msg_size != 6 ||
 	    strcmp(gpueb_mbox_pin_send_name[3], "IPI_ID_TIMER") ||
 	    gpueb_mbox_pin_send[3].msg_size != 6 ||
 	    gpueb_mbox_pin_send[1].chan_id != 1 || gpueb_mbox_pin_recv[1].chan_id != 1 ||

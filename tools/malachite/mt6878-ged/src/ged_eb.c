@@ -141,7 +141,8 @@ static int fast_dvfs_eb_event_handler(unsigned int id, void *prdata, void *data,
 	struct fastdvfs_event_data *msg = data;
 	unsigned long flags;
 
-	if (!data || id != 0 || len != 4)
+	/* Direct-mode ISR passes the byte count, not the slot count. */
+	if (!data || id != 0 || len != sizeof(*msg))
 		return -EINVAL;
 	spin_lock_irqsave(&eb_event_lock, flags);
 	if (accepting_events) {

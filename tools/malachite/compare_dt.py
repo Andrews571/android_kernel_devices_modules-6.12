@@ -172,6 +172,11 @@ def check_gpu(props):
             raise ValueError(f"unexpected {direction} channels")
         if direction == "send" and (labels[3] != b"IPI_ID_TIMER" or table[11] != 6):
             raise ValueError("unexpected timer channel")
+        if labels[7] != b"IPI_ID_FAST_DVFS" or table[7 * width + 2] != 6:
+            raise ValueError("unexpected GED command or reply size")
+        if direction == "recv" and (labels[0] != b"IPI_ID_FAST_DVFS_EVENT"
+                                    or table[:5] != (0, 0, 4, 0, 0)):
+            raise ValueError("unexpected GED event channel")
         for i, channel in enumerate(range(0, len(table), width)):
             ident, box, slots = table[channel:channel + 3]
             if ident != i or box or not slots or (i == 1 and slots != 8):
@@ -191,7 +196,8 @@ def test_invalid_gpu(props):
     cases = [("slot-size", 0, 8), ("mbox-size", 0, 80), ("gpueb-logger-support", 0, 1),
              ("gpueb-mem-table", 1, 8192), ("send-table", 5, 9), ("recv-table", 7, 7),
              ("recv-table", 0, 1), ("send-table", 0, 9), ("recv-table", 2, 160),
-             ("send-table", 11, 5)]
+             ("send-table", 11, 5), ("send-table", 23, 5), ("recv-table", 37, 7),
+             ("recv-table", 2, 3), ("recv-table", 4, 1)]
     for key, idx, value in cases:
         path = ("/soc/gpueb@13c00000", key)
         data = bytearray(props[path])

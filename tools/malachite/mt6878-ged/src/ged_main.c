@@ -708,9 +708,8 @@ static int ged_pdrv_probe(struct platform_device *pdev)
 
 	if (proc_create(GED_DRIVER_DEVICE_NAME, 0644, NULL, &ged_proc_fops)
 		== NULL) {
-		err = GED_ERROR_FAIL;
 		GED_LOGE("Failed to register ged proc entry!\n");
-		goto ERROR;
+		return -ENOMEM;
 	}
 
 	g_ged_gpueb_support = 0;

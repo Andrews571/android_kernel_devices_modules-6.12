@@ -115,3 +115,26 @@ make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$ged" DEVICE_MODULES_PATH="$PWD" \
     KBUILD_EXTRA_SYMBOLS="$work/Module.symvers" modules
 modinfo "$ged/ged.ko" | grep -E '^(name|depends|vermagic|alias):'
 llvm-readelf -SW "$ged/ged.ko" | grep __versions
+
+# The reference GED has eight direct dependencies. ARR is a standalone
+# provider in this smoke test only, never load it beside mediatek-drm.
+for name in ged mtk_gpu_qos mtk_qos sspm_v3 tinysys-scmi system_heap \
+            mtk_dramc emi emi-mpu mtk_drm_arr; do
+    ko=$ged/$name.ko
+    test -s "$ko"
+    test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+    llvm-readelf -SW "$ko" | grep __versions
+    echo "$name depends on $(modinfo -F depends "$ko")"
+done
+(
+    work=$ged
+    check_deps ged mtk_gpufreq_wrapper mtk_gpu_hal system_heap mtk_drm_arr gpueb mtk_tinysys_ipi sspm_v3 mtk_gpu_qos
+    check_deps mtk_gpu_qos mtk_gpu_hal mtk_gpufreq_wrapper mtk_qos
+    check_deps sspm_v3 tinysys_scmi
+)
+# Module exports of the second build must satisfy all remaining imports
+# except __this_module, which Kbuild generates during final linkage.
+awk '{print $2}' "$ged/Module.symvers" | sort -u > "$ged/extra"
+comm -23 "$ged/pending" "$ged/extra" > "$ged/left"
+test "$(cat "$ged/left")" = __this_module
+echo "GED: 8 direct providers and 24 module version sections verified"

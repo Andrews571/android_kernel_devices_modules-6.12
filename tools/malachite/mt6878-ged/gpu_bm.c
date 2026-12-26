@@ -147,7 +147,7 @@ static DECLARE_DELAYED_WORK(g_setupfw_work, setupfw_work_handler);
 static void setupfw_work_handler(struct work_struct *work)
 {
 #if IS_ENABLED(CONFIG_MTK_QOS_FRAMEWORK)
-	struct qos_ipi_data qos_d;
+	struct qos_ipi_data qos_d = {};
 	int ret;
 
 	qos_d.cmd = QOS_IPI_SETUP_GPU_INFO;
@@ -175,7 +175,11 @@ static void setupfw_work_handler(struct work_struct *work)
 		pr_info("%s: sspm_ipi fail (%d)\n", __func__, ret);
 
 #endif /* MTK_SCMI */
-	gpu_bm_inited = 1;
+#ifdef MTK_SCMI
+	WRITE_ONCE(gpu_bm_inited, ret == 0);
+#else
+	WRITE_ONCE(gpu_bm_inited, ret == 1);
+#endif
 	pr_debug("%s: addr:0x%x, addr_hi:0x%x, ret:%d\n",
 		__func__,
 		qos_d.u.gpu_info.addr,
@@ -327,7 +331,7 @@ EXPORT_SYMBOL(MTKGPUQoS_setup);
 
 int MTKGPUQoS_is_inited(void)
 {
-	return gpu_bm_inited;
+	return READ_ONCE(gpu_bm_inited);
 }
 EXPORT_SYMBOL(MTKGPUQoS_is_inited);
 

@@ -6,6 +6,8 @@ on:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/link-gpueb.sh
       - 'tools/malachite/mt6878-ged/**'
+      - drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_arr.c
+      - drivers/dma-buf/heaps/mtk_system_heap.c
       - tools/malachite/ged-provider-symbols.tsv
       - 'drivers/soc/mediatek/devapc/devapc-mt6878.*'
       - 'tools/malachite/mt6878-gpu/**.c'
@@ -61,5 +63,5 @@ jobs:
           diff -u /tmp/metadata/.config .config
           cmp include/config/kernel.release /tmp/metadata/include/config/kernel.release
           cp /tmp/metadata/Module.symvers .
-      - name: Link MT6878 GPUFreq, GPUEB and MediaTek providers
+      - name: Link MT6878 GED, GPUFreq, GPUEB and MediaTek providers
         run: bash tools/malachite/link-gpueb.sh /tmp/k
