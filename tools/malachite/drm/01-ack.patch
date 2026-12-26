@@ -1,0 +1,1032 @@
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_core.c b/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_core.c
+index 276d6f2..877f610 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_core.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_core.c
+@@ -98,7 +98,7 @@ struct disp_core * mi_get_disp_core(void)
+ 	return g_disp_core;
+ }
+ 
+-static char *mi_disp_devnode(struct device *dev, umode_t *mode)
++static char *mi_disp_devnode(const struct device *dev, umode_t *mode)
+ {
+ 	return kasprintf(GFP_KERNEL, "%s/%s", MI_DISPLAY_CLASS, dev_name(dev));
+ }
+@@ -120,7 +120,7 @@ int mi_disp_core_init(void)
+ 		goto err_exit;
+ 	}
+ 
+-	disp_core->class = class_create(THIS_MODULE, MI_DISPLAY_CLASS);
++	disp_core->class = class_create(MI_DISPLAY_CLASS);
+ 	if (IS_ERR(disp_core->class)) {
+ 		pr_err("class_create failed for %s\n", MI_DISPLAY_CLASS);
+ 		ret = PTR_ERR(disp_core->class);
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_feature.c b/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_feature.c
+index e8747c7..a377c34 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_feature.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_feature.c
+@@ -429,7 +429,6 @@ static const struct file_operations disp_feature_fops = {
+ #endif
+ 	.poll            = mi_disp_poll,
+ 	.read            = mi_disp_read,
+-	.llseek          = no_llseek,
+ };
+ 
+ int mi_disp_feature_init(void)
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_dsi_panel.c b/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_dsi_panel.c
+index cc9263c..394ebc3 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_dsi_panel.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_dsi_panel.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2020, The Linux Foundation. All rights reserved.
+  * Copyright (C) 2020 XiaoMi, Inc.
+  */
++#include <linux/vmalloc.h>
+ #include <linux/delay.h>
+ #include <linux/slab.h>
+ #include <linux/gpio.h>
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_debug.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_debug.c
+index 3c5a0ac..7071b5e 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_debug.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_debug.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2021 MediaTek Inc.
+  */
+ 
++#include <linux/vmalloc.h>
+ #include <linux/string.h>
+ #include <linux/time.h>
+ #include <linux/delay.h>
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_aal.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_aal.c
+index 0caf91d..bb9ef02 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_aal.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_aal.c
+@@ -4785,7 +4785,7 @@ error_dev_init:
+ 	return ret;
+ }
+ 
+-static int mtk_disp_aal_remove(struct platform_device *pdev)
++static void mtk_disp_aal_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_aal *priv = dev_get_drvdata(&pdev->dev);
+ 
+@@ -4796,8 +4796,6 @@ static int mtk_disp_aal_remove(struct platform_device *pdev)
+ 	if (priv->ddp_comp.id == DDP_COMPONENT_AAL0)
+ 		mtk_leds_unregister_notifier(&leds_init_notifier);
+ #endif
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_aal_data mt6885_aal_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_c3d.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_c3d.c
+index 5616060..81e88fb 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_c3d.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_c3d.c
+@@ -1542,7 +1542,7 @@ error_dev_init:
+ 	return ret;
+ }
+ 
+-static int mtk_disp_c3d_remove(struct platform_device *pdev)
++static void mtk_disp_c3d_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_c3d *priv = dev_get_drvdata(&pdev->dev);
+ 
+@@ -1550,7 +1550,6 @@ static int mtk_disp_c3d_remove(struct platform_device *pdev)
+ 	component_del(&pdev->dev, &mtk_disp_c3d_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+ 	pr_notice("%s-\n", __func__);
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_c3d_data mt6983_c3d_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_ccorr.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_ccorr.c
+index d1be558..2166d76 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_ccorr.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_ccorr.c
+@@ -1788,7 +1788,7 @@ error_dev_init:
+ 	return ret;
+ }
+ 
+-static int mtk_disp_ccorr_remove(struct platform_device *pdev)
++static void mtk_disp_ccorr_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_ccorr *priv = dev_get_drvdata(&pdev->dev);
+ 
+@@ -1799,7 +1799,6 @@ static int mtk_disp_ccorr_remove(struct platform_device *pdev)
+ 	if (priv->ddp_comp.id == DDP_COMPONENT_CCORR0)
+ 		mtk_leds_unregister_notifier(&leds_init_notifier);
+ #endif
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_ccorr_data mt6779_ccorr_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_chist.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_chist.c
+index a8cfcdc..785be29 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_chist.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_chist.c
+@@ -1241,14 +1241,13 @@ error_dev_init:
+ 	return ret;
+ }
+ 
+-static int mtk_disp_chist_remove(struct platform_device *pdev)
++static void mtk_disp_chist_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_chist *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_chist_component_ops);
+ 
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_chist_data mt6983_chist_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_cm.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_cm.c
+index 9b65fc8..2006373 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_cm.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_cm.c
+@@ -366,14 +366,12 @@ static int mtk_disp_cm_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_cm_remove(struct platform_device *pdev)
++static void mtk_disp_cm_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_cm *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_cm_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_cm_data mt6853_cm_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_color.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_color.c
+index 7638452..eb31afe 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_color.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_color.c
+@@ -3129,14 +3129,12 @@ error_dev_init:
+ 	return ret;
+ }
+ 
+-static int mtk_disp_color_remove(struct platform_device *pdev)
++static void mtk_disp_color_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_color *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_color_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_color_data mt2701_color_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dither.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dither.c
+index 6b0509b..523f8dd 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dither.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dither.c
+@@ -1186,14 +1186,12 @@ error_dev_init:
+ 	return ret;
+ }
+ 
+-static int mtk_disp_dither_remove(struct platform_device *pdev)
++static void mtk_disp_dither_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_dither *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_dither_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_dither_data mt6779_dither_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dli_async.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dli_async.c
+index 992c209..9a6fe06 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dli_async.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dli_async.c
+@@ -190,14 +190,12 @@ static int mtk_disp_dli_async_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_dli_async_remove(struct platform_device *pdev)
++static void mtk_disp_dli_async_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_dli_async *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_dli_async_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct of_device_id mtk_disp_dli_async_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dlo_async.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dlo_async.c
+index 4376ae2..60a1899 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dlo_async.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dlo_async.c
+@@ -185,14 +185,12 @@ static int mtk_disp_dlo_async_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_dlo_async_remove(struct platform_device *pdev)
++static void mtk_disp_dlo_async_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_dlo_async *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_dlo_async_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct of_device_id mtk_disp_dlo_async_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dsc.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dsc.c
+index d6feb08..f0fe4b8 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dsc.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dsc.c
+@@ -1844,14 +1844,12 @@ static int mtk_disp_dsc_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_dsc_remove(struct platform_device *pdev)
++static void mtk_disp_dsc_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_dsc *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_dsc_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_dsc_data mt6885_dsc_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_gamma.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_gamma.c
+index 777b2fa..563e8ae 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_gamma.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_gamma.c
+@@ -1553,14 +1553,12 @@ error_dev_init:
+ 	return ret;
+ }
+ 
+-static int mtk_disp_gamma_remove(struct platform_device *pdev)
++static void mtk_disp_gamma_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_gamma *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_gamma_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ struct mtk_disp_gamma_data legacy_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_inlinerotate.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_inlinerotate.c
+index cc210e5..ad9df88 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_inlinerotate.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_inlinerotate.c
+@@ -214,14 +214,12 @@ static int mtk_disp_inlinerotate_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_inlinerotate_remove(struct platform_device *pdev)
++static void mtk_disp_inlinerotate_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_inlinerotate *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_inlinerotate_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static unsigned int mt6983_ovl_sel_mapping(int comp_id)
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rdma.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rdma.c
+index 4e33c51..d0c9271 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rdma.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rdma.c
+@@ -758,14 +758,12 @@ static int mtk_disp_mdp_rdma_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_mdp_rdma_remove(struct platform_device *pdev)
++static void mtk_disp_mdp_rdma_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_mdp_rdma *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_mdp_rdma_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_mdp_rdma_data mt6989_mdp_rdma_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rsz.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rsz.c
+index b3a8c2a..a6c7c72 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rsz.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rsz.c
+@@ -161,14 +161,12 @@ static int mtk_disp_mdp_rsz_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_mdp_rsz_remove(struct platform_device *pdev)
++static void mtk_disp_mdp_rsz_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_mdp_rsz *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_mdp_rsz_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ int mtk_mdp_rsz_dump(struct mtk_ddp_comp *comp)
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_merge.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_merge.c
+index a2b0a29..900c1b0 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_merge.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_merge.c
+@@ -406,14 +406,12 @@ static int mtk_disp_merge_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_merge_remove(struct platform_device *pdev)
++static void mtk_disp_merge_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_merge *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_merge_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct of_device_id mtk_disp_merge_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr.c
+index 54f6019..dc9117f 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2022 MediaTek Inc.
+  */
+ 
++#include <linux/vmalloc.h>
+ #include <linux/clk.h>
+ #include <linux/component.h>
+ #include <linux/of_device.h>
+@@ -7374,14 +7375,12 @@ err:
+ 	return ret;
+ }
+ 
+-static int mtk_disp_oddmr_remove(struct platform_device *pdev)
++static void mtk_disp_oddmr_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_oddmr *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_oddmr_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_oddmr_data mt6985_oddmr_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_pmqos.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_pmqos.c
+index c079f7b..bdc837f 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_pmqos.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_pmqos.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2021 MediaTek Inc.
+  */
+ 
++#include <linux/vmalloc.h>
+ #include "mtk_layering_rule.h"
+ #include "mtk_drm_crtc.h"
+ #include "mtk_disp_pmqos.h"
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postalign.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postalign.c
+index 3190fcd..fcfee4d 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postalign.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postalign.c
+@@ -198,14 +198,12 @@ static int mtk_disp_postalign_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_postalign_remove(struct platform_device *pdev)
++static void mtk_disp_postalign_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_postalign *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_postalign_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_postalign_data mt6985_postalign_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postmask.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postmask.c
+index 331c48d..5527396 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postmask.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postmask.c
+@@ -689,14 +689,12 @@ static int mtk_disp_postmask_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_postmask_remove(struct platform_device *pdev)
++static void mtk_disp_postmask_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_postmask *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_postmask_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_postmask_data mt6779_postmask_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_r2y0.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_r2y0.c
+index 6294e7d..96554d0 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_r2y0.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_r2y0.c
+@@ -209,14 +209,12 @@ static int mtk_disp_r2y_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_r2y_remove(struct platform_device *pdev)
++static void mtk_disp_r2y_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_r2y *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_r2y_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct of_device_id mtk_disp_r2y_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rdma.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rdma.c
+index 7890319..9febf96 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rdma.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rdma.c
+@@ -1618,14 +1618,12 @@ static int mtk_disp_rdma_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_rdma_remove(struct platform_device *pdev)
++static void mtk_disp_rdma_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_rdma *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_rdma_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_rdma_data mt2701_rdma_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rsz.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rsz.c
+index bb2affe..f947aed 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rsz.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rsz.c
+@@ -1161,14 +1161,12 @@ static int mtk_disp_rsz_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_rsz_remove(struct platform_device *pdev)
++static void mtk_disp_rsz_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_rsz *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_rsz_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_rsz_data mt6779_rsz_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_splitter.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_splitter.c
+index edfddde..8876092 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_splitter.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_splitter.c
+@@ -171,14 +171,12 @@ static int mtk_disp_splitter_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_splitter_remove(struct platform_device *pdev)
++static void mtk_disp_splitter_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_splitter *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_splitter_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct of_device_id mtk_disp_splitter_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_spr.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_spr.c
+index c589d93..7ecda27 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_spr.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_spr.c
+@@ -1865,14 +1865,12 @@ static int mtk_disp_spr_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_spr_remove(struct platform_device *pdev)
++static void mtk_disp_spr_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_spr *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_spr_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_spr_data mt6853_spr_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_tdshp.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_tdshp.c
+index 8df5b90..1a4d898 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_tdshp.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_tdshp.c
+@@ -1034,7 +1034,7 @@ error_dev_init:
+ 	return ret;
+ }
+ 
+-static int mtk_disp_tdshp_remove(struct platform_device *pdev)
++static void mtk_disp_tdshp_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_tdshp *priv = dev_get_drvdata(&pdev->dev);
+ 
+@@ -1043,7 +1043,6 @@ static int mtk_disp_tdshp_remove(struct platform_device *pdev)
+ 
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+ 	pr_notice("%s-\n", __func__);
+-	return 0;
+ }
+ 
+ static const struct mtk_disp_tdshp_data mt6983_tdshp_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_y2r0.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_y2r0.c
+index 3a460b8..2179b92 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_y2r0.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_y2r0.c
+@@ -402,14 +402,12 @@ static int mtk_disp_y2r_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_disp_y2r_remove(struct platform_device *pdev)
++static void mtk_disp_y2r_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_disp_y2r *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_disp_y2r_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct of_device_id mtk_disp_y2r_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dmdp_aal.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dmdp_aal.c
+index 5a4d204..5548522 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dmdp_aal.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dmdp_aal.c
+@@ -901,14 +901,12 @@ error_dev_init:
+ 	return ret;
+ }
+ 
+-static int mtk_dmdp_aal_remove(struct platform_device *pdev)
++static void mtk_dmdp_aal_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_dmdp_aal *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_dmdp_aal_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct mtk_dmdp_aal_data mt6885_dmdp_aal_driver_data = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp.c
+index f104a93..e540c52 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp.c
+@@ -142,7 +142,7 @@ static DEVICE_ATTR_RO(name);
+ static int create_switch_class(void)
+ {
+ 	if (!switch_class) {
+-		switch_class = class_create(THIS_MODULE, "switch");
++		switch_class = class_create("switch");
+ 		if (IS_ERR(switch_class))
+ 			return PTR_ERR(switch_class);
+ 		atomic_set(&device_count, 0);
+@@ -4340,7 +4340,7 @@ error:
+ 	return -EPROBE_DEFER;
+ }
+ 
+-static int mtk_drm_dp_remove(struct platform_device *pdev)
++static void mtk_drm_dp_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_dp *mtk_dp = platform_get_drvdata(pdev);
+ 
+@@ -4352,8 +4352,6 @@ static int mtk_drm_dp_remove(struct platform_device *pdev)
+ 
+ 	mutex_destroy(&dp_lock);
+ 	drm_connector_cleanup(&mtk_dp->conn);
+-
+-	return 0;
+ }
+ 
+ #ifdef CONFIG_PM_SLEEP
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_hal.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_hal.c
+index 91e317e..03be116 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_hal.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_hal.c
+@@ -615,7 +615,6 @@ void mhal_DPTx_PG_HorizontalRamping(struct mtk_dp *mtk_dp, BYTE BGR,
+ {
+ 	DWORD Ramp = 0x3FFF;
+ 
+-	ColorDepth = 0x0000;
+ 
+ 	msWriteByteMask(mtk_dp, REG_3038_DP_ENCODER0_P0 + 1, BIT(3), BIT(3));
+ 	msWriteByteMask(mtk_dp, REG_31B0_DP_ENCODER0_P0, BIT(5), MASKBIT(6:4));
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_intf.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_intf.c
+index b0d918d..0fdc01a 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_intf.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_intf.c
+@@ -1342,12 +1342,11 @@ static int mtk_dp_intf_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_dp_intf_remove(struct platform_device *pdev)
++static void mtk_dp_intf_remove(struct platform_device *pdev)
+ {
+ 	component_del(&pdev->dev, &mtk_dp_intf_component_ops);
+ 
+ 	pm_runtime_disable(&pdev->dev);
+-	return 0;
+ }
+ 
+ static s32 mtk_dp_intf_poll_for_idle(struct mtk_dp_intf *dp_intf,
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_assert.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_assert.c
+index 4fdd2db..658e8ab 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_assert.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_assert.c
+@@ -29,7 +29,7 @@
+ 
+ #define MTK_FB_ALIGNMENT 32
+ 
+-static DEFINE_SEMAPHORE(dal_sem);
++static DEFINE_SEMAPHORE(dal_sem, 1);
+ 
+ static inline int DAL_LOCK(void)
+ {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp.c
+index da778b2..02f2242 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2021 MediaTek Inc.
+  */
+ 
++#include <linux/vmalloc.h>
+ #include <linux/clk.h>
+ #include <linux/iopoll.h>
+ #include <linux/module.h>
+@@ -28914,9 +28915,8 @@ SKIP_OVLSYS_CONFIG:
+ 	return 0;
+ }
+ 
+-static int mtk_ddp_remove(struct platform_device *pdev)
++static void mtk_ddp_remove(struct platform_device *pdev)
+ {
+-	return 0;
+ }
+ 
+ static const struct of_device_id ddp_driver_dt_match[] = {
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_drv.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_drv.c
+index 92810d9..f4584e7 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_drv.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_drv.c
+@@ -7930,11 +7930,7 @@ static int mtk_drm_kms_init(struct drm_device *drm)
+ 		goto put_dma_dev;
+ 	}
+ 
+-	ret = dma_set_max_seg_size(dma_dev, (unsigned int)DMA_BIT_MASK(32));
+-	if (ret) {
+-		dev_err(dma_dev, "Failed to set DMA segment size\n");
+-		goto err_unset_dma_parms;
+-	}
++	dma_set_max_seg_size(dma_dev, (unsigned int)DMA_BIT_MASK(32));
+ 
+ 	drm_mode_config_reset(drm);
+ 
+@@ -7997,9 +7993,6 @@ static int mtk_drm_kms_init(struct drm_device *drm)
+ 
+ 	return 0;
+ 
+-err_unset_dma_parms:
+-	if (private->dma_parms_allocated)
+-		dma_dev->dma_parms = NULL;
+ put_dma_dev:
+ 	put_device(drm->dev);
+ err_component_unbind:
+@@ -8087,165 +8080,165 @@ int mtk_drm_fm_lcm_auto_test(struct drm_device *dev, void *data,
+ 
+ static const struct drm_ioctl_desc mtk_ioctls[] = {
+ 	DRM_IOCTL_DEF_DRV(MTK_GEM_CREATE, mtk_gem_create_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_GEM_MAP_OFFSET, mtk_gem_map_offset_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_GEM_SUBMIT, mtk_gem_submit_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_SESSION_CREATE, mtk_drm_session_create_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_SESSION_DESTROY, mtk_drm_session_destroy_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_LAYERING_RULE, mtk_layering_rule_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_CRTC_GETFENCE, mtk_drm_crtc_getfence_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_CRTC_FENCE_REL, mtk_drm_crtc_fence_release_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_CRTC_GETSFFENCE,
+ 			  mtk_drm_crtc_get_sf_fence_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_MSYNC_PARAMS,
+ 			  mtk_drm_set_msync_params_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_MSYNC_PARAMS,
+ 			  mtk_drm_get_msync_params_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_WAIT_REPAINT, mtk_drm_wait_repaint_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_DISPLAY_CAPS, mtk_drm_get_display_caps_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_DDP_MODE, mtk_drm_set_ddp_mode,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_SESSION_INFO, mtk_drm_get_info_ioctl,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_MASTER_INFO, mtk_drm_get_master_info_ioctl,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_PQ_PERSIST_PROPERTY,
+ 				mtk_drm_ioctl_pq_get_persist_property,
+-				DRM_UNLOCKED),
++				0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_CCORR, mtk_drm_ioctl_set_ccorr,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_CCORR_EVENTCTL, mtk_drm_ioctl_ccorr_eventctl,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_CCORR_GET_IRQ, mtk_drm_ioctl_ccorr_get_irq,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_AIBLD_CV_MODE, mtk_drm_ioctl_aibld_cv_mode,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SUPPORT_COLOR_TRANSFORM,
+ 				mtk_drm_ioctl_support_color_matrix,
+-				DRM_UNLOCKED),
++				0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_GAMMALUT, mtk_drm_ioctl_set_gammalut,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_12BIT_GAMMALUT,
+ 			  mtk_drm_ioctl_set_12bit_gammalut,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_PQPARAM, mtk_drm_ioctl_set_pqparam,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_PQINDEX, mtk_drm_ioctl_set_pqindex,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_COLOR_REG, mtk_drm_ioctl_set_color_reg,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_MUTEX_CONTROL, mtk_drm_ioctl_mutex_control,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_READ_REG, mtk_drm_ioctl_read_reg,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_WRITE_REG, mtk_drm_ioctl_write_reg,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_BYPASS_COLOR, mtk_drm_ioctl_bypass_color,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_PQ_SET_WINDOW, mtk_drm_ioctl_pq_set_window,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_WRITE_SW_REG, mtk_drm_ioctl_write_sw_reg,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_READ_SW_REG, mtk_drm_ioctl_read_sw_reg,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_LCM_INDEX, mtk_drm_ioctl_get_lcm_index,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_PANELS_INFO, mtk_drm_ioctl_get_all_connector_panel_info,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_AAL_INIT_REG, mtk_drm_ioctl_aal_init_reg,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_AAL_GET_HIST, mtk_drm_ioctl_aal_get_hist,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_AAL_SET_PARAM, mtk_drm_ioctl_aal_set_param,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_AAL_SET_ESS20_SPECT_PARAM, mtk_drm_ioctl_aal_set_ess20_spect_param,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_AAL_EVENTCTL, mtk_drm_ioctl_aal_eventctl,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_AAL_INIT_DRE30, mtk_drm_ioctl_aal_init_dre30,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_AAL_GET_SIZE, mtk_drm_ioctl_aal_get_size,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_HDMI_GET_DEV_INFO, mtk_drm_dp_get_dev_info,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_HDMI_AUDIO_ENABLE, mtk_drm_dp_audio_enable,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_HDMI_AUDIO_CONFIG, mtk_drm_dp_audio_config,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_HDMI_GET_CAPABILITY, mtk_drm_dp_get_cap,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_MML_GEM_SUBMIT, mtk_drm_ioctl_mml_gem_submit,
+-			  DRM_UNLOCKED | DRM_AUTH | DRM_RENDER_ALLOW),
++			  DRM_AUTH | DRM_RENDER_ALLOW),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_DISP_TDSHP_REG, mtk_drm_ioctl_tdshp_set_reg,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_DISP_TDSHP_GET_SIZE, mtk_drm_ioctl_tdshp_get_size,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_C3D_GET_BIN_NUM, mtk_drm_ioctl_c3d_get_bin_num,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_C3D_GET_IRQ, mtk_drm_ioctl_c3d_get_irq,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_C3D_EVENTCTL, mtk_drm_ioctl_c3d_eventctl,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_C3D_SET_LUT, mtk_drm_ioctl_c3d_set_lut,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_BYPASS_C3D, mtk_drm_ioctl_bypass_c3d,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_CHIST, mtk_drm_ioctl_get_chist,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_CHIST_CAPS, mtk_drm_ioctl_get_chist_caps,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_CHIST_CONFIG, mtk_drm_ioctl_set_chist_config,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_DITHER_PARAM, mtk_drm_ioctl_set_dither_param,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_BYPASS_DISP_GAMMA, mtk_drm_ioctl_bypass_disp_gamma,
+-		DRM_UNLOCKED),
++		0),
+ #if IS_ENABLED(CONFIG_DEBUG_FS)
+ 	DRM_IOCTL_DEF_DRV(MTK_FACTORY_LCM_AUTO_TEST, mtk_drm_fm_lcm_auto_test,
+-			  DRM_UNLOCKED),
++			  0),
+ #endif
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_PQ_CAPS, mtk_drm_ioctl_get_pq_caps,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_PQ_CAPS, mtk_drm_ioctl_set_pq_caps,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_DISP_CLARITY_SET_REG, mtk_drm_ioctl_clarity_set_reg,
+-				  DRM_UNLOCKED),
++				  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_AAL_SET_TRIGGER_STATE, mtk_drm_ioctl_aal_set_trigger_state,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_DRM_SET_LEASE_INFO, mtk_drm_set_lease_info_ioctl,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_DRM_GET_LEASE_INFO, mtk_drm_get_lease_info_ioctl,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_ODDMR_LOAD_PARAM, mtk_drm_ioctl_oddmr_load_param,
+-			  DRM_UNLOCKED),
++			  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_ODDMR_CTL, mtk_drm_ioctl_oddmr_ctl,
+-				  DRM_UNLOCKED),
++				  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_SET_GAMMA_MUL_DISABLE, mtk_drm_ioctl_gamma_mul_disable,
+-				  DRM_UNLOCKED),
++				  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_KICK_IDLE, mtk_drm_ioctl_kick_idle,
+-				  DRM_UNLOCKED),
++				  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_PQ_FRAME_CONFIG, mtk_drm_ioctl_pq_frame_config,
+-				DRM_UNLOCKED),
++				0),
+ 	DRM_IOCTL_DEF_DRV(MTK_GET_MODE_EXT_INFO, mtk_drm_get_mode_ext_info_ioctl,
+-				  DRM_UNLOCKED),
++				  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_PQ_PROXY_IOCTL, mtk_drm_ioctl_pq_proxy,
+-				  DRM_UNLOCKED),
++				  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_HWVSYNC_ON, mtk_drm_hwvsync_on_ioctl,
+-				  DRM_UNLOCKED),
++				  0),
+ 	DRM_IOCTL_DEF_DRV(MTK_DEBUG_LOG, mtk_disp_ioctl_debug_log_switch,
+-					DRM_UNLOCKED),
++					0),
+ };
+ 
+ static const struct file_operations mtk_drm_fops = {
+@@ -9665,7 +9658,7 @@ static void mtk_drm_shutdown(struct platform_device *pdev)
+ 	}
+ }
+ 
+-static int mtk_drm_remove(struct platform_device *pdev)
++static void mtk_drm_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_drm_private *private = platform_get_drvdata(pdev);
+ 	struct drm_device *drm = private->drm;
+@@ -9682,8 +9675,6 @@ static int mtk_drm_remove(struct platform_device *pdev)
+ 	of_node_put(private->mutex_node);
+ 	for (i = 0; i < DDP_COMPONENT_ID_MAX; i++)
+ 		of_node_put(private->comp_node[i]);
+-
+-	return 0;
+ }
+ 
+ #ifdef CONFIG_PM_SLEEP
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_fb.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_fb.c
+index fe3d6ae..1b11263 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_fb.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_fb.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2021 MediaTek Inc.
+  */
+ 
++#include <drm/drm_modeset_helper.h>
+ #include <drm/drm_crtc_helper.h>
+ #include <drm/drm_fb_helper.h>
+ #include <drm/drm_framebuffer.h>
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_mipi_tx.h b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_mipi_tx.h
+index 47a4fa4..6d53a0a 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_mipi_tx.h
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_mipi_tx.h
+@@ -11,6 +11,8 @@
+ #include "mtk_panel_ext.h"
+ #include "mtk_drm_crtc.h"
+ 
++struct mtk_drm_crtc;
++
+ #define MIPITX_LANE_CON (0x000CUL)
+ #define MIPITX_VOLTAGE_SEL (0x0010UL)
+ #define FLD_RG_DSI_HSTX_LDO_REF_SEL (0xf << 6)
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_mmlsys_bypass_mode.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_mmlsys_bypass_mode.c
+index c5f70a5..21bd7f1 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_mmlsys_bypass_mode.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_mmlsys_bypass_mode.c
+@@ -225,14 +225,12 @@ static int mtk_mmlsys_bypass_probe(struct platform_device *pdev)
+ 	return ret;
+ }
+ 
+-static int mtk_mmlsys_bypass_remove(struct platform_device *pdev)
++static void mtk_mmlsys_bypass_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_mmlsys_bypass *priv = dev_get_drvdata(&pdev->dev);
+ 
+ 	component_del(&pdev->dev, &mtk_mmlsys_bypass_component_ops);
+ 	mtk_ddp_comp_pm_disable(&priv->ddp_comp);
+-
+-	return 0;
+ }
+ 
+ static const struct of_device_id mtk_mmlsys_bypass_driver_dt_match[] = {

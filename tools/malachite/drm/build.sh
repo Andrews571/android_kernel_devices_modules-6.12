@@ -20,18 +20,22 @@ for fix in tools/malachite/drm/*.patch; do
         patch -d "$root" -p1 --fuzz=0 --batch < "$fix"
     fi
 done
+# Keep MI Disp and 6.1 ioctl layouts consistent within this isolated driver.
+mkdir -p "$root/include/uapi/drm" "$root/include/linux"
+cp "$ref/include/uapi/drm/mediatek_drm.h" "$root/include/uapi/drm/"
+cp "$ref/include/linux/leds-mtk.h" "$root/include/linux/"
 cat > "$out/Kbuild" <<EOF
-LINUXINCLUDE := -I$W/include -I$W/include/uapi -I$ref/include -I$ref/include/uapi \$(LINUXINCLUDE)
+LINUXINCLUDE := -I$root/include -I$root/include/uapi -I$out -I$G/dpc -I$G/mml -I$W/include -I$W/include/uapi -I$ref/include -I$ref/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$G/mediatek_v2 -I$G/mediatek_v2/mi_disp -I$G/mml -I$G/dpc
 ccflags-y += -I$M/include -I$M/include/mt-plat -I$M/mtk-interconnect -I$M/cmdq/mailbox -I$M/smi -I$M/mmqos -I$M/mmdvfs
 ccflags-y += -I$M/mminfra -I$M/mmp -I$M/spi_slave_drv -I$M/cmdq/bridge -I$M/clkbuf/src -I$M/base/power/include -I$M/pmic -I$W/drivers/iommu -I$W/drivers/devfreq -I$kernel/drivers/gpu/drm -I$kernel/drivers/gpu/drm/display -I$M/leds -I$M/iommu -I$W/sound/common -I$M/slbc -I$M/cmdq -I$M/vcp/rv_v2 -I$M/vcp/include -I$W/drivers/dma-buf/heaps -I$M/extcon
 ccflags-y += -DCONFIG_MI_DISP=1 -DCONFIG_MTK_CMDQ_MBOX_EXT_MODULE=1 -DCONFIG_MTK_DEVINFO_MODULE=1 -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_DRM_MEDIATEK_V2=1 -DCONFIG_MTK_DPC_MODULE=1 -DCONFIG_MTK_MML_MODULE=1 -DCONFIG_DRM_MEDIATEK_PANEL_MODULE=1 -DCONFIG_MMPROFILE_MODULE=1 -DCONFIG_MTK_MMDVFS_MODULE=1
-ccflags-y += -DCONFIG_MI_DISP_NOTIFIER=1 -DCONFIG_MI_DISP_SYSFS=1 -DCONFIG_MI_DISP_PROCFS=1 -DCONFIG_MI_DISP_ESD_CHECK=1
+ccflags-y += -DCONFIG_MI_DISP_NOTIFIER=1 -DCONFIG_MI_DISP_SYSFS=1 -DCONFIG_MI_DISP_PROCFS=1 -DCONFIG_LEDS_MTK_MODULE=1
 include \$(src)/Makefile
 EOF
 if ! make -C "$kernel" ARCH=arm64 LLVM=1 M="$out" -j3 -k DEVICE_MODULES_PATH="$W" MTK_PLATFORM=mt6878 \
     CONFIG_DEVICE_MODULES_DRM_MEDIATEK=m CONFIG_MI_DISP=y CONFIG_MI_DISP_NOTIFIER=y \
-    CONFIG_MI_DISP_SYSFS=y CONFIG_MI_DISP_PROCFS=y CONFIG_MI_DISP_ESD_CHECK=y \
+    CONFIG_MI_DISP_SYSFS=y CONFIG_MI_DISP_PROCFS=y \
     mediatek-drm.o > "$root/build.log" 2>&1; then
     tail -20 "$root/build.log"
     echo "DRM component objects compiled: $(find "$out" -name '*.o' | wc -l)"
@@ -40,7 +44,7 @@ if ! make -C "$kernel" ARCH=arm64 LLVM=1 M="$out" -j3 -k DEVICE_MODULES_PATH="$W
 fi
 llvm-readelf -h "$out/mediatek-drm.o" | grep AArch64
 llvm-nm --defined-only -j "$out/mediatek-drm.o" > "$root/defs"
-for sym in mi_disp_register_client mi_disp_unregister_client mi_disp_notifier_call_chain; do
+for sym in drm_register_fps_chg_callback drm_unregister_fps_chg_callback mi_disp_register_client mi_disp_unregister_client mi_disp_notifier_call_chain; do
     grep -Fx "$sym" "$root/defs"
 done
 llvm-nm -u -j "$out/mediatek-drm.o" | sort -u > "$root/imports"
