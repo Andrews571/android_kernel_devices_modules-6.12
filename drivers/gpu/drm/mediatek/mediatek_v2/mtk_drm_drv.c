@@ -9470,7 +9470,8 @@ int mtk_drm_hwvsync_on_ioctl(struct drm_device *dev, void *data,
 	mtk_ddp_comp_io_cmd(lpc_comp, NULL, DSI_LPC_GET_EN, &lpc_en);
 	if (!lpc_en)
 		return ret;
-	return mtk_ddp_comp_io_cmd(lpc_comp, NULL, DSI_LPC_IRQ_EN, mtk_crtc->hwvsync_en);
+	return mtk_ddp_comp_io_cmd(lpc_comp, NULL, DSI_LPC_IRQ_EN,
+				   (void *)(uintptr_t)!!mtk_crtc->hwvsync_en);
 }
 
 int mtk_drm_get_mode_ext_info_ioctl(struct drm_device *dev, void *data,

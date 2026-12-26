@@ -53,7 +53,7 @@ jobs:
           /usr/bin/python3 tools/malachite/compare_dt.py /tmp/board /tmp/ref61
       - name: Measure shared GPU firmware offsets
         run: bash tools/malachite/gpueb-layout.sh /tmp/ref61 /tmp/k
-      - name: Compile twelve ARM64 objects and list symbol dependencies
+      - name: Compile thirteen ARM64 objects and list symbol dependencies
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: |
           set -euo pipefail
@@ -70,7 +70,7 @@ jobs:
           ln -s "$M/uarthub/common/uarthub_drv_core.c" .
           ln -s "$W/drivers/ufs/ufs-mediatek.c" .
           ln -s "$W/drivers/mmc/host/mtk-mmc.c" .
-          for part in disp_rsz disp_dsc disp_postmask drm_drv; do
+          for part in disp_rsz disp_dsc disp_postmask drm_drv dsi_lpc; do
             ln -s "$G/mediatek_v2/mtk_$part.c" .
           done
           cfg="$W/arch/arm64/configs/mgk_64_k612_defconfig"
@@ -90,11 +90,11 @@ jobs:
           ccflags-y += -I$W/drivers/mmc/host -I$W/drivers/char/rpmb -I/tmp/k/drivers/mmc/host -I/tmp/k/include/ufs
           ccflags-y += -DCONFIG_DEVICE_MODULES_MMC_DEBUG_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_MTK_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_MTK_PRO_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_CQHCI_MODULE=1
           ccflags-y += -I$M/mminfra -I$M/mmp -I$M/spi_slave_drv -I$M/cmdq/bridge -I$M/clkbuf/src -I$M/base/power/include -I$M/pmic -I$W/drivers/iommu -I$W/drivers/devfreq -I/tmp/k/drivers/gpu/drm -I/tmp/k/drivers/gpu/drm/display -I$M/leds -I$M/iommu -I$W/sound/common -I$M/slbc -I$M/cmdq -I$M/vcp/rv_v2 -I$M/vcp/include -I$W/drivers/dma-buf/heaps -I$W/drivers/iommu/arm/arm-smmu-v3 -I$M/extcon
-          ccflags-y += -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_DRM_MEDIATEK_V2=1 -DCONFIG_MTK_DPC_MODULE=1 -DCONFIG_MTK_MML_MODULE=1 -DCONFIG_DRM_MEDIATEK_PANEL_MODULE=1 -DCONFIG_MMPROFILE_MODULE=1 -DCONFIG_MTK_MMDVFS_MODULE=1
+          ccflags-y += -DCONFIG_MTK_DEVINFO_MODULE=1 -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_DRM_MEDIATEK_V2=1 -DCONFIG_MTK_DPC_MODULE=1 -DCONFIG_MTK_MML_MODULE=1 -DCONFIG_DRM_MEDIATEK_PANEL_MODULE=1 -DCONFIG_MMPROFILE_MODULE=1 -DCONFIG_MTK_MMDVFS_MODULE=1
           ccflags-y += -DDRM_PARTIAL_UPDATE=1 -DDRM_RETRIGGER_ENABLE=1 -DDISP_MDP_COLOR_ON=1 -DDISP_STASH_ENABLE=1
-          obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o mtk-mmc.o mtk_disp_rsz.o mtk_disp_dsc.o mtk_disp_postmask.o mtk_drm_drv.o
+          obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o mtk-mmc.o mtk_disp_rsz.o mtk_disp_dsc.o mtk_disp_postmask.o mtk_drm_drv.o mtk_dsi_lpc.o
           EOF
-          make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o mtk-mmc.o mtk_disp_rsz.o mtk_disp_dsc.o mtk_disp_postmask.o mtk_drm_drv.o
+          make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o mtk-mmc.o mtk_disp_rsz.o mtk_disp_dsc.o mtk_disp_postmask.o mtk_drm_drv.o mtk_dsi_lpc.o
           llvm-readelf -h *.o | grep Machine
           llvm-nm -u -j *.o | grep -E '^[A-Za-z_][A-Za-z_0-9]*$' | LC_ALL=C sort -u > imports
           awk 'NF == 1 && $1 ~ /^[A-Za-z_]/ {print $1}' $(find /tmp/k/gki/aarch64/symbols -type f) | LC_ALL=C sort -u > kmi

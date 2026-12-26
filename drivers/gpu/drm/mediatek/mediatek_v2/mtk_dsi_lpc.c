@@ -736,7 +736,7 @@ static int mtk_dsi_lpc_io_cmd(struct mtk_ddp_comp *comp, struct cmdq_pkt *handle
 		break;
 	case DSI_LPC_IRQ_EN:
 	{
-		bool en = (bool *)params;
+		bool en = params != NULL;
 
 		return mtk_dsi_lpc_interrupt_enable(mtk_crtc, comp, en);
 	}
