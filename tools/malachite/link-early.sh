@@ -28,5 +28,11 @@ for name in pinctrl-mt6878 pinctrl-mtk-v2 clk-common "${clocks[@]}"; do
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
     echo "$name depends on $(modinfo -F depends "$ko")"
 done
-modinfo -F depends "$out/pinctrl-mt6878.ko" | grep -w pinctrl_mtk_v2
-modinfo -F depends "$out/clk-mt6878-mmsys.ko" | grep -w clk_common
+check_dep() {
+    modinfo -F depends "$out/$1.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "$2"
+}
+check_dep pinctrl-mt6878 pinctrl_mtk_v2
+for name in "${clocks[@]}"; do check_dep "$name" clk_common; done
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    cp "$out/Module.symvers" "$MALACHITE_EXPORTS/early.symvers"
+fi

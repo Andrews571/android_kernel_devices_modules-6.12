@@ -11,7 +11,7 @@ rev=034b70b1cbe1bb56f134bcb9d462daaec89aec7b
 ref=$tmp/ref
 git init -q "$ref"
 git -C "$ref" remote add origin https://github.com/mt6878-devs/android_kernel_device_modules.git
-git -C "$ref" sparse-checkout set drivers/gpu/drm/mediatek/mediatek_v2 drivers/input/touchscreen include/uapi/drm
+git -C "$ref" sparse-checkout set drivers/gpu/drm drivers/input/touchscreen include
 git -C "$ref" fetch -q --depth 1 origin "$rev"
 git -C "$ref" checkout -q --detach FETCH_HEAD
 test "$(git -C "$ref" rev-parse HEAD)" = "$rev"
@@ -39,3 +39,8 @@ for symbol in get_panel_name goodix_focal_panel_name mtk_panel_ext_create find_p
 done
 
 bash tools/malachite/touch/link.sh "$kernel" "$ref" "$out"
+
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    cp "$out/Module.symvers" "$MALACHITE_EXPORTS/panel.symvers"
+    bash tools/malachite/drm/build.sh "$ref" "$kernel" "$MALACHITE_EXPORTS"
+fi

@@ -140,3 +140,9 @@ test "$(cat "$ged/left")" = __this_module
 echo "GED: 8 direct providers and 24 module version sections verified"
 
 bash tools/malachite/mali/build.sh "$kernel" "$work"
+
+if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
+    cp "$work/Module.symvers" "$MALACHITE_EXPORTS/gpu.symvers"
+    # The composite DRM driver supplies its own ARR callbacks.
+    awk '$3 !~ /\/mtk_drm_arr$/ {print}' "$ged/Module.symvers" > "$MALACHITE_EXPORTS/ged.symvers"
+fi

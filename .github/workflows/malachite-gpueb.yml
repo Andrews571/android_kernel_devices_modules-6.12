@@ -10,6 +10,7 @@ on:
       - 'drivers/pinctrl/mediatek/**'
       - 'tools/malachite/mali/**'
       - 'tools/malachite/display/**'
+      - 'tools/malachite/drm/**'
       - 'tools/malachite/touch/**'
       - include/uapi/drm/mediatek_drm.h
       - 'tools/malachite/mt6878-ged/**'
@@ -70,9 +71,13 @@ jobs:
           diff -u /tmp/metadata/.config .config
           cmp include/config/kernel.release /tmp/metadata/include/config/kernel.release
           cp /tmp/metadata/Module.symvers .
+      - name: Prepare isolated provider inventory
+        run: |
+          mkdir "$RUNNER_TEMP/mt6878"
+          echo "MALACHITE_EXPORTS=$RUNNER_TEMP/mt6878" >> "$GITHUB_ENV"
       - name: Link MT6878 GED, GPUFreq, GPUEB and MediaTek providers
         run: bash tools/malachite/link-gpueb.sh /tmp/k
-      - name: Link MT6878 panel extensions and touchscreen panel identity
-        run: bash tools/malachite/display/link.sh /tmp/k
       - name: Link MT6878 clocks, pin control and external interrupts
         run: bash tools/malachite/link-early.sh /tmp/k
+      - name: Link MT6878 panel extensions and touchscreen panel identity
+        run: bash tools/malachite/display/link.sh /tmp/k

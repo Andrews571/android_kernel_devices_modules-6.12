@@ -50,3 +50,24 @@ for sym in drm_register_fps_chg_callback drm_unregister_fps_chg_callback mi_disp
 done
 llvm-nm -u -j "$out/mediatek-drm.o" | sort -u > "$root/imports"
 wc -l "$root/imports"
+
+if [[ -n ${3:-} ]]; then
+    # Compare names only. No placeholder CRCs, exported stubs or relaxed modpost.
+    sym=("$3"/{gpu,ged,panel,early}.symvers)
+    awk '{print $2}' "$kernel/Module.symvers" "${sym[@]}" | sort -u > "$root/providers"
+    if grep -Ex 'drm_(un)?register_fps_chg_callback|mi_disp_(un)?register_client' "$root/providers"; then
+        echo "Unexpected competing DRM provider" >&2
+        exit 1
+    fi
+    comm -23 "$root/imports" "$root/providers" > "$root/pending"
+    echo 'Composite DRM imports outside tested providers'
+    cat "$root/pending"
+    wc -l "$root/pending"
+    {
+        echo '### MT6878 DRM imports pending provider review'
+        echo 'Name comparison only. This does not validate CRCs or module loadability.'
+        echo '```text'
+        cat "$root/pending"
+        echo '```'
+    } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+fi
