@@ -278,7 +278,6 @@ void mtk_dsi_lpc_te_irq_en(struct mtk_drm_crtc *mtk_crtc,
 void mtk_dsi_lpc_set_te_en(struct mtk_drm_crtc *mtk_crtc, bool en)
 {
 	struct mtk_ddp_comp *comp = mtk_ddp_comp_request_output_lpc(mtk_crtc);
-	struct mtk_dsi_lpc *lpc = comp_to_dsi_lpc(comp);
 
 	mtk_dsi_lpc_te_irq_en(mtk_crtc, comp, en);
 }
@@ -288,7 +287,6 @@ int mtk_dsi_lpc_dump(struct mtk_ddp_comp *comp)
 	int i = 0;
 	void __iomem *baddr = comp->regs;
 	struct mtk_dsi_lpc *lpc = NULL;
-	bool lpc_en = false;
 
 	lpc = comp_to_dsi_lpc(comp);
 	if (!lpc)
@@ -318,7 +316,6 @@ void mtk_dsi_lpc_analysis(struct mtk_ddp_comp *comp)
 	int i = 0;
 	void __iomem *baddr = comp->regs;
 	struct mtk_dsi_lpc *lpc = NULL;
-	bool lpc_en = false;
 
 	lpc = comp_to_dsi_lpc(comp);
 	if (!lpc)
