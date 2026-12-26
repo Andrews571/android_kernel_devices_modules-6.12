@@ -10,14 +10,14 @@ trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/drivers/gpu"
 cp -R "$ref/drivers/gpu/drm" "$root/drivers/gpu/"
 ln -s "$ref/drivers/input" "$root/drivers/input"
-patch -d "$root" -p1 --fuzz=0 --batch < tools/malachite/display/ack-6.12.patch
+patch -d "$root" -p1 --fuzz=0 --batch --forward < tools/malachite/display/ack-6.12.patch
 G=$root/drivers/gpu/drm/mediatek
 M=$PWD/drivers/misc/mediatek
 W=$PWD
 out=$G/mediatek_v2
 for fix in tools/malachite/drm/*.patch; do
     if [[ -f "$fix" ]]; then
-        patch -d "$root" -p1 --fuzz=0 --batch < "$fix"
+        patch -d "$root" -p1 --fuzz=0 --batch --forward < "$fix"
     fi
 done
 # Keep MI Disp and 6.1 ioctl layouts consistent within this isolated driver.
