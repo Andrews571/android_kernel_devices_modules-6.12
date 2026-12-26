@@ -13317,3 +13317,17 @@ TOP_LDRO7,TOP_LDRO8,TOP_LDRO9,TOP_LDRO10,TOP_LDRO11,TOP_LDRO12,TOP_LDRO13,TOP_LD
 &mt6369codec {
 	mediatek,bypass-vant18 = <1>; /* 0: do not bypass; 1: bypass */
 };
+
+/* MT6878 MB_NTC uses VIN1 with the 100 kOhm pull-up on MT6369. */
+&mt6369_adc {
+	/delete-node/ vin1-open;
+
+	vin1-100k {
+		channel = <AUXADC_VIN1>;
+		pures = <ADC_PURES_100K>;
+	};
+};
+
+&mt6369_vant18 {
+	regulator-always-on;
+};

@@ -599,6 +599,33 @@ static const struct mtk_mmc_compatible mt6985_compat = {
 	},
 };
 
+static const struct mtk_mmc_compatible mt6878_compat = {
+	.clk_div_bits = 12,
+	.recheck_sdio_irq = false,
+	.hs400_tune = false,
+	.pad_tune_reg = MSDC_PAD_TUNE0,
+	.async_fifo = true,
+	.data_tune = true,
+	.busy_check = true,
+	.stop_clk_set = {
+		.enable = 1,
+		.stop_cnt = 3,
+		.pop_cnt = 8,
+	},
+	.enhance_rx = true,
+	.support_64g = true,
+	.clock_set = {
+		.need_gate_cg = false,
+	},
+	.new_tx_ver = MSDC_NEW_TX_V2,
+	.new_rx_ver = MSDC_NEW_RX_V1,
+	.infra_check = {
+		.enable = false,
+	},
+	.set_crypto_enable_in_sw = true,
+	.need_power_voter = true,
+};
+
 static const struct mtk_mmc_compatible mt6886_compat = {
 	.clk_div_bits = 12,
 	.recheck_sdio_irq = false,
@@ -776,6 +803,7 @@ static const struct of_device_id msdc_of_ids[] = {
 	{ .compatible = "mediatek,mt6877-mmc", .data = &mt6877_compat},
 	{ .compatible = "mediatek,common-mmc-v2", .data = &common_v2_compat},
 	{ .compatible = "mediatek,mt6985-mmc", .data = &mt6985_compat},
+	{ .compatible = "mediatek,mt6878-mmc", .data = &mt6878_compat },
 	{ .compatible = "mediatek,mt6886-mmc", .data = &mt6886_compat},
 	{ .compatible = "mediatek,mt6897-mmc", .data = &mt6897_compat},
 	{ .compatible = "mediatek,mt6989-mmc", .data = &mt6989_compat},
@@ -5084,6 +5112,24 @@ static int infra_req_release(struct msdc_host *host)
 	return 0;
 }
 
+/* MT6878 firmware votes apply only to the eMMC controller. */
+#define MMC_MTK_SIP_POWER_VOTER_REQ		BIT(4)
+#define MMC_MTK_SIP_POWER_VOTER_RELEASE		BIT(5)
+
+static void msdc_mt6878_power_vote(struct msdc_host *host, bool request)
+{
+	struct arm_smccc_res res;
+
+	if (!host->dev_comp->need_power_voter || host->id != MSDC_EMMC)
+		return;
+
+	arm_smccc_smc(MTK_SIP_MMC_CONTROL,
+		      request ? MMC_MTK_SIP_POWER_VOTER_REQ : MMC_MTK_SIP_POWER_VOTER_RELEASE,
+		      0, 0, 0, 0, 0, 0, &res);
+	if (res.a0)
+		dev_warn_ratelimited(host->dev, "power vote %d failed: %lu\n", request, res.a0);
+}
+
 static int __maybe_unused msdc_runtime_suspend(struct device *dev)
 {
 	struct mmc_host *mmc = dev_get_drvdata(dev);
@@ -5124,6 +5170,7 @@ static int __maybe_unused msdc_runtime_suspend(struct device *dev)
 		sdr_set_bits(host->base + SDC_STS, SDC_STS_RES_RELEASE);
 
 	msdc_gate_clock(host);
+	msdc_mt6878_power_vote(host, false);
 
 	/* release spm request to avoid infra can not keep off */
 	if (host->dev_comp->infra_check.enable &&
@@ -5186,9 +5233,12 @@ static int __maybe_unused msdc_runtime_resume(struct device *dev)
 			pr_info("mmc%d infra ack polling fail\n", host->id);
 	}
 
+	msdc_mt6878_power_vote(host, true);
 	ret = msdc_ungate_clock(host);
-	if (ret)
+	if (ret) {
+		msdc_mt6878_power_vote(host, false);
 		return ret;
+	}
 
 	msdc_restore_reg(host);
 

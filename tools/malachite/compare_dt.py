@@ -125,3 +125,19 @@ if len(sys.argv) > 2:
     print("Enabled compatible strings needing review", len(entries))
     for name, (path, fallback) in sorted(entries.items()):
         print("REVIEW", name.decode(errors="replace"), path, "alternative", fallback)
+
+# Compare the wiring, not the raw VIN index (renumbered in the 6.12 binding).
+def check_ntc(props):
+    adc = "/soc/spmi@1cc04000/second_pmic@5/mt6369-auxadc"
+    ntc = adc + "/vin1-100k"
+    if props[ntc, "pures"] != bytes(4) or (adc + "/vin1-open", "channel") in props:
+        raise ValueError("unexpected MB_NTC pull-up")
+    if props["/thermal-ntc6", "io-channels"] != props[adc, "phandle"] + props[ntc, "channel"]:
+        raise ValueError("MB_NTC does not resolve to MT6369 VIN1")
+    if (adc.rsplit("/", 1)[0] + "/regulators/vant18", "regulator-always-on") not in props:
+        raise ValueError("missing board VANT18 constraint")
+    print("MB_NTC VIN1 100k, VANT18 always-on verified", props[ntc, "channel"].hex())
+
+
+check_ntc(read("old-board.dtb"))
+check_ntc(board)

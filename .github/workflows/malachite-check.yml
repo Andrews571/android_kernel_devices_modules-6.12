@@ -53,7 +53,7 @@ jobs:
           /usr/bin/python3 tools/malachite/compare_dt.py /tmp/board /tmp/ref61
       - name: Measure shared GPU firmware offsets
         run: bash tools/malachite/gpueb-layout.sh /tmp/ref61 /tmp/k
-      - name: Compile seven ARM64 objects and list symbol dependencies
+      - name: Compile eight ARM64 objects and list symbol dependencies
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: |
           set -euo pipefail
@@ -69,6 +69,7 @@ jobs:
           ln -s "$M/pmic_protect/mtk-pmic-oc-debug.c" .
           ln -s "$M/uarthub/common/uarthub_drv_core.c" .
           ln -s "$W/drivers/ufs/ufs-mediatek.c" .
+          ln -s "$W/drivers/mmc/host/mtk-mmc.c" .
           cfg="$W/arch/arm64/configs/mgk_64_k612_defconfig"
           opts=""
           for key in CMDQ_MBOX_EXT CM_MGR CM_IPI DRAMC DVFSRC DVFSRC_HELPER ECCCI_DRIVER AEE_FEATURE AEE_AED PBM MDPM UARTHUB PMIC_PROTECT BLOCK_IO_TRACER RPMB BATTERY_OC_POWER_THROTTLING LOW_BATTERY_POWER_THROTTLING; do
@@ -83,9 +84,11 @@ jobs:
           ccflags-y += $opts -DMML_STASH_SUPPORT=1 -I$M/mdpm -I$M/pbm -I$M/pmic_protect/include -I$M/uarthub/common -I$W/drivers/clk/mediatek -I$W/drivers/pinctrl/mediatek -I$M/aee
           ccflags-y += -I$W/drivers/ufs -I$W/drivers/ufs/vendor -I$M/blocktag -I$M/power_throttling -I/tmp/k/drivers/ufs -I/tmp/k/drivers/ufs/core -I/tmp/k/drivers/ufs/host -I/tmp/k/drivers/devfreq -I/tmp/k/kernel
           ccflags-y += -DCONFIG_UFS_MEDIATEK_INTERNAL=1 -DCONFIG_DEVICE_MODULES_SCSI_UFS_MEDIATEK_MODULE=1
-          obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o
+          ccflags-y += -I$W/drivers/mmc/host -I$W/drivers/char/rpmb -I/tmp/k/drivers/mmc/host -I/tmp/k/include/ufs
+          ccflags-y += -DCONFIG_DEVICE_MODULES_MMC_MTK_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_MTK_PRO_MODULE=1 -DCONFIG_DEVICE_MODULES_MMC_CQHCI_MODULE=1
+          obj-m := mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o mtk-mmc.o
           EOF
-          make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o
+          make -C /tmp/k M=$PWD -j2 -k mtk-vmm-spm.o mtk-mml-tp-mt6878.o mtk_cm_mgr_mt6878.o mtk_mdpm.o mtk-pmic-oc-debug.o uarthub_drv_core.o ufs-mediatek.o mtk-mmc.o
           llvm-readelf -h *.o | grep Machine
           llvm-nm -u -j *.o | grep -E '^[A-Za-z_][A-Za-z_0-9]*$' | LC_ALL=C sort -u > imports
           awk 'NF == 1 && $1 ~ /^[A-Za-z_]/ {print $1}' $(find /tmp/k/gki/aarch64/symbols -type f) | LC_ALL=C sort -u > kmi
