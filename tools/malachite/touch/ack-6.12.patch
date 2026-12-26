@@ -1,0 +1,164 @@
+--- a/drivers/input/touchscreen/GT9916R/goodix_ts_core.h
++++ b/drivers/input/touchscreen/GT9916R/goodix_ts_core.h
+@@ -21,7 +21,7 @@
+ #include <linux/init.h>
+ #include <linux/firmware.h>
+ #include <linux/slab.h>
+-#include <asm/unaligned.h>
++#include <linux/unaligned.h>
+ #include <linux/vmalloc.h>
+ #include <linux/kthread.h>
+ #include <linux/delay.h>
+--- a/drivers/input/touchscreen/GT9916R/goodix_brl_spi.c
++++ b/drivers/input/touchscreen/GT9916R/goodix_brl_spi.c
+@@ -24,6 +24,9 @@
+ #include <linux/of_gpio.h>
+ #include <linux/err.h>
+ #include "goodix_ts_core.h"
++#include "../tp_get_lcm_name/tp_get_lcd_name.h"
++
++extern bool xiaomi_touch_ready(void);
+ #define TS_DRIVER_NAME		"goodix,gt9916r"
+ 
+ #define SPI_TRANS_PREFIX_LEN    1
+@@ -213,7 +216,7 @@
+ static void goodix_pdev_release(struct device *dev)
+ {
+ 	ts_info("goodix pdev released");
+-	kfree(goodix_pdev);
++	kfree(to_platform_device(dev));
+ }
+ static struct drm_panel *active_panel;
+ static int ts_check_panel(struct device_node *np)
+@@ -243,7 +246,14 @@
+ 	int ret = 0;
+ 	struct device_node *dp = spi->dev.of_node;
+ 
+-	ts_info("goodix spi probe in");
++	/* Defer before touching the bus. Panel and touch can probe in either order. */
++	ret = goodix_focal_panel_name();
++	if (ret < 0)
++		return -EPROBE_DEFER;
++	if (ret != 0)
++		return -ENODEV;
++	if (!xiaomi_touch_ready())
++		return -EPROBE_DEFER;
+ 
+ 	/* init spi_device */
+ 	spi->mode = SPI_MODE_0;
+@@ -307,7 +317,7 @@
+ 	return 0;
+ 
+ err_pdev:
+-	kfree(goodix_pdev);
++	platform_device_put(goodix_pdev);
+ 	goodix_pdev = NULL;
+ 	ts_info("spi probe out, %d", ret);
+ 	return ret;
+--- a/drivers/input/touchscreen/GT9916R/goodix_ts_core.c
++++ b/drivers/input/touchscreen/GT9916R/goodix_ts_core.c
+@@ -4278,7 +4278,7 @@
+ 	return ret;
+ }
+ 
+-static int goodix_ts_remove(struct platform_device *pdev)
++static void goodix_ts_remove(struct platform_device *pdev)
+ {
+ 	struct goodix_ts_core *core_data = platform_get_drvdata(pdev);
+ 	struct goodix_ts_hw_ops *hw_ops = core_data->hw_ops;
+@@ -4311,8 +4311,6 @@
+ 		goodix_tpdebug_proc_remove();
+ 		goodix_ts_power_off(core_data);
+ 	}
+-
+-	return 0;
+ }
+ 
+ #ifdef CONFIG_PM
+@@ -4341,31 +4339,25 @@
+ 	.id_table = ts_core_ids,
+ };
+ 
+-extern int goodix_focal_panel_name(void);
+ static int __init goodix_ts_core_init(void)
+ {
+ 	int ret;
+ 
+-	if(goodix_focal_panel_name() == 0)
+-		ts_info("TP is goodix 9916r");
+-	else 
+-		return 0;
+-
+-	ts_info("Core layer init:%s", GOODIX_DRIVER_VERSION);
++	ret = platform_driver_register(&goodix_ts_driver);
++	if (ret)
++		return ret;
+ 
+ 	ret = goodix_spi_bus_init();
+-	if (ret) {
+-		ts_err("failed add bus driver");
+-		return ret;
+-	}
+-	return platform_driver_register(&goodix_ts_driver);
++	if (ret)
++		platform_driver_unregister(&goodix_ts_driver);
++	return ret;
+ }
+ 
+ static void __exit goodix_ts_core_exit(void)
+ {
+ 	ts_info("Core layer exit");
++	goodix_spi_bus_exit();
+ 	platform_driver_unregister(&goodix_ts_driver);
+-	goodix_spi_bus_exit();
+ 
+ }
+ 
+--- a/drivers/input/touchscreen/xiaomi_touch/xiaomi_touch_core.c
++++ b/drivers/input/touchscreen/xiaomi_touch/xiaomi_touch_core.c
+@@ -2477,7 +2477,7 @@
+ 	}
+ 	xiaomi_touch_device = &xiaomi_touch_dev;
+ 	if (!xiaomi_touch_dev.class)
+-		xiaomi_touch_dev.class = class_create(THIS_MODULE, "touch");
++		xiaomi_touch_dev.class = class_create("touch");
+ 
+ 	if (!xiaomi_touch_dev.class) {
+ 		mi_ts_err("create device class err\n");
+@@ -2549,7 +2549,7 @@
+ 	spin_unlock(&touch_pdata->touch_data[0]->private_data_lock);
+ 
+ 	netlink_init();
+-	xiaomi_touch_probe_finished = true;
++	smp_store_release(&xiaomi_touch_probe_finished, true);
+ 	mi_ts_info("over\n");
+ 
+ 	return ret;
+@@ -2597,10 +2597,17 @@
+ 	return ret;
+ }
+ 
+-static int xiaomi_touch_remove(struct platform_device *pdev)
++bool xiaomi_touch_ready(void);
++bool xiaomi_touch_ready(void)
++{
++	return smp_load_acquire(&xiaomi_touch_probe_finished);
++}
++EXPORT_SYMBOL_GPL(xiaomi_touch_ready);
++
++static void xiaomi_touch_remove(struct platform_device *pdev)
+ {
+ 	int i;
+-	xiaomi_touch_probe_finished = false;
++	smp_store_release(&xiaomi_touch_probe_finished, false);
+ 	netlink_exit();
+ 	sysfs_remove_group(&xiaomi_touch_dev.dev->kobj, &xiaomi_touch_dev.attrs);
+ 	device_destroy(xiaomi_touch_dev.class, 'T');
+@@ -2641,7 +2648,6 @@
+ 	}
+ 
+ 	knock_node_release();
+-	return 0;
+ }
+ 
+ static struct platform_driver xiaomi_touch_device_driver = {

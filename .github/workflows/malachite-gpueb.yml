@@ -7,6 +7,7 @@ on:
       - tools/malachite/link-gpueb.sh
       - 'tools/malachite/mali/**'
       - 'tools/malachite/display/**'
+      - 'tools/malachite/touch/**'
       - include/uapi/drm/mediatek_drm.h
       - 'tools/malachite/mt6878-ged/**'
       - drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_arr.c
