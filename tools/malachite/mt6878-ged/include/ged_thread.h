@@ -15,6 +15,6 @@
 GED_ERROR ged_thread_create(GED_THREAD_HANDLE *phThread,
 	const char *szThreadName, void (*pFunc)(void *), void *pvData);
 
-void ged_thread_destroy(GED_THREAD_HANDLE hThread);
+GED_ERROR ged_thread_destroy(GED_THREAD_HANDLE hThread);
 
 #endif

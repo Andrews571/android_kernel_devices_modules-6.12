@@ -47,32 +47,28 @@ static void __iomem *_gpu_bm_of_ioremap(void)
 	struct resource res = {};
 	struct device_node *node = NULL;
 	void __iomem *mapped_addr = NULL;
-	int ret = 0;
 
 	/* get GPU QoS pre-defined device node from dts */
 	node = of_find_compatible_node(NULL, NULL, "mediatek,gpu_qos");
 
-	if (unlikely(!node))
-		GED_LOGE("[GPU_QOS]Cannot find [gpu_qos] of_node");
-	else {
-		mapped_addr = of_iomap(node, 0);
-		GED_LOGI("[GPU_QOS]mapped_addr: %p", mapped_addr);
-		of_node_put(node);
-		/* get sysram address from "reg" property then translate into a resource */
-		ret = of_address_to_resource(node, 0, &res);
-		rec_phys_addr = res.start;
-		if (ret)
-			GED_LOGE("[GPU_QOS]Cannot get physical memory addr");
-		GED_LOGI("[GPU_QOS] get physical memory addr: %x", (unsigned int)rec_phys_addr);
-	}
+	if (!node)
+		return NULL;
 
+	/* The first five 32-bit words are shared with the power model. */
+	static_assert(sizeof(struct v1_data) == NR_BM_COUNTER * sizeof(u32));
+	if (!of_address_to_resource(node, 0, &res) &&
+	    resource_size(&res) >= sizeof(struct v1_data)) {
+		mapped_addr = of_iomap(node, 0);
+		if (mapped_addr)
+			rec_phys_addr = res.start;
+	}
+	of_node_put(node);
 	return mapped_addr;
 }
 
 static void check_sysram_support(void)
 {
 	struct device_node *gpu_qos_node = NULL;
-	int ret = 0;
 
 	gpu_qos_node = of_find_compatible_node(NULL, NULL, "mediatek,gpu_qos");
 	if (unlikely(!gpu_qos_node))
@@ -80,6 +76,7 @@ static void check_sysram_support(void)
 	else {
 		/* check if sysram support by getting qos-sysram-support property */
 		of_property_read_u32(gpu_qos_node, "qos-sysram-support", &g_qos_sysram_support);
+		of_node_put(gpu_qos_node);
 		if (!g_qos_sysram_support)
 			GED_LOGI("[GPU_QOS] sysram not support");
 	}
@@ -89,8 +86,6 @@ static void check_sysram_support(void)
 static void get_rec_addr(void)
 {
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)
-	int i;
-	unsigned char *ptr;
 
 	check_sysram_support();
 	if (!g_qos_sysram_support) {
@@ -112,14 +107,17 @@ static void get_rec_addr(void)
 			(unsigned int)rec_virt_addr, rec_size);
 	}
 
-	if (rec_virt_addr) {
-		/* clear */
-		ptr = (unsigned char *)(uintptr_t)rec_virt_addr;
-		for (i = 0; i < rec_size; i++)
-			ptr[i] = 0x0;
-
-		gpu_info_ref = (struct v1_data *)(uintptr_t)rec_virt_addr;
+	if (!rec_phys_addr || !rec_virt_addr)
+		return;
+	if (g_qos_sysram_support) {
+		/* Firmware receives a word count. The I/O API takes bytes. */
+		memset_io(mtk_sspm_bm_sysram_base_addr, 0, sizeof(struct v1_data));
+	} else {
+		if (rec_size < sizeof(struct v1_data) || rec_size > U32_MAX)
+			return;
+		memset((void *)(uintptr_t)rec_virt_addr, 0, rec_size);
 	}
+	gpu_info_ref = (struct v1_data *)(uintptr_t)rec_virt_addr;
 
 #endif
 }
@@ -128,6 +126,8 @@ int mtk_bandwidth_resource_init(void)
 {
 	int err = 0;
 
+	if (is_gpu_bm_inited)
+		return 0;
 	get_rec_addr();
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)
 	if (gpu_info_ref == NULL) {

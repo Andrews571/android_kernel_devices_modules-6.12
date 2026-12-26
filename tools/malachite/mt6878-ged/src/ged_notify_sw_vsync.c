@@ -354,10 +354,6 @@ GED_ERROR ged_notify_sw_vsync(GED_VSYNC_TYPE eType,
 	{
 #ifdef ENABLE_COMMON_DVFS
 
-	long phase = 0;
-	unsigned long t;
-	bool bHWEventKick = false;
-	long long llDiff = 0;
 
 	unsigned long long temp;
 	unsigned long ul3DFenceDoneTime;

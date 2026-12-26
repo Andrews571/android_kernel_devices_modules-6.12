@@ -129,7 +129,6 @@ static const struct proc_ops ged_proc_fops = {
 	.proc_poll = ged_poll,
 	.proc_read = ged_read,
 	.proc_write = ged_write,
-	.proc_lseek = no_llseek,
 	.proc_ioctl = ged_ioctl,
 #ifdef CONFIG_COMPAT
 	.proc_compat_ioctl = ged_ioctl_compat,
@@ -563,6 +562,7 @@ GED_ERROR check_eb_config(void)
 			GED_LOGE("fail to read gpueb-support (%d)", ret);
 	}
 
+	of_node_put(gpueb_node);
 	fdvfs_node = of_find_compatible_node(NULL, NULL, "mediatek,gpu_fdvfs");
 	if (!fdvfs_node) {
 		GED_LOGE("No fdvfs node.");
@@ -580,6 +580,7 @@ GED_ERROR check_eb_config(void)
 			GED_LOGE("fail to read gpu-freq-notify-support (%d)", ret_temp);
 	}
 
+	of_node_put(fdvfs_node);
 	if (g_ged_gpueb_support && g_ged_fdvfs_support)
 		g_fastdvfs_mode = 1;
 
@@ -608,6 +609,7 @@ GED_ERROR check_apo_policy(void)
 		if (unlikely(ret_temp))
 			GED_LOGE("fail to read APO policy (%d)", ret_temp);
 	}
+	of_node_put(app_node);
 
 	GED_LOGI("%s. APO policy support: %d",
 		__func__, g_ged_apo_support);
@@ -632,6 +634,7 @@ GED_ERROR check_frame_base_optimize(void)
 		if (unlikely(ret_temp))
 			GED_LOGE("fail to read gpu-frame-base-optimize (%d)", ret_temp);
 	}
+	of_node_put(app_node);
 
 	GED_LOGE("%s. g_ged_frame_base_optimize: %d",
 		__func__, g_ged_frame_base_optimize);

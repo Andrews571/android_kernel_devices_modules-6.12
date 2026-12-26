@@ -3,6 +3,7 @@
  * Copyright (c) 2019 MediaTek Inc.
  */
 
+#include <linux/vmalloc.h>
 #include <linux/version.h>
 #include <linux/io.h>
 #include <linux/mm.h>
@@ -198,7 +199,7 @@ static ssize_t opp_logs_show(struct kobject *kobj,
 		struct kobj_attribute *attr,
 		char *buf)
 {
-	int len = 0, i = 0, j = 0, cur_idx = 0;
+	int len = 0, i = 0, cur_idx = 0;
 	unsigned int ui32FqCount = g_real_oppfreq_num;
 	struct GED_DVFS_OPP_STAT *report = NULL;
 	u64 last_ts = 0;
@@ -732,7 +733,6 @@ static ssize_t frame_base_optimize_show(struct kobject *kobj,
 		struct kobj_attribute *attr,
 		char *buf)
 {
-	unsigned int ui32FastDVFSMode;
 	int pos = 0;
 	int length;
 
@@ -769,7 +769,6 @@ static ssize_t pre_fence_chk_show(struct kobject *kobj,
 		struct kobj_attribute *attr,
 		char *buf)
 {
-	unsigned int ui32FastDVFSMode;
 	int pos = 0;
 	int length;
 
@@ -1056,11 +1055,12 @@ static ssize_t dcs_stress_store(struct kobject *kobj,
 
 	if ((count > 0) && (count < GED_SYSFS_MAX_BUFF_SIZE)) {
 		if (scnprintf(acBuffer, GED_SYSFS_MAX_BUFF_SIZE, "%s", buf)) {
-			if (kstrtoint(acBuffer, 0, &i32Value) == 0)
+			if (kstrtoint(acBuffer, 0, &i32Value) == 0) {
 				if (i32Value <= 0)
 					dcs_set_dcs_stress(0);
 				else
 					dcs_set_dcs_stress(i32Value);
+			}
 		}
 	}
 
@@ -1085,11 +1085,12 @@ static ssize_t dcs_adjust_support_store(struct kobject *kobj,
 
 	if ((count > 0) && (count < GED_SYSFS_MAX_BUFF_SIZE)) {
 		if (scnprintf(acBuffer, GED_SYSFS_MAX_BUFF_SIZE, "%s", buf)) {
-			if (kstrtoint(acBuffer, 0, &i32Value) == 0)
+			if (kstrtoint(acBuffer, 0, &i32Value) == 0) {
 				if (i32Value <= 0)
 					dcs_set_adjust_support(0);
 				else
 					dcs_set_adjust_support(i32Value);
+			}
 		}
 	}
 
@@ -1113,11 +1114,12 @@ static ssize_t dcs_adjust_ratio_th_store(struct kobject *kobj,
 
 	if ((count > 0) && (count < GED_SYSFS_MAX_BUFF_SIZE)) {
 		if (scnprintf(acBuffer, GED_SYSFS_MAX_BUFF_SIZE, "%s", buf)) {
-			if (kstrtoint(acBuffer, 0, &i32Value) == 0)
+			if (kstrtoint(acBuffer, 0, &i32Value) == 0) {
 				if (i32Value <= 0)
 					dcs_set_adjust_ratio_th(0);
 				else
 					dcs_set_adjust_ratio_th(i32Value);
+			}
 		}
 	}
 
@@ -1141,11 +1143,12 @@ static ssize_t dcs_adjust_fr_cnt_store(struct kobject *kobj,
 
 	if ((count > 0) && (count < GED_SYSFS_MAX_BUFF_SIZE)) {
 		if (scnprintf(acBuffer, GED_SYSFS_MAX_BUFF_SIZE, "%s", buf)) {
-			if (kstrtoint(acBuffer, 0, &i32Value) == 0)
+			if (kstrtoint(acBuffer, 0, &i32Value) == 0) {
 				if (i32Value <= 0)
 					dcs_set_adjust_fr_cnt(0);
 				else
 					dcs_set_adjust_fr_cnt(i32Value);
+			}
 		}
 	}
 
@@ -1169,11 +1172,12 @@ static ssize_t dcs_adjust_non_dcs_th_store(struct kobject *kobj,
 
 	if ((count > 0) && (count < GED_SYSFS_MAX_BUFF_SIZE)) {
 		if (scnprintf(acBuffer, GED_SYSFS_MAX_BUFF_SIZE, "%s", buf)) {
-			if (kstrtoint(acBuffer, 0, &i32Value) == 0)
+			if (kstrtoint(acBuffer, 0, &i32Value) == 0) {
 				if (i32Value <= 0)
 					dcs_set_adjust_non_dcs_th(0);
 				else
 					dcs_set_adjust_non_dcs_th(i32Value);
+			}
 		}
 	}
 
@@ -1217,8 +1221,6 @@ static ssize_t fw_idle_store(struct kobject *kobj,
 {
 	char acBuffer[GED_SYSFS_MAX_BUFF_SIZE];
 	u32 i32Value;
-	int mode = 0;
-	int enable = 0;
 
 	if ((count > 0) && (count < GED_SYSFS_MAX_BUFF_SIZE)) {
 		if (scnprintf(acBuffer, GED_SYSFS_MAX_BUFF_SIZE, "%s", buf)) {
@@ -1816,7 +1818,7 @@ static ssize_t gpu_slc_policy_show(struct kobject *kobj,
 					"Final HitRate:		%d\n", slc_stat->hit_rate_r);
 		if(slc_stat->isoverflow == 1)
 			pos += scnprintf(buf + pos, PAGE_SIZE - pos,
-					"(bw overflow)\n", slc_stat->hit_rate_r);
+					"(bw overflow)\n");
 	} else {
 		pos = scnprintf(buf + pos, PAGE_SIZE - pos,
 					"GPU SLC sysFS not supports\n");

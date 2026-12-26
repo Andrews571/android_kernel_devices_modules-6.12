@@ -2228,7 +2228,6 @@ static GED_BOOL ged_kpi_update_sysram_uncompleted_fcn(unsigned long ulID,
 
 void ged_kpi_update_sysram_uncompleted_tgpu(struct ged_sysram_info *info)
 {
-	unsigned long long current_timestamp;
 	unsigned long ulIRQFlags;
 
 	if (info == NULL) {
@@ -2461,9 +2460,7 @@ static GED_BOOL ged_kpi_find_riskyBQ_func(unsigned long ulID,
 		long long t_gpu_latest = 0;
 		long long t_gpu_latest_uncompleted = 0;
 		int t_gpu_target;
-		int uncomplete_flag;
-		unsigned long long risk_completed, risk_uncompleted,
-			max_risk_completed, max_risk_uncompleted;
+		unsigned long long risk_completed, risk_uncompleted;
 		int i = 0;
 
 		// aggregate GPU completed count
