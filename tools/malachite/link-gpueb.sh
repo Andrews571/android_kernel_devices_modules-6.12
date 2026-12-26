@@ -13,6 +13,8 @@ cat >> "$work/Kbuild" <<'EOF'
 obj-m := mtk-mbox.o mtk_rpmsg_mbox.o mtk_tinysys_ipi.o gpueb.o
 ccflags-y += -I$(srctree)/drivers/rpmsg -DCONFIG_MTK_IPI_MODULE=1 -DCONFIG_MTK_MBOX_MODULE=1 -DCONFIG_RPMSG_MTK_MODULE=1 -DCONFIG_MTK_TINYSYS_GPUEB_SUPPORT_MODULE=1
 EOF
+# Record remaining DVFS providers in the log before linking the transport.
+git grep -nE 'EXPORT_SYMBOL(_GPL)?\((mtk_get_gpu_(cur_freq|cur_oppidx|limit_index|limiter)_fp|register_pbm_gpu_notify|aee_rr_rec_gpu_dvfs_[[:alnum:]_]+)\)' -- drivers || true
 make -C "$kernel" ARCH=arm64 LLVM=1 -j2 M="$work" DEVICE_MODULES_PATH="$PWD" modules
 for name in mtk-mbox mtk_rpmsg_mbox mtk_tinysys_ipi gpueb; do
     ko=$work/$name.ko

@@ -35,7 +35,16 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev dwarves lz4 kmod cpio zstd
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev libbpf-dev cmake pkg-config libzstd-dev lz4 kmod cpio zstd
+          # Ubuntu 24.04's older encoder stops at 4096 per-CPU variables.
+          git init -q /tmp/dwarves
+          git -C /tmp/dwarves fetch -q --depth=1 https://github.com/acmel/dwarves 1cb4202ed2cbd591734f6b7fb1d2b8aa8eb5a1c3
+          git -C /tmp/dwarves checkout -q FETCH_HEAD
+          cmake -S /tmp/dwarves -B /tmp/tools -DLIBBPF_EMBEDDED=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/tools --parallel 3 --target pahole
+          export PATH=/tmp/tools:$PATH
+          echo /tmp/tools >> "$GITHUB_PATH"
+          pahole --version
           git init -q /tmp/k
           cd /tmp/k
           git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
