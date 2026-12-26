@@ -1,0 +1,50 @@
+name: Malachite GPUEB strict modpost
+on:
+  push:
+    branches: [malachite/6.12-integration]
+    paths:
+      - .github/workflows/malachite-gpueb.yml
+      - tools/malachite/link-gpueb.sh
+permissions:
+  actions: read
+  contents: read
+jobs:
+  transport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ARCH: arm64
+      LLVM: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch matching ACK build metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh run list --workflow malachite-ack.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
+          run=${run:-51870553732}
+          echo "ACK metadata from run $run"
+          gh run download "$run" -n ack-build-metadata -D /tmp/metadata
+          cd /tmp/metadata
+          echo '3b8b5e1b0af92abfe35697a694c4b6665c9a265a20ed274d3712079419f600e8  .config' | sha256sum -c -
+          echo 'e16dc14737aa8fef5384e0b218df0585ae409849c0483e094c538bd488c9fb78  Module.symvers' | sha256sum -c -
+      - name: Prepare the same ARM64 ACK revision
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev dwarves lz4 kmod cpio zstd
+          git init -q /tmp/k
+          cd /tmp/k
+          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+          git checkout -q FETCH_HEAD
+          cp /tmp/metadata/.config .
+          make -s olddefconfig
+          make -s -j"$(nproc)" modules_prepare
+          diff -u /tmp/metadata/.config .config
+          cmp include/config/kernel.release /tmp/metadata/include/config/kernel.release
+          cp /tmp/metadata/Module.symvers .
+      - name: Link GPUEB and its MediaTek transport providers
+        run: bash tools/malachite/link-gpueb.sh /tmp/k
