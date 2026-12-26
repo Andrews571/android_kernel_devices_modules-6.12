@@ -47,7 +47,10 @@ jobs:
           d=arch/arm64/boot/dts/mediatek
           clang -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp -Iinclude -Iarch/arm64/boot/dts -I"$d" -I/tmp/k/include -I/tmp/k/scripts/dtc/include-prefixes "$d/mt6878.dts" -o /tmp/board/soc.dts
           /tmp/k/scripts/dtc/dtc -@ -I dts -O dtb -o /tmp/board/new.dtb /tmp/board/soc.dts
-          /usr/bin/python3 tools/malachite/compare_dt.py /tmp/board
+          git init -q /tmp/ref61
+          git -C /tmp/ref61 fetch -q --depth=1 https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          git -C /tmp/ref61 checkout -q FETCH_HEAD
+          /usr/bin/python3 tools/malachite/compare_dt.py /tmp/board /tmp/ref61
       - name: Compile seven ARM64 objects and list symbol dependencies
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: |
@@ -89,3 +92,7 @@ jobs:
           echo "Imports outside ACK list union (vendor providers or further review required)"
           cat needs-provider
           wc -l imports needs-provider
+          grep -v -x '__this_module' needs-provider > candidates
+          git -C "$W" grep -h -E 'EXPORT_SYMBOL(_[A-Z_]+)?\(' -- 'drivers/*.c' 'sound/*.c' | sed -nE 's/.*EXPORT_SYMBOL(_[A-Z_]+)?\([[:space:]]*([a-zA-Z0-9_]+).*/\2/p' | LC_ALL=C sort -u > exports
+          echo "Requires composite-module linkage or further provider analysis"
+          LC_ALL=C comm -23 candidates exports

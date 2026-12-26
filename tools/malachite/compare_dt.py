@@ -57,8 +57,26 @@ def compare(left, right):
           len(old.keys()-new.keys()), len(new.keys()-old.keys()), len(delta))
     print("Property histogram", collections.Counter(k for _, k in delta).most_common(20))
     print("Changed symbols", sum(p == "/__symbols__" for p, _ in delta))
-    for p, k in delta[:20]:
-        print("DIFF", p, k)
+    # A different phandle may still point to the exact same node. This is
+    # heuristic for mixed cells. Always retain the raw count above.
+    def targets(t):
+        return {v: p for (p, k), v in t.items() if k == "phandle"}
+
+    a, b = targets(old), targets(new)
+    def likely_renumber(key):
+        x, y = old.get(key), new.get(key)
+        if not x or not y or len(x) != len(y) or len(x) % 4:
+            return False
+        for pos in range(0, len(x), 4):
+            u, v = x[pos:pos+4], y[pos:pos+4]
+            if u != v and (u not in a or v not in b or a[u] != b[v]):
+                return False
+        return True
+
+    review = [k for k in delta if not likely_renumber(k)]
+    print("After candidate phandle renumbering", len(review))
+    for p, k in review:
+        print("DIFF", p, k, repr(old.get((p, k)))[:70], repr(new.get((p, k)))[:70])
     if compatible(old) - compatible(new):
         raise ValueError("reference compatibles missing")
     return new
@@ -76,4 +94,32 @@ for (node, key), value in board.items():
           (b"ufshci", b"mt6878-uarthub", b"vmm_spm_mt6878", b"mt6878-mdpm",
            b"mt6878-cm_mgr", b"mt6878-oc-debug", b"mt6878-mml\0")):
         print("BOARD", node, value, board.get((node, "status"), b"okay"),
-              "bypass_vccqx", (node, "mediatek,ufs-bypass-vccqx-lpm") in board)
+              "bypass_vccqx", (node, "mediatek,ufs-bypass-vccqx-lpm") in board,
+              "uarthub-disable", board.get((node, "uarthub-disable")))
+
+# Static hints only. A string in a source file does not prove the target builds.
+def match_strings(folder):
+    output = subprocess.check_output([
+        "git", "-C", folder, "grep", "-h", "-E", "-o",
+        '"[-a-zA-Z0-9_.,+@/]+,[-a-zA-Z0-9_.,+@/]+"', "--", "drivers/*.c", "drivers/*.h",
+        "sound/*.c", "sound/*.h"], text=False)
+    return {s.strip(b'"') for s in output.splitlines()}
+
+
+if len(sys.argv) > 2:
+    old_names, new_names = match_strings(sys.argv[2]), match_strings(".")
+    entries = {}
+    for (path, key), value in board.items():
+        if key != "compatible":
+            continue
+        parts = path.split("/")
+        if any(board.get(("/".join(parts[:i]) or "/", "status"), b"okay").rstrip(b"\0")
+               not in (b"okay", b"ok") for i in range(1, len(parts)+1)):
+            continue
+        names = value.rstrip(b"\0").split(b"\0")
+        for name in names:
+            if name in old_names and name not in new_names:
+                entries.setdefault(name, (path, bool(set(names) & new_names)))
+    print("Enabled compatible strings needing review", len(entries))
+    for name, (path, fallback) in sorted(entries.items()):
+        print("REVIEW", name.decode(errors="replace"), path, "alternative", fallback)
