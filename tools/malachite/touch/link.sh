@@ -8,6 +8,7 @@ providers=$3
 test "$(git -C "$ref" rev-parse HEAD)" = 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
 patch -d "$ref" -p1 --batch --fuzz=0 < tools/malachite/touch/ack-6.12.patch
 out=$ref/drivers/input/touchscreen
+bash tools/malachite/touch/test-probe.sh "$out"
 cp "$ref/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_notifier.c" "$out/"
 # Standalone provider for the link check only. Full DRM owns this notifier.
 printf '\n#include <linux/module.h>\nMODULE_LICENSE("GPL v2");\n' >> "$out/mi_disp_notifier.c"
