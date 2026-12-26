@@ -55,5 +55,5 @@ jobs:
           diff -u /tmp/metadata/.config .config
           cmp include/config/kernel.release /tmp/metadata/include/config/kernel.release
           cp /tmp/metadata/Module.symvers .
-      - name: Link GPUEB and its MediaTek transport providers
+      - name: Link MT6878 GPUFreq, GPUEB and MediaTek providers
         run: bash tools/malachite/link-gpueb.sh /tmp/k

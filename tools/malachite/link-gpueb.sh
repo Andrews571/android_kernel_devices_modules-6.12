@@ -8,15 +8,30 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R tools/malachite/mt6878-gpu/. "$work/"
 cp drivers/soc/mediatek/{mtk-mbox,mtk_tinysys_ipi}.c drivers/rpmsg/mtk_rpmsg_mbox.c "$work/"
+m=drivers/misc/mediatek
+cp drivers/gpu/mediatek/hal/mtk_gpu_utility.c "$m/pbm/mtk_pbm.c" "$m/mdpm/mtk_mdpm.c" \
+   "$m/power_throttling/mtk_dynamic_loading_throttling.c" "$work/"
+cp "$m/aee/mrdump"/{mboot_params,mrdump_control,mrdump_helper,mrdump_mini,mrdump_panic,mrdump_arm64}.c "$work/"
+cfg=arch/arm64/configs/mgk_64_k612_defconfig
+for key in MTK_GPU_SUPPORT MTK_PBM MTK_MDPM MTK_ECCCI_DRIVER MTK_AEE_FEATURE MTK_AEE_IPANIC MTK_AEE_AED MTK_DYNAMIC_LOADING_POWER_THROTTLING MTK_LOW_BATTERY_POWER_THROTTLING; do
+    grep -qx "CONFIG_${key}=m" "$cfg"
+    echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$work/Kbuild"
+done
+grep -qx CONFIG_MTK_GPUFREQ_V2=y "$cfg"
 cat >> "$work/Kbuild" <<'EOF'
-# Restrict this build to the transport graph. The DVFS pair needs PBM, AEE and GPU utility.
-obj-m := mtk-mbox.o mtk_rpmsg_mbox.o mtk_tinysys_ipi.o gpueb.o
+obj-m += mtk-mbox.o mtk_rpmsg_mbox.o mtk_tinysys_ipi.o
+obj-m += mtk_gpu_hal.o mtk_pbm.o mtk_mdpm.o mtk_dynamic_loading_throttling.o mrdump.o
+mtk_gpu_hal-y := mtk_gpu_utility.o
+mrdump-y := mboot_params.o mrdump_control.o mrdump_helper.o mrdump_mini.o mrdump_panic.o mrdump_arm64.o
+ccflags-y += -DCONFIG_MTK_GPUFREQ_V2=1 -I$(m)/mdpm -I$(g)/gpufreq -I$(g) -I$(g)/gpueb
+ccflags-y += -I$(w)/drivers/gpu/drm/mediatek/mediatek_v2 -I$(m)/aee -I$(m)/mmp -I$(m)/log_store -I$(m)/mtprof -I$(srctree)/kernel -I$(srctree)/drivers/android
 ccflags-y += -I$(srctree)/drivers/rpmsg -DCONFIG_MTK_IPI_MODULE=1 -DCONFIG_MTK_MBOX_MODULE=1 -DCONFIG_RPMSG_MTK_MODULE=1 -DCONFIG_MTK_TINYSYS_GPUEB_SUPPORT_MODULE=1
 EOF
 # Record remaining DVFS providers in the log before linking the transport.
 git grep -nE 'EXPORT_SYMBOL(_GPL)?\((mtk_get_gpu_(cur_freq|cur_oppidx|limit_index|limiter)_fp|register_pbm_gpu_notify|aee_rr_rec_gpu_dvfs_[[:alnum:]_]+)\)' -- drivers || true
-make -C "$kernel" ARCH=arm64 LLVM=1 -j2 M="$work" DEVICE_MODULES_PATH="$PWD" modules
-for name in mtk-mbox mtk_rpmsg_mbox mtk_tinysys_ipi gpueb; do
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$work" DEVICE_MODULES_PATH="$PWD" modules
+for name in mtk-mbox mtk_rpmsg_mbox mtk_tinysys_ipi gpueb mtk_gpu_hal mtk_pbm mtk_mdpm \
+            mtk_dynamic_loading_throttling mrdump mtk_gpufreq_wrapper mtk_gpufreq_mt6878; do
     ko=$work/$name.ko
     modinfo "$ko" | grep -E '^(name|depends|vermagic|alias):'
     llvm-readelf -SW "$ko" | grep __versions

@@ -5,6 +5,8 @@ on:
     paths-ignore:
       - '**.md'
       - '.github/workflows/malachite-ack.yml'
+      - '.github/workflows/malachite-gpueb.yml'
+      - 'tools/malachite/link-gpueb.sh'
 permissions:
   contents: read
 concurrency:
