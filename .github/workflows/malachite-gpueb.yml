@@ -6,6 +6,12 @@ on:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/link-gpueb.sh
       - tools/malachite/link-early.sh
+      - tools/malachite/link-supply.sh
+      - drivers/phy/mediatek/phy-mtk-ufs.c
+      - drivers/mfd/mtk-spmi-pmic.c
+      - drivers/spmi/spmi-mtk-pmif.c
+      - drivers/soc/mediatek/mtk-pmic-wrap.c
+      - 'drivers/regulator/mt63*-regulator.c'
       - tools/malachite/link-cmdq.sh
       - 'drivers/misc/mediatek/cmdq/mailbox/**'
       - 'drivers/misc/mediatek/iommu/**'
@@ -93,5 +99,7 @@ jobs:
         run: bash tools/malachite/link-cmdq.sh /tmp/k
       - name: Link MT6878 panel extensions and touchscreen panel identity
         run: bash tools/malachite/display/link.sh /tmp/k
+      - name: Link PMIC, SPMI, regulator and UFS PHY modules
+        run: bash tools/malachite/link-supply.sh /tmp/k
       - name: Check integrated module graph and all versioned imports
         run: python3 tools/malachite/drm/audit.py /tmp/k/Module.symvers
