@@ -7,6 +7,7 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 cfg=arch/arm64/configs/mgk_64_k612_defconfig
 sources=(
+    drivers/misc/mediatek/subpmic/extdev_io_class.c
     drivers/regulator/rt5133-regulator.c
     drivers/regulator/rt6160-regulator.c
     drivers/mfd/mt6375.c
