@@ -50,4 +50,8 @@ for name in "${mods[@]}"; do
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
     echo "$name.ko depends on $(modinfo -F depends "$ko")"
 done
+# A successful modpost must not hide missing board match tables.
+for binding in mt6375-charger:mt6375-chg mt6375-battery:mt6375-gauge tcpc_mt6375:mt6375-tcpc pmic_lbat_service:mt6375-lbat-service charger_cooling:mt6375-charger-cooler pmic_temp:mt6363-pmic-temp pmic_temp:mt6369-pmic-temp board_temp:mt6685-tia-ntc; do
+    strings "$out/${binding%:*}.ko" | grep -F "mediatek,${binding#*:}"
+done
 python3 tools/malachite/drm/audit.py collect "$out"

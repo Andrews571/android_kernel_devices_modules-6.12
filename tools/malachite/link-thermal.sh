@@ -13,10 +13,10 @@ cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$th -I$kernel/drivers/thermal -I$m/include -I$m/include/mt-plat -I$PWD/drivers/leds
 ccflags-y += -I$PWD/drivers/gpu/mediatek/gpufreq/v2/include -I$PWD/drivers/gpu/mediatek/gpueb/include
-ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_MTK_GPUFREQ_V2=1 -DGPU_POWERCHK
+ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_DRM_MEDIATEK_V2=1 -DGPU_POWERCHK
 obj-m := ${mods[*]/%/.o}
 EOF
-for key in MTK_THERMAL_INTERFACE MTK_SOC_THERMAL_LVTS MTK_VTSKIN_THERMAL MTK_BACKLIGHT_THERMAL MTK_DRAMC MTK_DVFSRC_HELPER MTK_TINYSYS_GPUEB_SUPPORT LEDS_MTK DEVICE_MODULES_DRM_MEDIATEK; do
+for key in MTK_CMDQ_MBOX_EXT MTK_THERMAL_INTERFACE MTK_SOC_THERMAL_LVTS MTK_VTSKIN_THERMAL MTK_BACKLIGHT_THERMAL MTK_DRAMC MTK_DVFSRC_HELPER MTK_TINYSYS_GPUEB_SUPPORT LEDS_MTK DEVICE_MODULES_DRM_MEDIATEK; do
     grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
