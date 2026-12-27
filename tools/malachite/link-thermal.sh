@@ -9,11 +9,27 @@ th=$PWD/drivers/thermal/mediatek
 m=$PWD/drivers/misc/mediatek
 mods=(thermal_interface soc_temp_lvts vtskin_temp backlight_cooling)
 for mod in "${mods[@]}"; do cp "$th/$mod.c" "$out/"; done
+# Follow the LVTS BUILD.bazel target. The legacy Makefile's GPU_POWERCHK
+# needs a separate MFG0 resource on MT6991/MT6993 that MT6878 does not use.
+# Refuse this build if the MT6878 data ever gains such a controller.
+python3 - "$out/soc_temp_lvts.c" <<'PY'
+import pathlib
+import re
+import sys
+
+src = pathlib.Path(sys.argv[1]).read_text()
+match = re.search(r'static struct lvts_data mt6878_lvts_data\s*=\s*\{(.*?)\n\};', src, re.S)
+if not match or "gpu_power_ctrl_id" in match.group(1):
+    raise SystemExit("Review MT6878 LVTS GPU controller before building")
+if not re.search(r'"mediatek,mt6878-lvts",\s*\.data\s*=\s*\(void \*\)&mt6878_lvts_data', src):
+    raise SystemExit("Unexpected MT6878 LVTS binding")
+print("MT6878 LVTS uses no separate GPU power controller")
+PY
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$th -I$kernel/drivers/thermal -I$m/include -I$m/include/mt-plat -I$PWD/drivers/leds
 ccflags-y += -I$PWD/drivers/gpu/mediatek/gpufreq/v2/include -I$PWD/drivers/gpu/mediatek/gpueb/include
-ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_DRM_MEDIATEK_V2=1 -DGPU_POWERCHK
+ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_DRM_MEDIATEK_V2=1
 obj-m := ${mods[*]/%/.o}
 EOF
 for key in MTK_CMDQ_MBOX_EXT MTK_THERMAL_INTERFACE MTK_SOC_THERMAL_LVTS MTK_VTSKIN_THERMAL MTK_BACKLIGHT_THERMAL MTK_DRAMC MTK_DVFSRC_HELPER MTK_TINYSYS_GPUEB_SUPPORT LEDS_MTK DEVICE_MODULES_DRM_MEDIATEK; do
