@@ -100,8 +100,24 @@ if __name__ == "__main__":
                                  "rpmb", "ise_lpm", "mtk_ise_mailbox"},
             "ise_lpm": {"tinysys_scmi", "mtk_dvfsrc"},
             "blocktag": {"mrdump"},
+            "mtk_mmc": {"cqhci", "mtk_mmc_dbg", "rpmb_mtk", "blocktag",
+                        "mtk_dvfsrc", "pinctrl_mtk_common_v2_debug"},
+            "mtk_mmc_dbg": {"pinctrl_mtk_common_v2_debug", "blocktag", "mrdump"},
+            "cqhci": {"blocktag"},
+            "rpmb_mtk": {"ufs_mediatek_mod", "rpmb"},
+            "mtk_iommu": {"iommu_secure", "mtk_smi_dbg", "iommu_debug"},
         }
         for consumer, providers in storage.items():
             missing = providers - graph[consumer]
             if missing:
-                raise ValueError(f"{consumer}: missing storage providers {sorted(missing)}")
+                raise ValueError(f"{consumer}: missing required providers {sorted(missing)}")
+
+        # This covers linked symbols only. Device links and softdeps are separate.
+        closure = {}
+        for name in TopologicalSorter(graph).static_order():
+            closure[name] = set(graph[name])
+            for dep in graph[name]:
+                closure[name].update(closure[dep])
+        for name in ("ufs_mediatek_mod", "mtk_mmc", "mtk_iommu"):
+            print(f"{name} transitive providers ({len(closure[name])}):",
+                  *sorted(closure[name]))

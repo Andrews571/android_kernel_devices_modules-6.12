@@ -75,6 +75,13 @@ jobs:
       - name: Prepare the same ARM64 ACK revision
         run: |
           set -euo pipefail
+          # Overlap source retrieval with host tool preparation. Propagate fetch errors.
+          (
+            git init -q /tmp/k
+            git -C /tmp/k fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
+            git -C /tmp/k checkout -q FETCH_HEAD
+          ) &
+          ack_pid=$!
           sudo apt-get update -qq
           sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev libbpf-dev cmake pkg-config libzstd-dev lz4 kmod cpio zstd
           # Ubuntu 24.04's older encoder stops at 4096 per-CPU variables.
@@ -86,10 +93,8 @@ jobs:
           export PATH=/tmp/tools:$PATH
           echo /tmp/tools >> "$GITHUB_PATH"
           pahole --version
-          git init -q /tmp/k
+          wait "$ack_pid"
           cd /tmp/k
-          git fetch -q --depth 1 https://github.com/aosp-mirror/kernel_common 105b5745f1d771060aa9fb7f75821f69bb2298fd
-          git checkout -q FETCH_HEAD
           cp /tmp/metadata/.config .
           make -s olddefconfig
           make -s -j"$(nproc)" modules_prepare
