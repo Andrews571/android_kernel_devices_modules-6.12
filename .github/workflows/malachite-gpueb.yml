@@ -8,6 +8,12 @@ on:
       - tools/malachite/link-early.sh
       - tools/malachite/link-supply.sh
       - tools/malachite/link-power.sh
+      - drivers/regulator/rt5133-regulator.c
+      - drivers/regulator/rt6160-regulator.c
+      - drivers/mfd/mt6375.c
+      - drivers/iio/adc/mt6375-adc.c
+      - drivers/iio/adc/mt6375-auxadc.c
+      - drivers/mfd/mt6338-core.c
       - 'drivers/misc/mediatek/dvfsrc/**'
       - 'drivers/misc/mediatek/mmdvfs/**'
       - drivers/soc/mediatek/mtk-dvfsrc.c

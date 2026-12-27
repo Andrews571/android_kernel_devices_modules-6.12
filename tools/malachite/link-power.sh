@@ -7,6 +7,12 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 cfg=arch/arm64/configs/mgk_64_k612_defconfig
 sources=(
+    drivers/regulator/rt5133-regulator.c
+    drivers/regulator/rt6160-regulator.c
+    drivers/mfd/mt6375.c
+    drivers/iio/adc/mt6375-adc.c
+    drivers/iio/adc/mt6375-auxadc.c
+    drivers/mfd/mt6338-core.c
     drivers/regulator/mtk-dvfsrc-regulator.c
     drivers/devfreq/mtk-dvfsrc-devfreq.c
     drivers/interconnect/mediatek/mtk-emi.c
@@ -25,7 +31,7 @@ cp "${sources[@]}" "$out/"
 files=("${sources[@]##*/}")
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
-ccflags-y += -I$kernel/drivers/regulator -I$kernel/drivers/interconnect
+ccflags-y += -I$PWD/drivers/regulator -I$kernel/drivers/regulator -I$kernel/drivers/interconnect
 ccflags-y += -I$PWD/drivers/pinctrl/mediatek -I$kernel/drivers/pinctrl -I$kernel/drivers/pinctrl/mediatek
 ccflags-y += -I$PWD/drivers/misc/mediatek/include -I$PWD/drivers/misc/mediatek/include/mt-plat
 ccflags-y += -I$m/dvfsrc -I$m/mmdvfs -I$m/sspm -I$m/sspm/v3
@@ -33,7 +39,7 @@ ccflags-y += -DCONFIG_MTK_DVFSRC_MET_MODULE=1
 obj-m := ${files[*]/%.c/.o} mtk-dvfsrc-helper.o mtk-mmdvfs-debug.o mtk-mmdvfs-ftrace.o
 mtk-dvfsrc-helper-y := ${units[*]/%.c/.o}
 EOF
-for key in MTK_DVFSRC_HELPER MTK_DVFSRC_MET_MT6873 MTK_DVFSRC_MB MTK_DVFSRC_DEBUGFS MTK_DVFSRC_VSMR MTK_DRAMC MTK_AEE_FEATURE MTK_DVFSRC DEVICE_MODULES_REGULATOR_MTK_DVFSRC MTK_DVFSRC_DEVFREQ INTERCONNECT_MTK_EMI PINCTRL_MT6363 DEVICE_MODULES_KEYBOARD_MTK_PMIC MEDIATEK_SPMI_PMIC_ADC; do
+for key in REGULATOR_RT5133 DEVICE_MODULES_REGULATOR_RT6160 MFD_MT6375 MFD_MT6338 MEDIATEK_MT6375_ADC MEDIATEK_MT6375_AUXADC MTK_DVFSRC_HELPER MTK_DVFSRC_MET_MT6873 MTK_DVFSRC_MB MTK_DVFSRC_DEBUGFS MTK_DVFSRC_VSMR MTK_DRAMC MTK_AEE_FEATURE MTK_DVFSRC DEVICE_MODULES_REGULATOR_MTK_DVFSRC MTK_DVFSRC_DEVFREQ INTERCONNECT_MTK_EMI PINCTRL_MT6363 DEVICE_MODULES_KEYBOARD_MTK_PMIC MEDIATEK_SPMI_PMIC_ADC; do
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
@@ -56,4 +62,10 @@ modinfo -F alias "$out/mtk-pmic-keys.ko" | grep -F 'mediatek,mt6363-keys'
 modinfo -F alias "$out/mtk-spmi-pmic-adc.ko" | grep -F 'mediatek,mt6363-auxadc'
 strings "$out/pinctrl-mt6363.ko" | grep -Fx 'mediatek,mt6363-pinctrl'
 strings "$out/mtk-dvfsrc-helper.ko" | grep -Fx 'mediatek,mt6878-dvfsrc'
+modinfo -F alias "$out/rt5133-regulator.ko" | grep -F 'richtek,rt5133'
+modinfo -F alias "$out/rt6160-regulator.ko" | grep -F 'richtek,rt6160'
+modinfo -F alias "$out/mt6375.ko" | grep -F 'mediatek,mt6375'
+modinfo -F alias "$out/mt6375-adc.ko" | grep -F 'mediatek,mt6375-adc'
+modinfo -F alias "$out/mt6375-auxadc.ko" | grep -F 'mediatek,mt6375-auxadc'
+modinfo -F alias "$out/mt6338-core.ko" | grep -F 'mediatek,mt6338_pmic'
 python3 tools/malachite/drm/audit.py collect "$out"

@@ -213,7 +213,7 @@ def test_invalid_gpu(props):
 test_invalid_gpu(board)
 
 
-def storage_nodes(props):
+def active_nodes(props, compatibles):
     """Count only devices enabled through the full ancestor chain."""
     def enabled(node):
         while node:
@@ -223,13 +223,19 @@ def storage_nodes(props):
         return True
 
     result = {}
-    for name in ("mt8183-ufshci", "mt8183-ufsphy", "mt6878-mmc", "ise-mbox", "ise-lpm",
-                 "mt6878-disp-iommu", "mt6878-apu-iommu0"):
-        compat = ("mediatek," + name).encode()
+    for name in compatibles:
+        compat = name.encode()
         result[name] = sorted(node for (node, key), value in props.items()
                               if key == "compatible" and compat in value.split(b"\0")
                               and enabled(node))
     return result
+
+
+def storage_nodes(props):
+    names = ("mt8183-ufshci", "mt8183-ufsphy", "mt6878-mmc", "ise-mbox", "ise-lpm",
+             "mt6878-disp-iommu", "mt6878-apu-iommu0")
+    nodes = active_nodes(props, ["mediatek," + name for name in names])
+    return {name: nodes["mediatek," + name] for name in names}
 
 
 reference = storage_nodes(read("old-board.dtb"))
@@ -319,3 +325,14 @@ for key in ((rc + "/dvfsrc-helper", "required-opps"),
         continue
     raise AssertionError(f"DVFSRC accepted broken {key}")
 print("Rejected three inconsistent DVFSRC references or bandwidth values")
+
+
+power_compat = ("richtek,rt5133", "richtek,rt6160", "mediatek,mt6375",
+                "mediatek,mt6375-adc", "mediatek,mt6375-auxadc", "mediatek,mt6338_pmic",
+                "mediatek,mt6363-keys", "mediatek,mt6363-auxadc", "mediatek,mt6363-pinctrl",
+                "mediatek,mt6878-dvfsrc", "mediatek,dvfsrc-helper")
+power = active_nodes(board, power_compat)
+for name, paths in active_nodes(old, power_compat).items():
+    print("Power DT", name, "reference", paths, "candidate", power[name])
+    if paths != power[name]:
+        raise ValueError(f"changed active power devices for {name}")
