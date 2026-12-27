@@ -440,3 +440,68 @@ except ValueError:
     pass
 else:
     raise AssertionError("broken USB role switch accepted")
+
+
+# Compare physical locations independently of phandle allocation. The stock
+# overlay lists alternative ICs. DT presence cannot identify the populated IC.
+def check_peripherals(reference, candidate):
+    expected = {
+        "sc,sc8541-standalone": "/soc/i2c@11e00000/sc8541@6A",
+        "bq,bq25960-standalone": "/soc/i2c@11e00000/bq25960@65",
+        "mediatek,mt6375": "/soc/i2c@11280000/mt6375@34",
+        "goodix,gt9916r": "/soc/spi3@11013000/gdx-cli@0",
+        "xiaomi,xiaomi-fp": "/soc/spi0@11010000/fingerprint@0",
+        "xiaomi,onewire_gpio": "/onewire_gpio",
+        "acl,slg": "/acl_slg",
+        "st,stick": "/st_stick",
+        "maxim,ds28e30": "/maxim_ds28e16",
+    }
+    for props in (reference, candidate):
+        enabled = active_nodes(props, expected)
+        for compat, node in expected.items():
+            if enabled[compat] != [node]:
+                raise ValueError(f"{compat}: unexpected active nodes {enabled[compat]}")
+            if node.startswith("/soc/"):
+                bus = node.rpartition("/")[0]
+                reg = props.get((node, "reg"))
+                address = int(node.rpartition("@")[2], 16)
+                if reg != struct.pack(">I", address):
+                    raise ValueError(f"{node}: incorrect peripheral address")
+                if props is candidate:
+                    controller = "i2c" if "/i2c@" in bus else "spi"
+                    match = f"mediatek,mt6989-{controller}".encode()
+                    if match not in props[bus, "compatible"].split(b"\0"):
+                        raise ValueError(f"{bus}: controller match changed")
+
+    def resolve(props, node, key):
+        cells = props.get((node, key), b"")
+        if len(cells) < 4 or len(cells) % 4:
+            raise ValueError(f"{node}: missing or truncated {key}")
+        target, = [path for (path, k), v in props.items()
+                   if k == "phandle" and v == cells[:4]]
+        return target, cells[4:]
+
+    for name, key in (("sc,sc8541-standalone", "sc8541,intr_gpio"),
+                      ("bq,bq25960-standalone", "bq25960,intr_gpio"),
+                      ("xiaomi,onewire_gpio", "gpios"),
+                      ("xiaomi,onewire_gpio", "vfp-supply")):
+        node = expected[name]
+        if (node, key) not in reference and (node, key) not in candidate:
+            print("Peripheral property absent on both boards:", node, key)
+            continue
+        before, after = (resolve(props, node, key) for props in (reference, candidate))
+        if before != after:
+            raise ValueError(f"{node}: changed {key} wiring")
+        print("Peripheral wiring", node, key, after[0], after[1].hex())
+
+
+check_peripherals(old, board)
+for change in ({("/soc/i2c@11e00000", "status"): b"disabled\0"},
+               {("/soc/spi3@11013000/gdx-cli@0", "reg"): struct.pack(">I", 1)},
+               {("/soc/spi0@11010000", "compatible"): b"invalid\0"}):
+    try:
+        check_peripherals(old, {**board, **change})
+    except ValueError:
+        continue
+    raise AssertionError("invalid bus or peripheral accepted")
+print("Verified peripheral locations, I2C/SPI matches and negative tests")
