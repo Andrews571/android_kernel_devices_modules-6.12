@@ -10,7 +10,8 @@ m=$PWD/drivers/misc/mediatek
 cfg=arch/arm64/configs/mgk_64_k612_defconfig
 cp drivers/ufs/ufs-mediatek{,-mimic,-sysfs,-mbrain,-dbg,-rpmb,-ise,-btag}.c "$out/"
 cp drivers/mmc/host/{mtk-mmc,mtk-mmc-dbg,cqhci-core,cqhci-crypto}.c "$out/"
-cp drivers/char/rpmb/core.c "$out/"
+# Standalone RPMB provider check. No assumption about the target ROM's TEE backend.
+cp drivers/char/rpmb/{core,rpmb-mtk}.c "$out/"
 cp "$m/blocktag"/blocktag-{mictx,core,earaio,ufs,mmc,fuse-trace}.c "$out/"
 # MT6878 exposes scmi-ise. Use the SCMI backend used by the 6.1 Makefile.
 grep -q 'scmi-ise =' arch/arm64/boot/dts/mediatek/mt6878.dts
@@ -25,7 +26,8 @@ ccflags-y += -DCONFIG_UFS_MEDIATEK_INTERNAL=1
 obj-m := mtk-mmc.o mtk-mmc-dbg.o cqhci.o
 cqhci-y := cqhci-core.o
 cqhci-\$(CONFIG_MMC_CRYPTO) += cqhci-crypto.o
-obj-m += rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o
+ccflags-y += -I$kernel/drivers/mmc
+obj-m += rpmb-mtk.o rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o
 rpmb-y := core.o
 ccflags-y += -I$PWD/include/linux/soc/mediatek -I$m/tinysys_scmi -I$m/ise_lpm -I$PWD/drivers/mailbox
 obj-m += mtk-dvfsrc.o mtk-ise-mailbox.o ise_lpm.o
@@ -47,7 +49,7 @@ for key in DEVICE_MODULES_SCSI_UFS_MEDIATEK SCSI_UFS_MEDIATEK_DBG MTK_RPMB MTK_B
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
-objects=(mtk-mmc.o mtk-mmc-dbg.o cqhci.o rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o blocktag.o mtk-ise-mailbox.o ise_lpm.o mtk-dvfsrc.o)
+objects=(rpmb-mtk.o mtk-mmc.o mtk-mmc-dbg.o cqhci.o rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o blocktag.o mtk-ise-mailbox.o ise_lpm.o mtk-dvfsrc.o)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" "${objects[@]}"
 for unit in "${objects[@]}"; do
     llvm-readelf -h "$out/$unit" | grep AArch64

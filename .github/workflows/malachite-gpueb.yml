@@ -8,6 +8,9 @@ on:
       - tools/malachite/link-early.sh
       - tools/malachite/link-supply.sh
       - tools/malachite/check-ufs.sh
+      - tools/malachite/link-iommu.sh
+      - 'drivers/iommu/**'
+      - 'drivers/misc/mediatek/iommu/**'
       - 'drivers/mmc/host/**'
       - 'drivers/ufs/**'
       - drivers/mailbox/mtk-ise-mailbox.c
@@ -106,7 +109,10 @@ jobs:
         run: bash tools/malachite/link-cmdq.sh /tmp/k
       - name: Link PMIC, SPMI, regulator and UFS PHY modules
         run: bash tools/malachite/link-supply.sh /tmp/k
+      - name: Link display and APU IOMMU with the secure firmware interface
+        run: bash tools/malachite/link-iommu.sh /tmp/k
       - name: Link UFS, MMC and CQHCI with storage providers
+        if: ${{ !cancelled() && env.MALACHITE_EXPORTS != '' }}
         run: bash tools/malachite/check-ufs.sh /tmp/k
       - name: Link MT6878 panel extensions and touchscreen panel identity
         run: bash tools/malachite/display/link.sh /tmp/k

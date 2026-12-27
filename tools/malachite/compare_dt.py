@@ -211,3 +211,38 @@ def test_invalid_gpu(props):
 
 
 test_invalid_gpu(board)
+
+
+def storage_nodes(props):
+    """Count only devices enabled through the full ancestor chain."""
+    def enabled(node):
+        while node:
+            if props.get((node, "status"), b"okay\0").rstrip(b"\0") not in (b"ok", b"okay"):
+                return False
+            node = node.rpartition("/")[0] or ("/" if node != "/" else "")
+        return True
+
+    result = {}
+    for name in ("mt8183-ufshci", "mt8183-ufsphy", "mt6878-mmc", "ise-mbox", "ise-lpm",
+                 "mt6878-disp-iommu", "mt6878-apu-iommu0"):
+        compat = ("mediatek," + name).encode()
+        result[name] = sorted(node for (node, key), value in props.items()
+                              if key == "compatible" and compat in value.split(b"\0")
+                              and enabled(node))
+    return result
+
+
+reference = storage_nodes(read("old-board.dtb"))
+candidate = storage_nodes(board)
+for name, paths in reference.items():
+    print("MT6878 active", name, "reference", paths, "candidate", candidate[name])
+    if paths != candidate[name]:
+        raise ValueError(f"changed active devices for {name}")
+if candidate["mt8183-ufshci"] != ["/soc/ufshci@112b0000"]:
+    raise ValueError("expected a single active Malachite UFS host")
+if not (candidate["ise-mbox"] and candidate["ise-lpm"]):
+    print("STORAGE BLOCKER: UFS ISE providers lack active DT matches")
+for node in ("/soc", "/soc/ufshci@112b0000"):
+    changed = {**board, (node, "status"): b"disabled\0"}
+    if storage_nodes(changed)["mt8183-ufshci"]:
+        raise AssertionError(f"disabled {node} left the UFS host active")

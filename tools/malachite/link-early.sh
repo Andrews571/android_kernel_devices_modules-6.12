@@ -11,18 +11,18 @@ for unit in clk-fmeter clkchk mtk-pd-chk clk-mtk clk-gate clk-mux clk-pll "${clo
     cp "drivers/clk/mediatek/$unit.c" "$out/"
 done
 cp drivers/soc/mediatek/mtk-scpsys{,-mt6878}.c "$out/"
-cp drivers/pinctrl/mediatek/{pinctrl-mt6878,pinctrl-paris,pinctrl-mtk-common-v2,mtk-eint}.c "$out/"
+cp drivers/pinctrl/mediatek/{pinctrl-mt6878,pinctrl-paris,pinctrl-mtk-common-v2,pinctrl-mtk-common-v2_debug,mtk-eint}.c "$out/"
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$PWD/drivers/soc/mediatek -I$PWD/drivers/clk/mediatek -I$PWD/drivers/pinctrl/mediatek -I$kernel/drivers/pinctrl -I$kernel/drivers/pinctrl/mediatek
 ccflags-y += -I$PWD/drivers/misc/mediatek/include -DCONFIG_DEVICE_MODULES_EINT_MTK_MODULE=1
 ccflags-y += -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_V2_MODULE=1 -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_PARIS_MODULE=1 -DCONFIG_DEVICE_MODULES_COMMON_CLK_MEDIATEK_MODULE=1
-obj-m := mtk-scpsys.o mtk-scpsys-mt6878.o pinctrl-mt6878.o pinctrl-mtk-v2.o clk-common.o ${clocks[*]/%/.o}
+obj-m := mtk-scpsys.o mtk-scpsys-mt6878.o pinctrl-mt6878.o pinctrl-mtk-v2.o pinctrl-mtk-common-v2_debug.o clk-common.o ${clocks[*]/%/.o}
 pinctrl-mtk-v2-y := mtk-eint.o pinctrl-mtk-common-v2.o pinctrl-paris.o
 clk-common-y := clk-fmeter.o clkchk.o mtk-pd-chk.o clk-mtk.o clk-gate.o clk-mux.o clk-pll.o
 EOF
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" modules
-for name in mtk-scpsys mtk-scpsys-mt6878 pinctrl-mt6878 pinctrl-mtk-v2 clk-common "${clocks[@]}"; do
+for name in mtk-scpsys mtk-scpsys-mt6878 pinctrl-mt6878 pinctrl-mtk-v2 pinctrl-mtk-common-v2_debug clk-common "${clocks[@]}"; do
     ko=$out/$name.ko
     llvm-readelf -h "$ko" | grep AArch64
     llvm-readelf -SW "$ko" | grep __versions
