@@ -37,6 +37,7 @@ if grep -qx CONFIG_RPMB_INTF_DEV=y "$cfg"; then
     echo 'rpmb-y += cdev.o' >> "$out/Kbuild"
     echo 'ccflags-y += -DCONFIG_RPMB_INTF_DEV=1' >> "$out/Kbuild"
 fi
+grep -qx CONFIG_MTK_TINYSYS_SCMI=m "$cfg"
 grep -qx CONFIG_UFS_MEDIATEK_INTERNAL=y "$cfg"
 for key in DEVICE_MODULES_SCSI_UFS_MEDIATEK SCSI_UFS_MEDIATEK_DBG MTK_RPMB MTK_BLOCK_IO_TRACER MTK_ISE_MBOX MTK_ISE_LPM_SUPPORT DEVICE_MODULES_MMC_DEBUG MTK_AEE_FEATURE MTK_AEE_IPANIC MTK_DVFSRC; do
     grep -qx "CONFIG_$key=m" "$cfg"
@@ -58,7 +59,7 @@ comm -23 "$out/imports" "$out/providers" > "$out/pending"
 echo 'UFS external imports outside the current provider inventory'
 cat "$out/pending"
 wc -l "$out/imports" "$out/pending"
-if test -s "$out/pending"; then
+if grep -qvx __this_module "$out/pending"; then
     git grep -nF -f "$out/pending" -- drivers | grep 'EXPORT_SYMBOL' | head -60 || true
 fi
 

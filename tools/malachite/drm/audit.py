@@ -93,3 +93,15 @@ if __name__ == "__main__":
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
             if "mediatek_drm" not in graph[consumer]:
                 raise ValueError(f"{consumer}: missing integrated DRM provider")
+
+        # Guard against a config change silently compiling out storage support.
+        storage = {
+            "ufs_mediatek_mod": {"ufs_mediatek_dbg", "irq_dbg", "blocktag",
+                                 "rpmb", "ise_lpm", "mtk_ise_mailbox"},
+            "ise_lpm": {"tinysys_scmi", "mtk_dvfsrc"},
+            "blocktag": {"mrdump"},
+        }
+        for consumer, providers in storage.items():
+            missing = providers - graph[consumer]
+            if missing:
+                raise ValueError(f"{consumer}: missing storage providers {sorted(missing)}")
