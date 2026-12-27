@@ -9,6 +9,7 @@ on:
       - tools/malachite/link-supply.sh
       - tools/malachite/link-power.sh
       - tools/malachite/link-charging.sh
+      - 'drivers/misc/mediatek/monitor_hang/**'
       - 'drivers/power/supply/**'
       - 'drivers/misc/mediatek/typec/tcpc/**'
       - 'drivers/thermal/mediatek/**'

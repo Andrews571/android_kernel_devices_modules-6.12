@@ -352,10 +352,14 @@ def channels(props, node):
         if props[provider, "#io-channel-cells"] != struct.pack(">I", 1):
             raise ValueError(f"unexpected ADC specifier for {node}")
         # MT6363/9 enumerate their inputs by name. MT6375 has fixed indexes.
+        # pmic_adc_fwnode_xlate encodes the pull-up in bits 8..15.
+        value = int.from_bytes(index, "big")
         children = [p for (p, k), v in props.items() if k == "channel"
-                    and p.rpartition("/")[0] == provider and v == index]
-        if len(children) > 1:
-            raise ValueError(f"ambiguous ADC channel at {node}")
+                    and p.rpartition("/")[0] == provider
+                    and v == struct.pack(">I", value & 0xff)
+                    and props.get((p, "pures"), bytes(4)) == struct.pack(">I", value >> 8)]
+        if len(children) > 1 or (not children and provider.endswith("-auxadc")):
+            raise ValueError(f"invalid ADC mapping at {node}: {provider} {value}")
         result.append(children[0] if children else (provider, int.from_bytes(index, "big")))
     return result
 
