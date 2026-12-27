@@ -21,6 +21,7 @@ ccflags-y += -I$PWD/drivers/misc/mediatek/include -I$PWD/drivers/spmi -I$PWD/dri
 ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_PMIC_WRAP_MODULE=1 -DCONFIG_DEVICE_MODULES_SPMI_MTK_PMIF_MODULE=1 -DCONFIG_MFD_MTK_SPMI_PMIC_MODULE=1
 ccflags-y += -I$PWD/drivers/ufs -I$PWD/drivers/ufs/vendor -I$kernel/drivers/ufs/core -I$kernel/drivers/ufs/host -I$PWD/drivers/char/rpmb
 ccflags-y += -DCONFIG_UFS_MEDIATEK_INTERNAL=1 -DCONFIG_DEVICE_MODULES_SCSI_UFS_MEDIATEK_MODULE=1
+CFLAGS_spmi-mtk-pmif-core.o += -DCONFIG_MTK_AEE_FEATURE_MODULE=1
 spmi-mtk-pmif-y := spmi-mtk-pmif-core.o spmi-mtk-debug.o
 obj-m := ${files[*]/%.c/.o}
 EOF
