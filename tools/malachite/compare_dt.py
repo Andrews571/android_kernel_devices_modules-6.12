@@ -277,3 +277,45 @@ for image in (old, board):
     if binding is not None and (not binding or len(binding) % 4):
         raise ValueError("malformed MiTEE CPU binding")
     print("MiTEE CPU binding:", list(struct.iter_unpack(">I", binding)) if binding else "online CPUs")
+
+
+def check_dvfsrc(props):
+    # Resolve references separately because phandle numbers can differ.
+    rc = "/soc/dvfsrc@1c00f000"
+    supply = rc + "/dvfsrc-vcore"
+    helper = rc + "/dvfsrc-helper"
+    if props[rc, "#interconnect-cells"] != struct.pack(">I", 1):
+        raise ValueError("unexpected number of DVFSRC interconnect cells")
+    if (supply, "regulator-always-on") not in props:
+        raise ValueError("lost VCORE always-on constraint")
+    if props[helper, "rc-vcore-supply"] != props[supply, "phandle"]:
+        raise ValueError("DVFSRC helper references another VCORE regulator")
+    limits = tuple(struct.unpack(">I", props[supply, f"regulator-{k}-microvolt"])[0]
+                   for k in ("min", "max"))
+    peak = []
+    refs = bytearray()
+    for i in range(7):
+        opp = f"{rc}/opp{i}"
+        refs.extend(props[opp, "phandle"])
+        peak.append(struct.unpack(">I", props[opp, "opp-peak-KBps"])[0])
+    if props[helper, "required-opps"] != refs:
+        raise ValueError("DVFSRC OPP order mismatch")
+    if any(x <= y for x, y in zip(peak, peak[1:])):
+        raise ValueError("DVFSRC bandwidth must decrease from OPP0 to OPP6")
+    return limits, peak
+
+
+baseline = check_dvfsrc(old)
+print("MT6878 VCORE limits (uV), DRAM peaks (KBps)", baseline)
+if check_dvfsrc(board) != baseline:
+    raise ValueError("VCORE limits or DRAM peak bandwidth differ from reference")
+rc = "/soc/dvfsrc@1c00f000"
+for key in ((rc + "/dvfsrc-helper", "required-opps"),
+            (rc + "/dvfsrc-helper", "rc-vcore-supply"),
+            (rc + "/opp1", "opp-peak-KBps")):
+    try:
+        check_dvfsrc({**board, key: bytes(len(board[key]))})
+    except ValueError:
+        continue
+    raise AssertionError(f"DVFSRC accepted broken {key}")
+print("Rejected three inconsistent DVFSRC references or bandwidth values")

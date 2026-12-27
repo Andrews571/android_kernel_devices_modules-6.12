@@ -87,7 +87,7 @@ if __name__ == "__main__":
         collect(root, sys.argv[2:])
     else:
         mods = {p.stem: json.loads(p.read_text()) for p in sorted(root.glob("*.json"))}
-        if len(mods) != 99 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 102 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
@@ -107,6 +107,7 @@ if __name__ == "__main__":
             "rpmb_mtk": {"ufs_mediatek_mod", "rpmb", "mcDrvModule_ffa"},
             "mitee": {"ffa_v11"},
             "mcDrvModule_ffa": {"ffa_v11"},
+            "mtk_dvfsrc_helper": {"mtk_dvfsrc", "mtk_dramc", "mtk_mmdvfs_debug"},
             "mtk_dvfsrc_regulator": {"mtk_dvfsrc"},
             "mtk_dvfsrc_devfreq": {"mtk_dvfsrc"},
             "mtk_emi": {"mtk_dvfsrc"},
