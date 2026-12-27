@@ -49,11 +49,26 @@ def collect(root, directories):
                 json.dump(dict(deps=deps, imports=imports, exports=exports), fp)
 
 
+def check_allocator(mods, ack):
+    # The pinned ACK built zsmalloc as a module. Accept the rebuilt module
+    # only with the same complete symbol set and CRCs as that exact owner.
+    expected = {}
+    for line in ack.splitlines():
+        crc, sym, owner, *_ = line.split()
+        if owner == "mm/zsmalloc":
+            expected[sym] = int(crc, 16)
+    if not expected or expected != mods["zsmalloc"]["exports"]:
+        raise ValueError("rebuilt zsmalloc differs from pinned ACK exports")
+    print(f"zsmalloc ACK export match {len(expected)}/{len(expected)} (100%)")
+
+
 def verify(mods, ack):
+    check_allocator(mods, ack)
     providers = {}
     for line in ack.splitlines():
         crc, sym, owner, *_ = line.split()
-        providers[sym] = (canonical(Path(owner).name), int(crc, 16))
+        if owner != "mm/zsmalloc":
+            providers[sym] = (canonical(Path(owner).name), int(crc, 16))
     for name, mod in mods.items():
         for sym, crc in mod["exports"].items():
             if sym in providers:
@@ -93,10 +108,11 @@ if __name__ == "__main__":
             sec_rng nvmem_mtk_devinfo mt6685_core mt6685_audclk rtc_mt6685
             bootprof log_store usb_meta mtk_pep mtk_pep20 mtk_pep40 mtk_pep45
             leds_mtk_disp leds_mtk_pwm regulator_vibrator timer_mediatek mtk_vmm_spm pidmap mtk_printk_ctrl
-            cache_parity bus_parity dbg_error_flag dbgtop_drm last_bus pmic_lvsys_notify mtk_battery_oc_throttling""".split())
+            cache_parity bus_parity dbg_error_flag dbgtop_drm last_bus pmic_lvsys_notify mtk_battery_oc_throttling
+            zsmalloc zram reboot_mode syscon_reboot_mode reset_ti_syscon arm_dsu_pmu""".split())
         if first_stage - mods.keys():
             raise ValueError(f"missing first-stage candidates: {sorted(first_stage - mods.keys())}")
-        if len(mods) != 175 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 181 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
@@ -105,6 +121,8 @@ if __name__ == "__main__":
 
         # Guard against a config change silently compiling out storage support.
         storage = {
+            "zram": {"zsmalloc"},
+            "syscon_reboot_mode": {"reboot_mode"},
             "leds_mtk_disp": {"mtk_panel_ext", "mediatek_drm", "leds_mtk"},
             "leds_mtk_pwm": {"mediatek_drm", "leds_mtk"},
             "log_store": {"mrdump"},

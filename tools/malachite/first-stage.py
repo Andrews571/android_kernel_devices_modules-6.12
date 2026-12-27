@@ -34,12 +34,18 @@ def compare(entries, graph, title):
                    if positions[d] > positions[m])
     print(title, "matching entries", sum(counts[m] for m in common), "/", len(entries),
           "distinct", len(common), "/", len(counts))
+    hits = sum(counts[m] for m in common)
+    print(f"{title} name coverage: {hits}/{len(entries)} ({hits/len(entries):.2%}), "
+          f"distinct: {len(common)}/{len(counts)} ({len(common)/len(counts):.2%})")
+    closed = {n for n in common if closure[n] <= requested}
+    print(f"{title} distinct names with all linked providers listed: "
+          f"{len(closed)}/{len(counts)} ({len(closed)/len(counts):.2%})")
     print("Repeated names:", sorted(m for m in counts if counts[m] > 1))
     print("Unmatched names:", *sorted(absent))
     print("Additional transitive providers:", *sorted(extras))
     print("Direct providers listed later (review loader behavior):", later)
     for name in ("ufs_mediatek_mod", "rpmb_mtk", "mitee", "mcDrvModule_ffa",
-                 "mtk_mmc", "auth_battery", "gt9916r"):
+                 "mtk_mmc", "auth_battery", "gt9916r", "zram", "syscon_reboot_mode"):
         if name in graph:
             print(name, "providers outside list:", *sorted(closure[name] - requested))
     return common, absent, extras, later

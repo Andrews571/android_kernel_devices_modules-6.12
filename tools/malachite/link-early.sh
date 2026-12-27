@@ -43,4 +43,5 @@ fi
 
 if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
     python3 tools/malachite/drm/audit.py collect "$out"
+    bash tools/malachite/link-ack-boot.sh "$kernel"
 fi
