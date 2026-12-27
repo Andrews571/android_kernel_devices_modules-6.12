@@ -89,12 +89,12 @@ if __name__ == "__main__":
         mods = {p.stem: json.loads(p.read_text()) for p in sorted(root.glob("*.json"))}
         if "xhci_mtk_hcd_v2" not in mods:
             raise ValueError("missing MediaTek USB host controller")
-        first_stage = set("""i2c_mt65xx spi_mt65xx pwm_mtk_disp mtk_wdt\
-            sec_rng nvmem_mtk_devinfo mt6685_core mt6685_audclk rtc_mt6685\
+        first_stage = set("""i2c_mt65xx spi_mt65xx pwm_mtk_disp mtk_wdt
+            sec_rng nvmem_mtk_devinfo mt6685_core mt6685_audclk rtc_mt6685
             bootprof log_store usb_meta mtk_pep mtk_pep20 mtk_pep40 mtk_pep45""".split())
         if first_stage - mods.keys():
             raise ValueError(f"missing first-stage candidates: {sorted(first_stage - mods.keys())}")
-        if len(mods) != 156 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 161 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
@@ -103,6 +103,9 @@ if __name__ == "__main__":
 
         # Guard against a config change silently compiling out storage support.
         storage = {
+            "auth_battery": {"hardware_info", "battery_auth_class"},
+            "sc8541_charger": {"charger_class", "hardware_info"},
+            "bq25960_charger": {"charger_class", "hardware_info"},
             "ufs_mediatek_mod": {"ufs_mediatek_dbg", "irq_dbg", "blocktag",
                                  "rpmb", "ise_lpm", "mtk_ise_mailbox"},
             "ise_lpm": {"tinysys_scmi", "mtk_dvfsrc"},

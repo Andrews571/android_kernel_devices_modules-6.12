@@ -26,3 +26,5 @@ llvm-readelf -SW "$ko" | grep __versions
 test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
 echo "MiTEE depends on $(modinfo -F depends "$ko")"
 python3 tools/malachite/drm/audit.py collect "$out"
+
+bash tools/malachite/link-battery.sh "$kernel" "$work" "$rev"

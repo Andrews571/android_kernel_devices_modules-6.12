@@ -1,0 +1,486 @@
+diff --git a/drivers/misc/mediatek/hardware_info/hardware_info.c b/drivers/misc/mediatek/hardware_info/hardware_info.c
+index aa42717..010688d 100644
+--- a/drivers/misc/mediatek/hardware_info/hardware_info.c
++++ b/drivers/misc/mediatek/hardware_info/hardware_info.c
+@@ -39,7 +39,7 @@ int hardwareinfo_set_prop(int cmd, const char *name)
+ {
+         if(cmd < 0 || cmd >= HARDWARE_MAX_ITEM)
+                 return -1;
+-        strcpy(hardwareinfo_name[cmd], name);
++        strscpy(hardwareinfo_name[cmd], name, sizeof(hardwareinfo_name[cmd]));
+         return 0;
+ }
+ int __weak tid_hardware_info_get(char *buf, int size)
+@@ -196,28 +196,17 @@ err_out:
+ }
+ static ssize_t show_boardinfo(struct device *dev, struct device_attribute *attr, char *buf)
+ {
+-        int i = 0;
+-        char temp_buffer[HARDWARE_MAX_ITEM_LONGTH];
+-        int buf_size = 0;
+-        for(i = 0; i < HARDWARE_MAX_ITEM; i++)
+-        {
+-                memset(temp_buffer, 0, HARDWARE_MAX_ITEM_LONGTH);
+-                if(i == HARDWARE_LCD)
+-                {
+-                        sprintf(temp_buffer, "%s : %s\n", hardwareinfo_items[i], Lcm_name);
+-                }
+-                else if(i == HARDWARE_BT || i == HARDWARE_WIFI || i == HARDWARE_GPS || i == HARDWARE_FM)
+-                {
+-                        sprintf(temp_buffer, "%s : %s\n", hardwareinfo_items[i], "Qualcomm");
+-                }
+-                else
+-                {
+-                        sprintf(temp_buffer, "%s : %s\n", hardwareinfo_items[i], hardwareinfo_name[i]);
+-                }
+-                strcat(buf, temp_buffer);
+-                buf_size +=strlen(temp_buffer);
++        int i, len = 0;
++
++        for (i = 0; i < HARDWARE_MAX_ITEM && len < PAGE_SIZE; i++) {
++                const char *value = i == HARDWARE_LCD ? Lcm_name : hardwareinfo_name[i];
++
++                if (!hardwareinfo_items[i])
++                        continue;
++                len += sysfs_emit_at(buf, len, "%s : %.*s\n", hardwareinfo_items[i],
++                                     HARDWARE_MAX_ITEM_LONGTH, value);
+         }
+-        return buf_size;
++        return len;
+ }
+ static DEVICE_ATTR(boardinfo, S_IRUGO, show_boardinfo, NULL);
+ static int boardinfo_probe(struct platform_device *pdev)
+@@ -231,12 +220,11 @@ static int boardinfo_probe(struct platform_device *pdev)
+         dev_info(dev, "%s: ok\n", __func__);
+         return 0;
+ }
+-static int boardinfo_remove(struct platform_device *pdev)
++static void boardinfo_remove(struct platform_device *pdev)
+ {
+         struct device *dev = &pdev->dev;
+         device_remove_file(dev, &dev_attr_boardinfo);
+         dev_info(&pdev->dev, "%s\n", __func__);
+-        return 0;
+ }
+ static struct file_operations hardwareinfo_fops = {
+         .owner = THIS_MODULE,
+@@ -272,14 +260,17 @@ static int __init hardwareinfo_init_module(void)
+                 return -ENODEV;
+         }
+         ret = platform_driver_register(&boardinfo_driver);
+-        if(ret != 0)
+-        {
+-                return -ENODEV;
++        if (ret) {
++                platform_driver_unregister(&boardinfo_driver);
++        misc_deregister(&hardwareinfo_device);
++                return ret;
+         }
+         return 0;
+ }
+ static void __exit hardwareinfo_exit_module(void)
+ {
++        platform_driver_unregister(&boardinfo_driver);
++        platform_driver_unregister(&boardinfo_driver);
+         misc_deregister(&hardwareinfo_device);
+ }
+ module_init(hardwareinfo_init_module);
+diff --git a/drivers/power/supply/battery_secrete/auth_battery.c b/drivers/power/supply/battery_secrete/auth_battery.c
+index 6729af9..803ce4a 100644
+--- a/drivers/power/supply/battery_secrete/auth_battery.c
++++ b/drivers/power/supply/battery_secrete/auth_battery.c
+@@ -7,7 +7,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/gpio.h>
+ #include <linux/gpio/driver.h>
+-#include <linux/of_gpio.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/power_supply.h>
+ #include <linux/hardware_info.h>
+ #include "battery_auth_class.h"
+@@ -144,7 +144,7 @@ static void auth_battery_dwork(struct work_struct *work)
+ 	struct auth_data *info = container_of(to_delayed_work(work),
+ 					      struct auth_data, dwork);
+ 
+-	int authen_result;
++	int authen_result = -ENODEV;
+ 	static int retry_authentic = 0;
+ 
+ 	for (i = 0; i < MAX_SUPPLY; i++) {
+@@ -212,8 +212,6 @@ static int __init auth_battery_init(void)
+ 		return -ENOMEM;
+ 	for (i = 0; i < MAX_SUPPLY; i++) {
+ 		info->auth_dev[i] = get_batt_auth_by_name(auth_device_name[i]);
+-		if (!info->auth_dev[i])
+-			break;
+ 	}
+ 	cfg.drv_data = info;
+ 	info->desc.name = "batt_verify";
+@@ -223,8 +221,13 @@ static int __init auth_battery_init(void)
+ 	info->desc.get_property = verify_get_property;
+ 	info->verify_psy =
+ 	    power_supply_register(NULL, &(info->desc), &cfg);
+-	if (!(info->verify_psy)) {
+-		pr_err("%s register verify psy fail\n", __func__);
++	if (IS_ERR(info->verify_psy)) {
++		ret = PTR_ERR(info->verify_psy);
++		for (i = 0; i < MAX_SUPPLY; i++)
++			if (info->auth_dev[i])
++				put_device(&info->auth_dev[i]->dev);
++		kfree(info);
++		return ret;
+ 	}
+ 
+ 	INIT_DELAYED_WORK(&info->dwork, auth_battery_dwork);
+@@ -272,10 +275,13 @@ static void __exit auth_battery_exit(void)
+ {
+ 	int i = 0;
+ 
++	cancel_delayed_work_sync(&g_info->dwork);
++	cancel_delayed_work_sync(&g_info->dwork);
+ 	power_supply_unregister(g_info->verify_psy);
+ 
+ 	for (i = 0; i < MAX_SUPPLY; i++)
+-		auth_device_unregister(g_info->auth_dev[i]);
++		if (g_info->auth_dev[i])
++			put_device(&g_info->auth_dev[i]->dev);
+ 
+ 	kfree(g_info);
+ }
+diff --git a/drivers/power/supply/battery_secrete/battery_auth_class.c b/drivers/power/supply/battery_secrete/battery_auth_class.c
+index ba32e9d..1cd73c0 100644
+--- a/drivers/power/supply/battery_secrete/battery_auth_class.c
++++ b/drivers/power/supply/battery_secrete/battery_auth_class.c
+@@ -7,12 +7,13 @@
+ #include <linux/platform_device.h>
+ #include <linux/gpio.h>
+ #include <linux/gpio/driver.h>
+-#include <linux/of_gpio.h>
++#include <linux/of.h>
++#include <linux/gpio/consumer.h>
+ #include "battery_auth_class.h"
+ 
+ static struct class *auth_class;
+ static struct gpio_desc *gpiod;
+-struct regulator *vreg;
++
+ 
+ static ssize_t name_show(struct device *dev,
+ 			 struct device_attribute *attr, char *buf)
+@@ -106,6 +107,10 @@ struct auth_device *auth_device_register(const char *name,
+ 
+ 	pr_debug("%s: name = %s\n", __func__, name);
+ 
++	if (IS_ERR_OR_NULL(auth_class) || IS_ERR_OR_NULL(gpiod))
++		return ERR_PTR(-EPROBE_DEFER);
++	if (IS_ERR_OR_NULL(auth_class) || IS_ERR_OR_NULL(gpiod))
++		return ERR_PTR(-EPROBE_DEFER);
+ 	auth_dev = kzalloc(sizeof(*auth_dev), GFP_KERNEL);
+ 	if (!auth_dev)
+ 		return ERR_PTR(-ENOMEM);
+@@ -116,12 +121,12 @@ struct auth_device *auth_device_register(const char *name,
+ 	auth_dev->dev.parent = parent;
+ 	auth_dev->dev.release = auth_device_release;
+ 	auth_dev->gpiod = gpiod;
+-	dev_set_name(&auth_dev->dev, name);
++	dev_set_name(&auth_dev->dev, "%s", name);
+ 	dev_set_drvdata(&auth_dev->dev, devdata);
+ 
+ 	rc = device_register(&auth_dev->dev);
+ 	if (rc) {
+-		kfree(auth_dev);
++		put_device(&auth_dev->dev);
+ 		return ERR_PTR(rc);
+ 	}
+ 
+@@ -155,7 +160,7 @@ struct auth_device *get_batt_auth_by_name(const char *name)
+ {
+ 	struct device *dev;
+ 
+-	if (!name)
++	if (!name || IS_ERR_OR_NULL(auth_class))
+ 		return (struct auth_device *) NULL;
+ 
+ 	dev = class_find_device(auth_class, NULL, name,
+@@ -166,41 +171,55 @@ struct auth_device *get_batt_auth_by_name(const char *name)
+ 
+ EXPORT_SYMBOL(get_batt_auth_by_name);
+ 
+-static int onewire_gpio_probe(struct platform_device *pdev)
++static void onewire_disable(void *data)
+ {
+-	enum gpiod_flags gflags = GPIOD_OUT_LOW_OPEN_DRAIN;
+-	int status = 0;
+-
+-	auth_class = class_create(THIS_MODULE, "battery_auth");
+-	if (IS_ERR(auth_class)) {
+-		pr_notice("Unable to create auth class\n");
+-		return -ENODEV;
+-	}
+-
+-	auth_class->dev_groups = auth_groups;
+-
+-	gpiod = devm_gpiod_get_index(&(pdev->dev), NULL, 0, gflags);
+-	if (IS_ERR(gpiod)) {
+-		pr_err("%s gpio_request (pin) failed\n", __func__);
+-		return PTR_ERR(gpiod);
+-	}
+-
+-	gpiod_direction_output(gpiod, 1);
+-
+-	vreg = regulator_get(&(pdev->dev), DTS_VOlT_REGULATER);
+-	if (IS_ERR(vreg)) {
+-		pr_err("%s get vreg fail\n", __func__);
+-		return -EPERM;
+-	}
++	regulator_disable(data);
++}
+ 
+-	status = regulator_set_voltage(vreg, 3300000, 3300000);
+-	status = regulator_enable(vreg);
+-	status = regulator_get_voltage(vreg);
+-	pr_err("power on regulator_value %d!!\n", status);
+-	pr_err("%s succ\n", __func__);
++static int onewire_gpio_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct regulator *vreg;
++	struct gpio_desc *line;
++	struct class *cls;
++	int ret;
++
++	line = devm_gpiod_get_index(dev, NULL, 0, GPIOD_OUT_LOW_OPEN_DRAIN);
++	if (IS_ERR(line))
++		return PTR_ERR(line);
++	ret = gpiod_direction_output(line, 1);
++	if (ret)
++		return ret;
++
++	vreg = devm_regulator_get(dev, DTS_VOlT_REGULATER);
++	if (IS_ERR(vreg))
++		return PTR_ERR(vreg);
++	ret = regulator_set_voltage(vreg, 3300000, 3300000);
++	if (ret)
++		return ret;
++	ret = regulator_enable(vreg);
++	if (ret)
++		return ret;
++	ret = devm_add_action_or_reset(dev, onewire_disable, vreg);
++	if (ret)
++		return ret;
++
++	cls = class_create("battery_auth");
++	if (IS_ERR(cls))
++		return PTR_ERR(cls);
++	cls->dev_groups = auth_groups;
++	gpiod = line;
++	auth_class = cls;
+ 	return 0;
+ }
+ 
++static void onewire_gpio_remove(struct platform_device *pdev)
++{
++	class_destroy(auth_class);
++	auth_class = NULL;
++	gpiod = NULL;
++}
++
+ static const struct of_device_id onewire_gpio_dt_match[] = {
+ 	{.compatible = "xiaomi,onewire_gpio"},
+ 	{},
+@@ -210,9 +229,11 @@ static struct platform_driver onewire_gpio_driver = {
+ 	.driver = {
+ 		   .owner = THIS_MODULE,
+ 		   .name = "onewire_gpio",
++		   .suppress_bind_attrs = true,
+ 		   .of_match_table = onewire_gpio_dt_match,
+ 		   },
+ 	.probe = onewire_gpio_probe,
++	.remove = onewire_gpio_remove,
+ };
+ 
+ static int __init batt_auth_class_init(void)
+diff --git a/drivers/power/supply/bq25960_charger.c b/drivers/power/supply/bq25960_charger.c
+index a3cd21b..50beebb 100644
+--- a/drivers/power/supply/bq25960_charger.c
++++ b/drivers/power/supply/bq25960_charger.c
+@@ -25,7 +25,7 @@
+ #include <linux/math64.h>
+ #include <linux/regmap.h>
+ #include <linux/hardware_info.h>
+-#include "mtk_charger.h"
++#include "malachite-cp.h"
+ #include "charger_class.h"
+ 
+ #define BQ25960_DRV_VERSION              "1.0.0_G"
+@@ -961,7 +961,7 @@ static int bq25960_register_interrupt(struct bq25960 *bq)
+ {
+     int ret;
+     if (gpio_is_valid(bq->irq_gpio)) {
+-        ret = gpio_request_one(bq->irq_gpio, GPIOF_DIR_IN,"bq25960_irq");
++        ret = devm_gpio_request_one(bq->dev, bq->irq_gpio, GPIOF_IN,"bq25960_irq");
+         if (ret) {
+             dev_err(bq->dev,"failed to request bq25960_irq\n");
+             return -EINVAL;
+@@ -1362,16 +1362,18 @@ static int ti_bq25960_dump_reg(struct charger_device *chg_dev)
+ 	return ret;
+ }
+ 
+-static const struct charger_ops bq25960_chargerpump_ops = {
+-	.enable = ti_bq25960_set_enable,
+-	.is_enabled = ti_bq25960_get_is_enable,
+-	.get_vbus_adc = ti_bq25960_get_vbus,
+-	.get_ibus_adc = ti_bq25960_get_ibus,
++static const struct malachite_cp_ops bq25960_chargerpump_ops = {
++	.base = {
++		.enable = ti_bq25960_set_enable,
++		.is_enabled = ti_bq25960_get_is_enable,
++		.get_vbus_adc = ti_bq25960_get_vbus,
++		.get_ibus_adc = ti_bq25960_get_ibus,
++		.get_ibat_adc = ti_bq25960_get_ibat,
++	},
+ 	.cp_get_vbatt = ti_bq25960_get_vbatt,
+-	.get_ibat_adc = ti_bq25960_get_ibat,
+ 	.cp_set_mode = ti_bq25960_set_cp_workmode,
+- 	.is_bypass_enabled = ti_bq25960_is_bypass_enabled,
+- 	.cp_device_init = ti_bq25960_device_init,
++	.is_bypass_enabled = ti_bq25960_is_bypass_enabled,
++	.cp_device_init = ti_bq25960_device_init,
+ 	.cp_enable_adc = ti_bq25960_set_enable_adc,
+ 	.cp_get_bypass_support = ti_bq25960_get_bypass_support,
+ 	.cp_dump_register = ti_bq25960_dump_reg,
+@@ -1452,7 +1454,7 @@ static int bq25960_parse_dt(struct bq25960 *bq, struct device *dev)
+ 
+ static int bq25960_register_charger(struct bq25960 *bq)
+ {
+-	bq->chg_dev = charger_device_register("cp_master", bq->dev, bq, &bq25960_chargerpump_ops, &bq->chg_props);
++	bq->chg_dev = charger_device_register("cp_master", bq->dev, bq, &bq25960_chargerpump_ops.base, &bq->chg_props);
+ 
+ 	return 0;
+ }
+@@ -1604,8 +1606,7 @@ static void bq25960_check_alarm_status(struct bq25960 *bq)
+ }
+ #endif
+ 
+-static int bq25960_charger_probe(struct i2c_client *client,
+-                    const struct i2c_device_id *id)
++static int bq25960_charger_probe(struct i2c_client *client)
+ {
+ 	struct bq25960 *bq;
+ 	const struct of_device_id *match;
+diff --git a/drivers/power/supply/malachite-cp.h b/drivers/power/supply/malachite-cp.h
+new file mode 100644
+index 0000000..62c3980
+--- /dev/null
++++ b/drivers/power/supply/malachite-cp.h
+@@ -0,0 +1,34 @@
++// SPDX-License-Identifier: GPL-2.0
++#ifndef MALACHITE_CP_H
++#define MALACHITE_CP_H
++#include "charger_class.h"
++
++/*
++ * Keep the MediaTek charger_device ABI intact. Only base is registered.
++ * The nine Xiaomi callbacks are type-checked here. They are not exposed
++ * through the generic class. A separate PD client interface is still needed.
++ */
++struct malachite_cp_ops {
++	struct charger_ops base;
++	int (*cp_get_vbatt)(struct charger_device *, u32 *);
++	int (*cp_set_mode)(struct charger_device *, int);
++	int (*is_bypass_enabled)(struct charger_device *, bool *);
++	int (*cp_device_init)(struct charger_device *, int);
++	int (*cp_enable_adc)(struct charger_device *, bool);
++	int (*cp_get_bypass_support)(struct charger_device *, bool *);
++	int (*cp_dump_register)(struct charger_device *);
++	int (*enable_acdrv_manual)(struct charger_device *, bool);
++	int (*cp_chip_ok)(struct charger_device *, int *);
++};
++
++enum cp_property {
++	CP_PROP_VBUS,
++	CP_PROP_IBUS,
++	CP_PROP_TDIE,
++	CP_PROP_CHIP_OK,
++};
++
++#define CP_SYSFS_FIELD_RO(_name, _prop) \
++	{ .attr = __ATTR(_name, 0444, cp_sysfs_show, cp_sysfs_store), \
++	  .prop = _prop, .get = _name##_get }
++#endif
+diff --git a/drivers/power/supply/sc8541_charger.c b/drivers/power/supply/sc8541_charger.c
+index fadedaf..c7aa850 100644
+--- a/drivers/power/supply/sc8541_charger.c
++++ b/drivers/power/supply/sc8541_charger.c
+@@ -27,7 +27,7 @@
+ #include <linux/regmap.h>
+ #include <linux/hardware_info.h>
+ 
+-#include "mtk_charger.h"
++#include "malachite-cp.h"
+ #include "charger_class.h"
+ 
+ #define SC8541_DRV_VERSION              "1.0.1_G"
+@@ -1111,16 +1111,18 @@ static int sc_sc8541_sc8541_dump_reg(struct charger_device *chg_dev)
+ 	ret = sc8541_dump_reg(sc);
+ 	return ret;
+ }
+-static const struct charger_ops sc_sc8541_chargerpump_ops = {
+-	.enable = sc_sc8541_set_enable,
+-	.is_enabled = sc_sc8541_get_is_enable,
+-	.get_vbus_adc = sc_sc8541_get_vbus,
+-	.get_ibus_adc = sc_sc8541_get_ibus,
++static const struct malachite_cp_ops sc_sc8541_chargerpump_ops = {
++	.base = {
++		.enable = sc_sc8541_set_enable,
++		.is_enabled = sc_sc8541_get_is_enable,
++		.get_vbus_adc = sc_sc8541_get_vbus,
++		.get_ibus_adc = sc_sc8541_get_ibus,
++		.get_ibat_adc = sc_sc8541_get_ibat,
++	},
+ 	.cp_get_vbatt = sc_sc8541_get_vbatt,
+-	.get_ibat_adc = sc_sc8541_get_ibat,
+ 	.cp_set_mode = sc_sc8541_set_cp_workmode,
+- 	.is_bypass_enabled = sc_sc8541_is_bypass_enabled,
+- 	.cp_device_init = sc_sc8541_device_init,
++	.is_bypass_enabled = sc_sc8541_is_bypass_enabled,
++	.cp_device_init = sc_sc8541_device_init,
+ 	.cp_enable_adc = sc_sc8541_set_enable_adc,
+ 	.cp_get_bypass_support = sc_sc8541_get_bypass_support,
+ 	.cp_dump_register = sc_sc8541_sc8541_dump_reg,
+@@ -1228,7 +1230,7 @@ static int sc8541_register_interrupt(struct sc8541_chip *sc)
+ 	int ret;
+ 
+ 	if (gpio_is_valid(sc->irq_gpio)) {
+-		ret = gpio_request_one(sc->irq_gpio, GPIOF_DIR_IN,"sc8541_irq");
++		ret = devm_gpio_request_one(sc->dev, sc->irq_gpio, GPIOF_IN,"sc8541_irq");
+ 		if (ret) {
+ 			dev_err(sc->dev,"failed to request sc8541_irq\n");
+ 			return -EINVAL;
+@@ -1503,13 +1505,13 @@ static int sc8541_register_charger(struct sc8541_chip *sc, int work_mode)
+ {
+ 	switch (work_mode) {
+ 	case SC8541_STANDALONG:
+-		sc->chg_dev = charger_device_register("cp_master", sc->dev, sc, &sc_sc8541_chargerpump_ops, &sc->chg_props);
++		sc->chg_dev = charger_device_register("cp_master", sc->dev, sc, &sc_sc8541_chargerpump_ops.base, &sc->chg_props);
+ 		break;
+ 	case SC8541_SLAVE:
+-		sc->chg_dev = charger_device_register("cp_slave", sc->dev, sc, &sc_sc8541_chargerpump_ops, &sc->chg_props);
++		sc->chg_dev = charger_device_register("cp_slave", sc->dev, sc, &sc_sc8541_chargerpump_ops.base, &sc->chg_props);
+ 		break;
+ 	case SC8541_MASTER:
+-		sc->chg_dev = charger_device_register("cp_master", sc->dev, sc, &sc_sc8541_chargerpump_ops, &sc->chg_props);
++		sc->chg_dev = charger_device_register("cp_master", sc->dev, sc, &sc_sc8541_chargerpump_ops.base, &sc->chg_props);
+ 		break;
+ 	default:
+ 		dev_err(sc->dev, "not support work_mode\n");
+@@ -1671,8 +1673,7 @@ static struct of_device_id sc8541_charger_match_table[] = {
+ 	{},
+ };
+ 
+-static int sc8541_charger_probe(struct i2c_client *client,
+-                    const struct i2c_device_id *id)
++static int sc8541_charger_probe(struct i2c_client *client)
+ {
+ 	struct sc8541_chip *sc;
+ 	const struct of_device_id *match;

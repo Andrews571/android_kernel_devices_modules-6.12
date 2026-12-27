@@ -93,4 +93,6 @@ modinfo -F alias "$out/xhci-mtk-hcd-v2.ko" | grep -E 'Cmediatek,mtk-xhci(C?\*)?$
 for binding in phy-mtk-xsphy:xsphy extcon-mtk-usb:extcon-usb mtu3:mtu3 mt6375-charger:mt6375-chg mt6375-battery:mt6375-gauge tcpc_mt6375:mt6375-tcpc pmic_lbat_service:mt6375-lbat-service charger_cooling:mt6375-charger-cooler pmic_temp:mt6363-pmic-temp pmic_temp:mt6369-pmic-temp board_temp:mt6685-tia-ntc; do
     strings "$out/${binding%:*}.ko" | grep -F "mediatek,${binding#*:}"
 done
+awk '$3 ~ /\/charger_class$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/charger-class.symvers"
+test -s "$MALACHITE_EXPORTS/charger-class.symvers"
 python3 tools/malachite/drm/audit.py collect "$out"
