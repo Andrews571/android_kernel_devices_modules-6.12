@@ -18,7 +18,7 @@ mtk_charger_framework pd_single_cp_manager rpmb-mtk sc8541_charger slg_verify
 spi-mt65xx stick_verify xhci-mtk-hcd-v2""".split()
 
 
-def inspect(path):
+def inspect(path, release="6.1.115-android14-11-g15551c4b2ca8"):
     data = path.read_bytes()
     if data[:6] != b"\x7fELF\x02\x01" or struct.unpack_from("<H", data, 18)[0] != 183:
         raise ValueError(f"{path}: expected little-endian ELF64 AArch64")
@@ -35,8 +35,8 @@ def inspect(path):
         return data[off:off+size]
 
     info = dict(x.split("=", 1) for x in section(".modinfo").decode().split("\0") if "=" in x)
-    if info["vermagic"].split()[0] != "6.1.115-android14-11-g15551c4b2ca8":
-        raise ValueError(f"{path}: wrong FMIUI baseline")
+    if info["vermagic"].split()[0] != release:
+        raise ValueError(f"{path}: expected {release}, got {info['vermagic'].split()[0]}")
     versions = {key.split(b"\0")[0].decode(): crc for crc, key in
                 struct.iter_unpack("<Q56s", section("__versions"))}
     return info, versions
@@ -78,12 +78,65 @@ def check_config(ack, device):
         k for k in config if k in ("CONFIG_ZRAM=m", "CONFIG_ZSMALLOC=m")))
 
 
+WRITEBACK = {"backing_dev", "writeback", "writeback_limit", "writeback_limit_enable", "bd_stat"}
+
+
+def check_memory(root, ack, reference=False):
+    """Read metadata from unpacked, uncompressed module directories."""
+    releases = {"vendor_ramdisk": "6.1.115-android14-11-g15551c4b2ca8",
+                "system_dlkm": "6.1.166-android14-11-g7d800f47b707"}
+    if not reference:
+        release = (ack / "include/config/kernel.release").read_text().strip()
+        if release != "6.12.52-4k-g105b5745f1d7":
+            raise ValueError("unreviewed ACK kernel.release")
+        releases = dict.fromkeys(releases, release)
+    crc = {s: int(c, 16) for c, s, *_ in
+           map(str.split, (ack / "Module.symvers").read_text().splitlines())}
+    for label in ("vendor_ramdisk", "recovery", "system"):
+        entries = (root / ("modules.load." + label)).read_text().splitlines()
+        for name in ("zsmalloc.ko", "zram.ko"):
+            if entries.count(name) != 1:
+                raise ValueError(f"{label}: expected exactly one {name}")
+        if entries.index("zsmalloc.ko") > entries.index("zram.ko"):
+            raise ValueError(f"{label}: allocator listed after ZRAM")
+    seen = {}
+    for folder, release in releases.items():
+        for name in ("zsmalloc", "zram"):
+            path = root / folder / (name + ".ko")
+            info, versions = inspect(path, release)
+            deps = "zsmalloc" if name == "zram" else ""
+            if info.get("name") != name or info.get("depends") != deps or not versions:
+                raise ValueError(f"{path}: unexpected module metadata")
+            if not reference:
+                bad = [sym for sym, value in versions.items() if crc.get(sym) != value]
+                if bad:
+                    raise ValueError(f"{path}: imports outside the pinned ABI {bad}")
+                if name in seen and seen[name] != (info["vermagic"], versions):
+                    raise ValueError(f"{name}: inconsistent candidate copies")
+                seen[name] = (info["vermagic"], versions)
+            if name == "zram":
+                strings = set(path.read_bytes().split(b"\0"))
+                found = sorted(k for k in WRITEBACK if k.encode() in strings)
+                print(folder, release, "ZRAM writeback strings", found)
+                if not reference and len(found) != len(WRITEBACK):
+                    raise ValueError(f"{path}: incomplete writeback markers")
+    print("Memory module metadata checks: 4/4 (100%). Runtime behavior requires hardware.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     for arg in ("ack", "device", "stock"):
         ap.add_argument(arg, type=Path)
+    ap.add_argument("--reference-memory", action="store_true",
+                    help="Inspect the two pinned FMIUI memory module pairs")
+    ap.add_argument("--candidate-memory", type=Path,
+                    help="Check a staged dual-copy 6.12 tree with three modules.load lists")
     args = ap.parse_args()
     check_config(args.ack, args.device)
+    if args.reference_memory:
+        check_memory(args.stock, args.ack, reference=True)
+    if args.candidate_memory:
+        check_memory(args.candidate_memory, args.ack)
     ack = {name: int(crc, 16) for crc, name, *_ in
            map(str.split, (args.ack / "Module.symvers").read_text().splitlines())}
     listed = set((args.stock / "modules.load.vendor_ramdisk").read_text().splitlines())
