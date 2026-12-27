@@ -327,7 +327,8 @@ for key in ((rc + "/dvfsrc-helper", "required-opps"),
 print("Rejected three inconsistent DVFSRC references or bandwidth values")
 
 
-power_compat = ("mediatek,mt6375-tcpc", "mediatek,mt6375-chg", "mediatek,mt6375-gauge",
+power_compat = ("mediatek,mtu3", "mediatek,xsphy", "mediatek,mtk-xhci", "mediatek,extcon-usb",
+                "mediatek,mt6375-tcpc", "mediatek,mt6375-chg", "mediatek,mt6375-gauge",
                 "mediatek,mt6375-charger-cooler", "mediatek,mt6375-lbat-service",
                 "mediatek,mt6363-pmic-temp", "mediatek,mt6369-pmic-temp", "mediatek,therm_intf",
                 "mediatek,mt6878-lvts", "mediatek,mt6878-virtual-tskin", "mediatek,backlight-cooler",
@@ -412,3 +413,30 @@ for img in (old, board):
                 raise ValueError(f"invalid cycle-400 table dimensions {stem}")
             count += 1
     print("Legacy cycle-400 profile count", count)
+
+
+def check_usb(props):
+    ctrl = "/soc/usb0@11201000"
+    ext = "/extcon-usb"
+    for endpoint, target in ((ctrl, ext), (ext, ctrl)):
+        if props[endpoint + "/port/endpoint", "remote-endpoint"] != props[target + "/port/endpoint", "phandle"]:
+            raise ValueError("broken USB role switch endpoint")
+    if props[ext, "charger"] != props[charger, "phandle"] or props[ext, "tcpc"] != props[tcpc, "tcpc,name"]:
+        raise ValueError("USB role provider mismatch")
+    if props[charger, "phys"] != props[ctrl, "phys"] or props[charger, "usb"] != props[ctrl, "phandle"]:
+        raise ValueError("charger and USB controller disagree")
+    if props[ctrl, "dr_mode"] != b"otg\0" or (ctrl, "usb-role-switch") not in props:
+        raise ValueError("missing OTG role switch")
+    if props[ctrl, "maximum-speed"] != b"high-speed\0":
+        raise ValueError("unexpected USB speed")
+    print("Shared charger PHY and bidirectional USB role endpoints verified")
+
+
+check_usb(old)
+check_usb(board)
+try:
+    check_usb({**board, ("/extcon-usb/port/endpoint", "remote-endpoint"): bytes(4)})
+except ValueError:
+    pass
+else:
+    raise AssertionError("broken USB role switch accepted")
