@@ -1,0 +1,49 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
+# Isolated MT6375 build only. No target configuration or charging limits are changed.
+set -euo pipefail
+kernel=$(realpath "$1")
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+m=$PWD/drivers/misc/mediatek
+tc=$m/typec/tcpc
+b=$PWD/drivers/power/supply
+th=$PWD/drivers/thermal/mediatek
+cfg=arch/arm64/configs/mgk_64_k612_defconfig
+tc_units=(rt-regmap tcpci tcpci_alert tcpci_core tcpci_timer tcpci_typec tcpm pd_core pd_dpm_alt_mode_dp pd_dpm_core pd_dpm_pdo_select pd_dpm_reaction pd_policy_engine pd_policy_engine_com pd_policy_engine_dbg pd_policy_engine_dfp pd_policy_engine_dr pd_policy_engine_drs pd_policy_engine_prs pd_policy_engine_snk pd_policy_engine_src pd_policy_engine_ufp pd_policy_engine_vcs pd_process_evt pd_process_evt_com pd_process_evt_dbg pd_process_evt_drs pd_process_evt_prs pd_process_evt_snk pd_process_evt_src pd_process_evt_tcp pd_process_evt_vcs pd_process_evt_vdm tcpci_event pd_dpm_mmi_adapter)
+gauge=(mtk_battery mtk_battery_algo mtk_battery_coulomb_service mtk_battery_daemon mtk_battery_interface mt6375-gauge)
+framework=(mtk_adapter_switch mtk_basic_charger mtk_charger mtk_charger_intf mtk_pulse_charger)
+for unit in "${tc_units[@]}" pd_dbg_info tcpc_mt6375 tcpci_late_sync rt_pd_manager; do
+    cp "$tc/$unit.c" "$out/"
+done
+for unit in "${gauge[@]}" "${framework[@]}" adapter_class charger_class mtk_charger_algorithm_class mtk_chg_type_det mtk_pd_adapter mtk_pd mtk_pd_hal mt6375-charger mtk-battery-manager; do
+    cp "$b/$unit.c" "$out/"
+done
+cp "$m/power_throttling/pmic_lbat_service.c" "$th"/{board_temp,pmic_temp,charger_cooling}.c "$out/"
+mods=(adapter_class charger_class mtk_charger_algorithm_class mtk_charger_framework mtk_chg_type_det mtk_pd_adapter mtk_pd_charging mt6375-charger mt6375-battery mtk_battery_manager pmic_lbat_service pd_dbg_info tcpc_class tcpc_mt6375 tcpci_late_sync rt_pd_manager board_temp pmic_temp charger_cooling)
+cat > "$out/Kbuild" <<EOF
+LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$m/usb/usb20
+ccflags-y += -I$tc -I$tc/inc -I$b -I$b/ufcs -I$PWD/drivers/mfd -I$th -I$kernel/drivers/thermal
+ccflags-y += -DCONFIG_RT_REGMAP=1 -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1
+obj-m := ${mods[*]/%/.o}
+tcpc_class-y := ${tc_units[*]/%/.o}
+mt6375-battery-y := ${gauge[*]/%/.o}
+mtk_charger_framework-y := ${framework[*]/%/.o}
+mtk_pd_charging-y := mtk_pd.o mtk_pd_hal.o
+mtk_battery_manager-y := mtk-battery-manager.o mtk_battery_interface.o
+EOF
+for key in MTK_CHARGER MTK_CHARGER_TYPE_DETECT GAUGE_MT6375 CHARGER_MT6375 TCPC_MT6375 TCPC_CLASS USB_POWER_DELIVERY MTK_TYPEC_WATER_DETECT MTK_AEE_FEATURE MTK_BOARD_THERMAL MTK_PMIC_THERMAL MTK_CHARGER_THERMAL; do
+    grep -qx "CONFIG_$key=m" "$cfg"
+    echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
+done
+providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc}.symvers)
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+for name in "${mods[@]}"; do
+    ko="$out/$name.ko"
+    llvm-readelf -h "$ko" | grep AArch64
+    llvm-readelf -SW "$ko" | grep __versions
+    test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+    echo "$name.ko depends on $(modinfo -F depends "$ko")"
+done
+python3 tools/malachite/drm/audit.py collect "$out"

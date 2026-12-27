@@ -8,6 +8,11 @@ on:
       - tools/malachite/link-early.sh
       - tools/malachite/link-supply.sh
       - tools/malachite/link-power.sh
+      - tools/malachite/link-charging.sh
+      - 'drivers/power/supply/**'
+      - 'drivers/misc/mediatek/typec/tcpc/**'
+      - 'drivers/thermal/mediatek/**'
+      - 'drivers/misc/mediatek/power_throttling/pmic_lbat_service.*'
       - drivers/misc/mediatek/subpmic/extdev_io_class.c
       - include/linux/extdev_io_class.h
       - drivers/regulator/rt5133-regulator.c
@@ -146,6 +151,8 @@ jobs:
       - name: Link UFS, MMC and CQHCI with storage providers
         if: ${{ !cancelled() && env.MALACHITE_EXPORTS != '' }}
         run: bash tools/malachite/check-ufs.sh /tmp/k
+      - name: Link MT6375 gauge, charging, USB PD and thermal sensors
+        run: bash tools/malachite/link-charging.sh /tmp/k
       - name: Check DVFSRC post-load modules and MT6363 board drivers
         run: bash tools/malachite/link-power.sh /tmp/k
       - name: Build pinned MiTEE on the MT6878 FF-A bus
