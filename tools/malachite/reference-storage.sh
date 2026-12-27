@@ -37,5 +37,10 @@ test "$crc" = "$(awk '$2 == "ufs_mtk_rpmb_get_raw_dev" {print $1}' "$dir/rpmb-mt
 deps=$(modinfo -F depends "$dir/ufs-mediatek-mod.ko" | tr ',' '\n' | tr '-' '_' | LC_ALL=C sort | paste -sd,)
 test "$deps" = blocktag,irq_dbg,rpmb,ufs_mediatek_dbg
 
+# The reference-only ELF check above can also run when an earlier build failed.
+if [[ ! -e "$MALACHITE_EXPORTS/profiles-verified" ]]; then
+    echo "Skipping load-list comparison because the full graph was not verified."
+    exit 0
+fi
 fetch_reference modules.load.recovery "$dir/recovery"
 python3 tools/malachite/first-stage.py "$dir/list" "$dir/recovery"

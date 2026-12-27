@@ -459,7 +459,11 @@ def check_peripherals(reference, candidate):
     for props in (reference, candidate):
         enabled = active_nodes(props, expected)
         for compat, node in expected.items():
-            if enabled[compat] != [node]:
+            # The platform /touch node may also advertise GT9916R.
+            matches = enabled[compat]
+            if compat == "goodix,gt9916r":
+                matches = [p for p in matches if p != "/touch"]
+            if matches != [node]:
                 raise ValueError(f"{compat}: unexpected active nodes {enabled[compat]}")
             if node.startswith("/soc/"):
                 bus = node.rpartition("/")[0]
@@ -483,13 +487,16 @@ def check_peripherals(reference, candidate):
 
     for name, key in (("sc,sc8541-standalone", "sc8541,intr_gpio"),
                       ("bq,bq25960-standalone", "bq25960,intr_gpio"),
+                      ("goodix,gt9916r", "goodix,reset-gpio"),
+                      ("goodix,gt9916r", "goodix,irq-gpio"),
+                      ("xiaomi,xiaomi-fp", "xiaomi,gpio_irq"),
+                      ("xiaomi,xiaomi-fp", "vfp-supply"),
                       ("xiaomi,onewire_gpio", "gpios"),
                       ("xiaomi,onewire_gpio", "vfp-supply")):
         node = expected[name]
-        if (node, key) not in reference and (node, key) not in candidate:
-            print("Peripheral property absent on both boards:", node, key)
-            continue
         before, after = (resolve(props, node, key) for props in (reference, candidate))
+        if len(after[1]) != (0 if key.endswith("-supply") else 8):
+            raise ValueError(f"{node}: invalid {key} cell count")
         if before != after:
             raise ValueError(f"{node}: changed {key} wiring")
         print("Peripheral wiring", node, key, after[0], after[1].hex())

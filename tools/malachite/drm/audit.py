@@ -103,6 +103,11 @@ if __name__ == "__main__":
 
         # Guard against a config change silently compiling out storage support.
         storage = {
+            "log_store": {"mrdump"},
+            "mtk_pep": {"mtk_charger_algorithm_class", "charger_class", "mtk_charger_framework"},
+            "mtk_pep20": {"mtk_charger_algorithm_class", "charger_class", "mtk_charger_framework"},
+            "mtk_pep40": {"mtk_charger_algorithm_class", "charger_class", "adapter_class", "mtk_charger_framework"},
+            "mtk_pep45": {"mtk_charger_algorithm_class", "charger_class", "adapter_class", "mtk_charger_framework"},
             "auth_battery": {"hardware_info", "battery_auth_class"},
             "sc8541_charger": {"charger_class", "hardware_info"},
             "bq25960_charger": {"charger_class", "hardware_info"},
@@ -173,3 +178,4 @@ if __name__ == "__main__":
             if symbol not in variant[host]["exports"]:
                 raise ValueError(f"missing UFS export {symbol}")
         print("Standard host direct providers:", *sorted(standard[host]))
+        (root.parent / "profiles-verified").touch()

@@ -18,6 +18,7 @@ mkdir "$out"
 cp "$work"/drivers/misc/mediatek/hardware_info/hardware_info.c "$out/"
 cp "$work"/drivers/power/supply/{sc8541_charger.c,bq25960_charger.c,malachite-cp.h} "$out/"
 cp "$work"/drivers/power/supply/battery_secrete/{auth_battery.c,battery_auth_class.c,battery_auth_class.h} "$out/"
+python3 tools/malachite/check-battery.py "$out/auth_battery.c"
 cat > "$out/Kbuild" <<EOF
 ccflags-y += -I$work/include -I$PWD/drivers/power/supply
 obj-m := hardware_info.o battery_auth_class.o auth_battery.o sc8541_charger.o bq25960_charger.o
