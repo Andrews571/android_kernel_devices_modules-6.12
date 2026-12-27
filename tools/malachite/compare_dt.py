@@ -241,7 +241,7 @@ for name, paths in reference.items():
 if candidate["mt8183-ufshci"] != ["/soc/ufshci@112b0000"]:
     raise ValueError("expected a single active Malachite UFS host")
 if not (candidate["ise-mbox"] and candidate["ise-lpm"]):
-    print("STORAGE BLOCKER: UFS ISE providers lack active DT matches")
+    print("ISE variant only: UFS ISE providers lack active DT matches")
 for node in ("/soc", "/soc/ufshci@112b0000"):
     changed = {**board, (node, "status"): b"disabled\0"}
     if storage_nodes(changed)["mt8183-ufshci"]:

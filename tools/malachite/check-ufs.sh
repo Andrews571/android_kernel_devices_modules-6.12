@@ -94,3 +94,14 @@ for ko in "$out"/*.ko; do
     echo "$(basename "$ko") depends on $(modinfo -F depends "$ko")"
 done
 python3 tools/malachite/drm/audit.py collect "$out"
+
+# Independent comparison only. Keep the fully linked ISE control above intact.
+# Use the vendor's stock non-ISE composition from drivers/ufs/vendor/Makefile.
+alt="$MALACHITE_EXPORTS/standard"
+mkdir "$alt"
+cp drivers/ufs/ufs-mediatek-ise-dummy.c "$out/"
+sed -i 's/ufs-mediatek-ise\.o$/ufs-mediatek-ise-dummy.o/;s/^obj-m += mtk-dvfsrc.o mtk-ise-mailbox.o ise_lpm.o$/obj-m += mtk-dvfsrc.o/' "$out/Kbuild"
+grep -F 'ufs-mediatek-ise-dummy.o' "$out/Kbuild"
+rm -f "$out/mtk-ise-mailbox.ko" "$out/ise_lpm.ko"
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+MALACHITE_EXPORTS="$alt" python3 tools/malachite/drm/audit.py collect "$out"

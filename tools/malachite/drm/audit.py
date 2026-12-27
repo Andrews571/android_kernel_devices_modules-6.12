@@ -122,3 +122,27 @@ if __name__ == "__main__":
         for name in ("ufs_mediatek_mod", "mtk_mmc", "mtk_iommu"):
             print(f"{name} transitive providers ({len(closure[name])}):",
                   *sorted(closure[name]))
+
+        # Recheck the same consumers against the stock standard UFS composition.
+        other = root.parent / "standard" / "evidence"
+        delta = {p.stem: json.loads(p.read_text()) for p in other.glob("*.json")}
+        host = "ufs_mediatek_mod"
+        if not {host, "rpmb", "rpmb_mtk", "mtk_mmc", "mcDrvModule_ffa"} <= delta.keys():
+            raise ValueError("incomplete standard storage build")
+        variant = dict(mods)
+        for name in ("ise_lpm", "mtk_ise_mailbox"):
+            del variant[name]
+        for name, mod in delta.items():
+            if name not in variant or mod["exports"] != mods[name]["exports"]:
+                raise ValueError(f"{name}: standard variant changed exported ABI")
+            if name != host and mod != mods[name]:
+                raise ValueError(f"{name}: unexpected difference outside UFS host")
+            variant[name] = mod
+        print("Standard UFS comparison only (vendor non-ISE composition)")
+        standard = verify(variant, Path(sys.argv[1]).read_text())
+        if standard[host] != {"ufs_mediatek_dbg", "irq_dbg", "blocktag", "rpmb"}:
+            raise ValueError(f"unexpected standard host providers {standard[host]}")
+        for symbol in ("ufs_mtk_rpmb_get_raw_dev", "ufs_mtk_rpmb_init"):
+            if symbol not in variant[host]["exports"]:
+                raise ValueError(f"missing UFS export {symbol}")
+        print("Standard host direct providers:", *sorted(standard[host]))
