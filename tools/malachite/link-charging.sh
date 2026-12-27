@@ -29,7 +29,13 @@ xhci_units=(xhci xhci-mem xhci-ext-caps xhci-ring xhci-hub xhci-dbg xhci-trace x
 for unit in "${xhci_units[@]}" xhci-debugfs; do
     cp "$xhci/$unit.c" "$out/"
 done
-mods=(xhci-mtk-hcd-v2 phy-mtk-xsphy extcon-mtk-usb mtu3 monitor_hang moto_chg_tcmd adapter_class charger_class mtk_charger_algorithm_class mtk_charger_framework mtk_chg_type_det mtk_pd_adapter mtk_pd_charging mt6375-charger mt6375-battery mtk_battery_manager pmic_lbat_service pd_dbg_info tcpc_class tcpc_mt6375 tcpci_late_sync rt_pd_manager board_temp pmic_temp charger_cooling)
+# First-stage buses, RTC, boot diagnostics and vendor charging algorithms.
+cp drivers/i2c/busses/i2c-mt65xx.c drivers/spi/spi-mt65xx.c drivers/pwm/pwm-mtk-disp.c "$out/"
+cp drivers/watchdog/mtk_wdt.c drivers/char/hw_random/sec-rng.c drivers/nvmem/mtk-devinfo.c "$out/"
+cp drivers/mfd/mt6685-{core,audclk}.c drivers/rtc/rtc-mt6685.c "$out/"
+cp "$m"/{mtprof/bootprof_main,log_store/log_store,usb/usb_meta/usb_meta}.c "$out/"
+cp "$b"/mtk_pe{,2,4,4_5}{,_hal}.c "$out/"
+mods=(i2c-mt65xx spi-mt65xx pwm-mtk-disp mtk_wdt sec-rng nvmem_mtk-devinfo mt6685-core mt6685-audclk rtc-mt6685 bootprof log_store usb_meta mtk_pep mtk_pep20 mtk_pep40 mtk_pep45 xhci-mtk-hcd-v2 phy-mtk-xsphy extcon-mtk-usb mtu3 monitor_hang moto_chg_tcmd adapter_class charger_class mtk_charger_algorithm_class mtk_charger_framework mtk_chg_type_det mtk_pd_adapter mtk_pd_charging mt6375-charger mt6375-battery mtk_battery_manager pmic_lbat_service pd_dbg_info tcpc_class tcpc_mt6375 tcpci_late_sync rt_pd_manager board_temp pmic_temp charger_cooling)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$m/usb/usb20
@@ -44,6 +50,14 @@ ccflags-y += -I$kernel/drivers/usb/gadget/function -I$kernel/drivers/usb/typec
 ccflags-y += -DCONFIG_DEVICE_MODULES_USB_MTU3_DUAL_ROLE=1
 xhci-mtk-hcd-v2-y := ${xhci_units[*]/%/.o}
 xhci-mtk-hcd-v2-\$(CONFIG_DEBUG_FS) += xhci-debugfs.o
+nvmem_mtk-devinfo-y := mtk-devinfo.o
+bootprof-y := bootprof_main.o
+CFLAGS_i2c-mt65xx.o += -I$kernel/drivers/i2c/busses
+CFLAGS_log_store.o += -I$m/log_store -DCONFIG_MTK_DRAM_LOG_STORE_SIZE=0x100
+mtk_pep-y := mtk_pe.o mtk_pe_hal.o
+mtk_pep20-y := mtk_pe2.o mtk_pe2_hal.o
+mtk_pep40-y := mtk_pe4.o mtk_pe4_hal.o
+mtk_pep45-y := mtk_pe4_5.o mtk_pe4_5_hal.o
 mtu3-y := mtu3_core.o mtu3_dr.o mtu3_gadget_ep0.o mtu3_gadget.o mtu3_plat.o mtu3_host.o mtu3_qmu.o
 mtu3-\$(CONFIG_TRACING) += mtu3_trace.o
 mtu3-\$(CONFIG_DEBUG_FS) += mtu3_debugfs.o
@@ -56,7 +70,12 @@ EOF
 for unit in "${xhci_units[@]}" xhci-debugfs; do
     echo "CFLAGS_$unit.o += -I$xhci -I$m/usb/usb_offload -I$kernel/sound/usb" >> "$out/Kbuild"
 done
-for key in DEVICE_MODULES_USB_XHCI_MTK EXTCON_MTK_USB DEVICE_MODULES_PHY_MTK_XSPHY DEVICE_MODULES_USB_MTU3 MTK_HANG_DETECT MTK_AEE_IPANIC MTK_CHARGER MTK_CHARGER_TYPE_DETECT GAUGE_MT6375 CHARGER_MT6375 TCPC_MT6375 TCPC_CLASS USB_POWER_DELIVERY MTK_TYPEC_WATER_DETECT MTK_AEE_FEATURE MTK_BOARD_THERMAL MTK_PMIC_THERMAL MTK_CHARGER_THERMAL; do
+grep -qx 'CONFIG_MTK_DRAM_LOG_STORE_SIZE=0x100' "$cfg"
+for key in DEVICE_MODULES_I2C_MT65XX DEVICE_MODULES_SPI_MT65XX DEVICE_MODULES_PWM_MTK_DISP \
+    DEVICE_MODULES_MEDIATEK_WATCHDOG HW_RANDOM_SECURE MTK_DEVINFO MFD_MT6685 MT6685_AUDCLK \
+    RTC_DRV_MT6685 MTPROF MTK_DRAM_LOG_STORE MTK_USB_META MTK_PUMP_EXPRESS_PLUS_SUPPORT \
+    MTK_PUMP_EXPRESS_PLUS_20_SUPPORT MTK_PUMP_EXPRESS_40_SUPPORT MTK_PUMP_EXPRESS_45_SUPPORT \
+    DEVICE_MODULES_USB_XHCI_MTK EXTCON_MTK_USB DEVICE_MODULES_PHY_MTK_XSPHY DEVICE_MODULES_USB_MTU3 MTK_HANG_DETECT MTK_AEE_IPANIC MTK_CHARGER MTK_CHARGER_TYPE_DETECT GAUGE_MT6375 CHARGER_MT6375 TCPC_MT6375 TCPC_CLASS USB_POWER_DELIVERY MTK_TYPEC_WATER_DETECT MTK_AEE_FEATURE MTK_BOARD_THERMAL MTK_PMIC_THERMAL MTK_CHARGER_THERMAL; do
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
