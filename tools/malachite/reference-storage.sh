@@ -6,11 +6,19 @@ url=https://raw.githubusercontent.com/FMIUI/android_device_xiaomi_malachite-kern
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 
-curl -fsSL --retry 3 "$url/modules.load.vendor_ramdisk" -o "$dir/list"
+fetch_reference() {
+    if ! curl -fsSL --retry 2 --connect-timeout 15 --max-time 60 "$url/$1" -o "$2"; then
+        # Fall back to the GitHub contents API at the exact same revision.
+        curl -fsSL --retry 3 --connect-timeout 15 --max-time 60 \
+            -H 'Accept: application/vnd.github.raw+json' \
+            "https://api.github.com/repos/FMIUI/android_device_xiaomi_malachite-kernel/contents/$1?ref=${url##*/}" -o "$2"
+    fi
+}
+fetch_reference modules.load.vendor_ramdisk "$dir/list"
 for name in ufs-mediatek-mod rpmb-mtk rpmb mitee mtk-mmc mcDrvModule-ffa ffa_v10; do
     grep -Fx "$name.ko" "$dir/list"
     ko="$dir/$name.ko"
-    curl -fsSL --retry 3 "$url/vendor_ramdisk/$name.ko" -o "$ko"
+    fetch_reference "vendor_ramdisk/$name.ko" "$ko"
     llvm-readelf -h "$ko" | grep AArch64
     release=$(modinfo -F vermagic "$ko" | cut -d' ' -f1)
     echo "FMIUI $name $release depends on $(modinfo -F depends "$ko")"

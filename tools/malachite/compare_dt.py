@@ -336,3 +336,71 @@ for name, paths in active_nodes(old, power_compat).items():
     print("Power DT", name, "reference", paths, "candidate", power[name])
     if paths != power[name]:
         raise ValueError(f"changed active power devices for {name}")
+
+# Check resolved wiring, since the ADC channel numbers changed across kernels.
+pmic = "/soc/i2c@11280000/mt6375@34"
+gauge = pmic + "/mtk-gauge"
+charger = pmic + "/chg"
+tcpc = pmic + "/tcpc"
+
+
+def channels(props, node):
+    handles = {v: p for (p, k), v in props.items() if k == "phandle"}
+    result = []
+    for handle, index in struct.iter_unpack(">4s4s", props[node, "io-channels"]):
+        provider = handles[handle]
+        if props[provider, "#io-channel-cells"] != struct.pack(">I", 1):
+            raise ValueError(f"unexpected ADC specifier for {node}")
+        # MT6363/9 enumerate their inputs by name. MT6375 has fixed indexes.
+        children = [p for (p, k), v in props.items() if k == "channel"
+                    and p.rpartition("/")[0] == provider and v == index]
+        if len(children) > 1:
+            raise ValueError(f"ambiguous ADC channel at {node}")
+        result.append(children[0] if children else (provider, int.from_bytes(index, "big")))
+    return result
+
+
+def check_wiring(props):
+    for node in (tcpc, gauge):
+        if props[node, "charger"] != props[charger, "phandle"]:
+            raise ValueError(f"{node} lost MT6375 charger")
+    for node in (charger, gauge, tcpc, "/thermal-ntc4", "/thermal-ntc5", "/thermal-ntc6"):
+        resolved = channels(props, node)
+        print("ADC wiring", node, resolved)
+        if not resolved or resolved != channels(old, node):
+            raise ValueError(f"ADC wiring changed for {node}")
+        if node.startswith("/thermal-"):
+            for key in ("io-channel-names", "temperature-lookup-table"):
+                if props[node, key] != old[node, key]:
+                    raise ValueError(f"changed {key} on {node}")
+
+
+check_wiring(board)
+for node in (tcpc, gauge):
+    try:
+        check_wiring({**board, (node, "charger"): bytes(4)})
+    except ValueError:
+        continue
+    raise AssertionError(f"accepted missing charger for {node}")
+
+# Report calibration differences separately. Never substitute a profile blindly.
+for node, key in [(charger, "otg-lbp"), ("/extcon-usb", "vbus-voltage")] + [
+        (gauge, f"vbat2-det1-voltage{i}") for i in range(1, 4)]:
+    values = [struct.unpack(">I", img[node, key])[0] for img in (old, board)]
+    print("Charging property (reference, candidate)", key, values)
+print("TCPC en-fod (reference, candidate)", [(tcpc, "tcpc,en-fod") in img for img in (old, board)])
+for img in (old, board):
+    count = 0
+    for battery in range(4):
+        for temp in range(5):
+            stem = f"battery{battery}_profile_t{temp}"
+            fields = [img.get((gauge, stem + tag + "_cycle_400")) for tag in ("", "_num", "_col")]
+            if all(x is None for x in fields):
+                continue
+            if any(x is None for x in fields):
+                raise ValueError(f"incomplete cycle-400 profile {stem}")
+            table, rows, cols = fields
+            if len(table) != 4 * int.from_bytes(rows, "big") * int.from_bytes(cols, "big"):
+                raise ValueError(f"invalid cycle-400 table dimensions {stem}")
+            count += 1
+    print("Legacy cycle-400 profile count", count)

@@ -6433,8 +6433,8 @@ static void mtk_charger_external_power_changed(struct power_supply *psy)
 		pr_notice("%s Couldn't get chg_psy\n", __func__);
 
 		chg_psy = power_supply_get_by_name("primary_chg");
-	if (IS_ERR_OR_NULL(chg_psy))
-		chg_psy = power_supply_get_by_name("charger");
+		if (IS_ERR_OR_NULL(chg_psy))
+			chg_psy = power_supply_get_by_name("charger");
 
 		info->chg_psy = chg_psy;
 	} else {
