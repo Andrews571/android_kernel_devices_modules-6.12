@@ -11,16 +11,10 @@ cfg=arch/arm64/configs/mgk_64_k612_defconfig
 cp drivers/ufs/ufs-mediatek{,-mimic,-sysfs,-mbrain,-dbg,-rpmb,-ise,-btag}.c "$out/"
 cp drivers/char/rpmb/core.c "$out/"
 cp "$m/blocktag"/blocktag-{mictx,core,earaio,ufs,mmc,fuse-trace}.c "$out/"
-for api in ise_mailbox_request mtk_ise_awake_lock; do
-    mapfile -t matches < <(git grep -lE "^EXPORT_SYMBOL(_GPL)?\\($api\\)" -- 'drivers/*.c')
-    printf '%s: %s\n' "$api" "${matches[@]}"
-    test "${#matches[@]}" = 1
-    file=${matches[0]}
-    cp "$file" "$out/"
-    echo "ccflags-y += -I$PWD/${file%/*}" >> "$out/Kbuild"
-    echo "obj-m += ${file##*/}" | sed 's/\.c$/.o/' >> "$out/providers.mk"
-done
-cat >> "$out/Kbuild" <<EOF
+# MT6878 exposes scmi-ise. Use the SCMI backend used by the 6.1 Makefile.
+grep -q 'scmi-ise =' arch/arm64/boot/dts/mediatek/mt6878.dts
+cp drivers/mailbox/mtk-ise-mailbox.c "$m/ise_lpm/ise_lpm.c" "$out/"
+cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$PWD/drivers/ufs -I$PWD/drivers/ufs/vendor -I$PWD/drivers/char/rpmb -I$PWD/drivers/clk/mediatek
 ccflags-y += -I$m/include -I$m/include/mt-plat -I$m/blocktag -I$m/power_throttling
@@ -28,7 +22,8 @@ ccflags-y += -I$kernel/drivers/ufs -I$kernel/drivers/ufs/core -I$kernel/drivers/
 ccflags-y += -DCONFIG_UFS_MEDIATEK_INTERNAL=1
 obj-m := rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o
 rpmb-y := core.o
-include $out/providers.mk
+ccflags-y += -I$PWD/include/linux/soc/mediatek -I$m/tinysys_scmi -I$m/ise_lpm -I$PWD/drivers/mailbox
+obj-m += mtk-ise-mailbox.o ise_lpm.o
 obj-m += blocktag.o
 blocktag-y := blocktag-mictx.o blocktag-core.o blocktag-earaio.o blocktag-ufs.o blocktag-mmc.o blocktag-fuse-trace.o
 ccflags-y += -I$m/aee/mrdump -I$kernel/fs/fuse -I$kernel/drivers/mmc/core -I$kernel/drivers/mmc/host -I$PWD/drivers/mmc/host -I$kernel/include/scsi
@@ -46,7 +41,7 @@ for key in DEVICE_MODULES_SCSI_UFS_MEDIATEK SCSI_UFS_MEDIATEK_DBG MTK_RPMB MTK_B
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
-objects=(rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o blocktag.o)
+objects=(rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o blocktag.o mtk-ise-mailbox.o ise_lpm.o)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" "${objects[@]}"
 for unit in "${objects[@]}"; do
     llvm-readelf -h "$out/$unit" | grep AArch64
