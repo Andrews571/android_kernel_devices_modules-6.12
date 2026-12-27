@@ -327,7 +327,11 @@ for key in ((rc + "/dvfsrc-helper", "required-opps"),
 print("Rejected three inconsistent DVFSRC references or bandwidth values")
 
 
-power_compat = ("richtek,rt5133", "richtek,rt6160", "mediatek,mt6375",
+power_compat = ("mediatek,mt6375-tcpc", "mediatek,mt6375-chg", "mediatek,mt6375-gauge",
+                "mediatek,mt6375-charger-cooler", "mediatek,mt6375-lbat-service",
+                "mediatek,mt6363-pmic-temp", "mediatek,mt6369-pmic-temp", "mediatek,therm_intf",
+                "mediatek,mt6878-lvts", "mediatek,mt6878-virtual-tskin", "mediatek,backlight-cooler",
+                "richtek,rt5133", "richtek,rt6160", "mediatek,mt6375",
                 "mediatek,mt6375-adc", "mediatek,mt6375-auxadc", "mediatek,mt6338_pmic",
                 "mediatek,mt6363-keys", "mediatek,mt6363-auxadc", "mediatek,mt6363-pinctrl",
                 "mediatek,mt6878-dvfsrc", "mediatek,dvfsrc-helper")

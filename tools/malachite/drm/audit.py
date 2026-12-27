@@ -87,7 +87,7 @@ if __name__ == "__main__":
         collect(root, sys.argv[2:])
     else:
         mods = {p.stem: json.loads(p.read_text()) for p in sorted(root.glob("*.json"))}
-        if len(mods) != 132 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 136 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
@@ -108,6 +108,14 @@ if __name__ == "__main__":
             "mitee": {"ffa_v11"},
             "mcDrvModule_ffa": {"ffa_v11"},
             "rt5133_regulator": {"extdev_io_class"},
+            "mtk_charger_framework": {"charger_class", "adapter_class", "tcpc_class",
+                                      "mtk_charger_algorithm_class", "monitor_hang", "moto_chg_tcmd"},
+            "mt6375_charger": {"charger_class", "adapter_class"},
+            "mtk_pd_charging": {"mtk_charger_framework", "mtk_charger_algorithm_class"},
+            "mtk_pd_adapter": {"adapter_class", "tcpc_class"},
+            "tcpc_mt6375": {"tcpc_class"},
+            "tcpci_late_sync": {"tcpc_class"},
+            "rt_pd_manager": {"tcpc_class"},
             "mt6375_adc": {"industrialio_triggered_buffer"},
             "industrialio_triggered_buffer": {"kfifo_buf"},
             "mtk_dvfsrc_helper": {"mtk_dvfsrc", "mtk_dramc", "mtk_mmdvfs_debug"},
