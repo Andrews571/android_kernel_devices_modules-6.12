@@ -23,7 +23,13 @@ cp "$m"/monitor_hang/{hang_detect,hang_unwind}.c "$b/moto_chg_tcmd.c" "$out/"
 cp "$m/power_throttling/pmic_lbat_service.c" "$th"/{board_temp,pmic_temp,charger_cooling}.c "$out/"
 cp "$m/extcon/extcon-mtk-usb.c" drivers/phy/mediatek/phy-mtk-xsphy.c "$out/"
 cp drivers/usb/mtu3/mtu3_{core,dr,gadget_ep0,gadget,plat,host,qmu,trace,debugfs}.c "$out/"
-mods=(phy-mtk-xsphy extcon-mtk-usb mtu3 monitor_hang moto_chg_tcmd adapter_class charger_class mtk_charger_algorithm_class mtk_charger_framework mtk_chg_type_det mtk_pd_adapter mtk_pd_charging mt6375-charger mt6375-battery mtk_battery_manager pmic_lbat_service pd_dbg_info tcpc_class tcpc_mt6375 tcpci_late_sync rt_pd_manager board_temp pmic_temp charger_cooling)
+# Mirror usb_xhci/BUILD.bazel without pulling in USB audio offload.
+xhci=$m/usb/usb_xhci
+xhci_units=(xhci xhci-mem xhci-ext-caps xhci-ring xhci-hub xhci-dbg xhci-trace xhci-mtk xhci-mtk-sch quirks xhci-sideband)
+for unit in "${xhci_units[@]}" xhci-debugfs; do
+    cp "$xhci/$unit.c" "$out/"
+done
+mods=(xhci-mtk-hcd-v2 phy-mtk-xsphy extcon-mtk-usb mtu3 monitor_hang moto_chg_tcmd adapter_class charger_class mtk_charger_algorithm_class mtk_charger_framework mtk_chg_type_det mtk_pd_adapter mtk_pd_charging mt6375-charger mt6375-battery mtk_battery_manager pmic_lbat_service pd_dbg_info tcpc_class tcpc_mt6375 tcpci_late_sync rt_pd_manager board_temp pmic_temp charger_cooling)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$m/usb/usb20
@@ -36,6 +42,8 @@ monitor_hang-y := hang_detect.o hang_unwind.o
 ccflags-y += -I$m/extcon -I$PWD/drivers/phy/mediatek -I$PWD/drivers/usb/mtu3
 ccflags-y += -I$kernel/drivers/usb/gadget/function -I$kernel/drivers/usb/typec
 ccflags-y += -DCONFIG_DEVICE_MODULES_USB_MTU3_DUAL_ROLE=1
+xhci-mtk-hcd-v2-y := ${xhci_units[*]/%/.o}
+xhci-mtk-hcd-v2-\$(CONFIG_DEBUG_FS) += xhci-debugfs.o
 mtu3-y := mtu3_core.o mtu3_dr.o mtu3_gadget_ep0.o mtu3_gadget.o mtu3_plat.o mtu3_host.o mtu3_qmu.o
 mtu3-\$(CONFIG_TRACING) += mtu3_trace.o
 mtu3-\$(CONFIG_DEBUG_FS) += mtu3_debugfs.o
@@ -45,7 +53,10 @@ mtk_charger_framework-y := ${framework[*]/%/.o}
 mtk_pd_charging-y := mtk_pd.o mtk_pd_hal.o
 mtk_battery_manager-y := mtk-battery-manager.o mtk_battery_interface.o
 EOF
-for key in EXTCON_MTK_USB DEVICE_MODULES_PHY_MTK_XSPHY DEVICE_MODULES_USB_MTU3 MTK_HANG_DETECT MTK_AEE_IPANIC MTK_CHARGER MTK_CHARGER_TYPE_DETECT GAUGE_MT6375 CHARGER_MT6375 TCPC_MT6375 TCPC_CLASS USB_POWER_DELIVERY MTK_TYPEC_WATER_DETECT MTK_AEE_FEATURE MTK_BOARD_THERMAL MTK_PMIC_THERMAL MTK_CHARGER_THERMAL; do
+for unit in "${xhci_units[@]}" xhci-debugfs; do
+    echo "CFLAGS_$unit.o += -I$xhci -I$m/usb/usb_offload -I$kernel/sound/usb" >> "$out/Kbuild"
+done
+for key in DEVICE_MODULES_USB_XHCI_MTK EXTCON_MTK_USB DEVICE_MODULES_PHY_MTK_XSPHY DEVICE_MODULES_USB_MTU3 MTK_HANG_DETECT MTK_AEE_IPANIC MTK_CHARGER MTK_CHARGER_TYPE_DETECT GAUGE_MT6375 CHARGER_MT6375 TCPC_MT6375 TCPC_CLASS USB_POWER_DELIVERY MTK_TYPEC_WATER_DETECT MTK_AEE_FEATURE MTK_BOARD_THERMAL MTK_PMIC_THERMAL MTK_CHARGER_THERMAL; do
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
@@ -59,6 +70,7 @@ for name in "${mods[@]}"; do
     echo "$name.ko depends on $(modinfo -F depends "$ko")"
 done
 # A successful modpost must not hide missing board match tables.
+modinfo -F alias "$out/xhci-mtk-hcd-v2.ko" | grep -E 'Cmediatek,mtk-xhci(C?\*)?$'
 for binding in phy-mtk-xsphy:xsphy extcon-mtk-usb:extcon-usb mtu3:mtu3 mt6375-charger:mt6375-chg mt6375-battery:mt6375-gauge tcpc_mt6375:mt6375-tcpc pmic_lbat_service:mt6375-lbat-service charger_cooling:mt6375-charger-cooler pmic_temp:mt6363-pmic-temp pmic_temp:mt6369-pmic-temp board_temp:mt6685-tia-ntc; do
     strings "$out/${binding%:*}.ko" | grep -F "mediatek,${binding#*:}"
 done

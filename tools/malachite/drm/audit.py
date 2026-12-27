@@ -87,7 +87,9 @@ if __name__ == "__main__":
         collect(root, sys.argv[2:])
     else:
         mods = {p.stem: json.loads(p.read_text()) for p in sorted(root.glob("*.json"))}
-        if len(mods) != 139 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if "xhci_mtk_hcd_v2" not in mods:
+            raise ValueError("missing MediaTek USB host controller")
+        if len(mods) != 140 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
@@ -136,7 +138,7 @@ if __name__ == "__main__":
             closure[name] = set(graph[name])
             for dep in graph[name]:
                 closure[name].update(closure[dep])
-        for name in ("ufs_mediatek_mod", "mtk_mmc", "mtk_iommu"):
+        for name in ("xhci_mtk_hcd_v2", "ufs_mediatek_mod", "mtk_mmc", "mtk_iommu"):
             print(f"{name} transitive providers ({len(closure[name])}):",
                   *sorted(closure[name]))
 
