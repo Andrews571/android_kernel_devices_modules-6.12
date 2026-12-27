@@ -8,6 +8,7 @@ on:
       - tools/malachite/link-early.sh
       - tools/malachite/link-supply.sh
       - tools/malachite/check-ufs.sh
+      - tools/malachite/link-mitee.sh
       - tools/malachite/reference-storage.sh
       - tools/malachite/link-iommu.sh
       - 'drivers/iommu/**'
@@ -123,6 +124,8 @@ jobs:
       - name: Link UFS, MMC and CQHCI with storage providers
         if: ${{ !cancelled() && env.MALACHITE_EXPORTS != '' }}
         run: bash tools/malachite/check-ufs.sh /tmp/k
+      - name: Build pinned MiTEE on the MT6878 FF-A bus
+        run: bash tools/malachite/link-mitee.sh /tmp/k
       - name: Link MT6878 panel extensions and touchscreen panel identity
         run: bash tools/malachite/display/link.sh /tmp/k
       - name: Check integrated module graph and all versioned imports

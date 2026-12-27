@@ -87,6 +87,8 @@ fi
 
 providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply}.symvers)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+awk '$3 ~ /\/ffa_v11$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/ffa.symvers"
+test -s "$MALACHITE_EXPORTS/ffa.symvers"
 for ko in "$out"/*.ko; do
     llvm-readelf -h "$ko" | grep AArch64
     llvm-readelf -SW "$ko" | grep __versions
