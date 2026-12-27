@@ -38,3 +38,4 @@ modinfo -F alias "$out/spmi-mtk-mpu.ko" | grep -F 'mediatek,mt6878-spmi-pmif-mpu
 modinfo -F alias "$out/phy-mtk-ufs.ko" | grep -F 'mediatek,mt8183-ufsphy'
 grep -F 'compatible = "mediatek,mt8183-ufsphy"' arch/arm64/boot/dts/mediatek/mt6878.dts
 python3 tools/malachite/drm/audit.py collect "$out"
+cp "$out/Module.symvers" "$MALACHITE_EXPORTS/supply.symvers"

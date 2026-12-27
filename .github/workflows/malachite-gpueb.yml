@@ -7,6 +7,9 @@ on:
       - tools/malachite/link-gpueb.sh
       - tools/malachite/link-early.sh
       - tools/malachite/link-supply.sh
+      - tools/malachite/check-ufs.sh
+      - 'drivers/ufs/**'
+      - 'drivers/char/rpmb/**'
       - drivers/phy/mediatek/phy-mtk-ufs.c
       - drivers/mfd/mtk-spmi-pmic.c
       - 'drivers/spmi/**'
@@ -99,6 +102,8 @@ jobs:
         run: bash tools/malachite/link-cmdq.sh /tmp/k
       - name: Link PMIC, SPMI, regulator and UFS PHY modules
         run: bash tools/malachite/link-supply.sh /tmp/k
+      - name: Check composite UFS host and inventory external imports
+        run: bash tools/malachite/check-ufs.sh /tmp/k
       - name: Link MT6878 panel extensions and touchscreen panel identity
         run: bash tools/malachite/display/link.sh /tmp/k
       - name: Check integrated module graph and all versioned imports
