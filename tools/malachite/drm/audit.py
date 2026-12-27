@@ -105,6 +105,8 @@ if __name__ == "__main__":
 
         # Guard against a config change silently compiling out storage support.
         storage = {
+            "leds_mtk_disp": {"mtk_panel_ext", "mediatek_drm", "leds_mtk"},
+            "leds_mtk_pwm": {"mediatek_drm", "leds_mtk"},
             "log_store": {"mrdump"},
             "mtk_pep": {"mtk_charger_algorithm_class", "charger_class", "mtk_charger_framework"},
             "mtk_pep20": {"mtk_charger_algorithm_class", "charger_class", "mtk_charger_framework"},

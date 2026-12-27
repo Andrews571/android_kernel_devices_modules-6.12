@@ -56,7 +56,7 @@ for key in LEDS_MTK_DISP LEDS_MTK_PWM LEDS_REGULATOR_VIBRATOR DEVICE_MODULES_MTK
     grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
-providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,drm}.symvers)
+providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm}.symvers)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
 for mod in "${mods[@]}"; do
     ko="$out/$mod.ko"
