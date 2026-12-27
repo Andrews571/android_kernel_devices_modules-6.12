@@ -27,6 +27,11 @@ units=(dvfsrc-{helper,debug-v3,sysfs,debug-v2,met,met-v6873,met-v6983,mb,debugfs
 for unit in "${units[@]}"; do
     cp "$m/dvfsrc/$unit" "$out/"
 done
+# GKI supplies the IIO core, while the MGK config requests triggered buffers.
+# Build both providers from this exact ACK checkout in the external test.
+grep -qx CONFIG_IIO_TRIGGER=y "$kernel/.config"
+grep -qx CONFIG_IIO_BUFFER=y "$kernel/.config"
+cp "$kernel"/drivers/iio/buffer/{industrialio-triggered-buffer,kfifo_buf}.c "$out/"
 cp "${sources[@]}" "$out/"
 files=("${sources[@]##*/}")
 cat > "$out/Kbuild" <<EOF
@@ -35,11 +40,11 @@ ccflags-y += -I$PWD/drivers/regulator -I$kernel/drivers/regulator -I$kernel/driv
 ccflags-y += -I$PWD/drivers/pinctrl/mediatek -I$kernel/drivers/pinctrl -I$kernel/drivers/pinctrl/mediatek
 ccflags-y += -I$PWD/drivers/misc/mediatek/include -I$PWD/drivers/misc/mediatek/include/mt-plat
 ccflags-y += -I$m/dvfsrc -I$m/mmdvfs -I$m/sspm -I$m/sspm/v3
-ccflags-y += -DCONFIG_MTK_DVFSRC_MET_MODULE=1
-obj-m := ${files[*]/%.c/.o} mtk-dvfsrc-helper.o mtk-mmdvfs-debug.o mtk-mmdvfs-ftrace.o
+ccflags-y += -DCONFIG_MTK_DVFSRC_MET_MODULE=1 -DCONFIG_IIO_KFIFO_BUF_MODULE=1
+obj-m := industrialio-triggered-buffer.o kfifo_buf.o ${files[*]/%.c/.o} mtk-dvfsrc-helper.o mtk-mmdvfs-debug.o mtk-mmdvfs-ftrace.o
 mtk-dvfsrc-helper-y := ${units[*]/%.c/.o}
 EOF
-for key in REGULATOR_RT5133 DEVICE_MODULES_REGULATOR_RT6160 MFD_MT6375 MFD_MT6338 MEDIATEK_MT6375_ADC MEDIATEK_MT6375_AUXADC MTK_DVFSRC_HELPER MTK_DVFSRC_MET_MT6873 MTK_DVFSRC_MB MTK_DVFSRC_DEBUGFS MTK_DVFSRC_VSMR MTK_DRAMC MTK_AEE_FEATURE MTK_DVFSRC DEVICE_MODULES_REGULATOR_MTK_DVFSRC MTK_DVFSRC_DEVFREQ INTERCONNECT_MTK_EMI PINCTRL_MT6363 DEVICE_MODULES_KEYBOARD_MTK_PMIC MEDIATEK_SPMI_PMIC_ADC; do
+for key in IIO_TRIGGERED_BUFFER REGULATOR_RT5133 DEVICE_MODULES_REGULATOR_RT6160 MFD_MT6375 MFD_MT6338 MEDIATEK_MT6375_ADC MEDIATEK_MT6375_AUXADC MTK_DVFSRC_HELPER MTK_DVFSRC_MET_MT6873 MTK_DVFSRC_MB MTK_DVFSRC_DEBUGFS MTK_DVFSRC_VSMR MTK_DRAMC MTK_AEE_FEATURE MTK_DVFSRC DEVICE_MODULES_REGULATOR_MTK_DVFSRC MTK_DVFSRC_DEVFREQ INTERCONNECT_MTK_EMI PINCTRL_MT6363 DEVICE_MODULES_KEYBOARD_MTK_PMIC MEDIATEK_SPMI_PMIC_ADC; do
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
