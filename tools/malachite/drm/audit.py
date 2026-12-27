@@ -91,10 +91,12 @@ if __name__ == "__main__":
             raise ValueError("missing MediaTek USB host controller")
         first_stage = set("""i2c_mt65xx spi_mt65xx pwm_mtk_disp mtk_wdt
             sec_rng nvmem_mtk_devinfo mt6685_core mt6685_audclk rtc_mt6685
-            bootprof log_store usb_meta mtk_pep mtk_pep20 mtk_pep40 mtk_pep45""".split())
+            bootprof log_store usb_meta mtk_pep mtk_pep20 mtk_pep40 mtk_pep45
+            leds_mtk_disp leds_mtk_pwm regulator_vibrator timer_mediatek mtk_vmm_spm pidmap mtk_printk_ctrl
+            cache_parity bus_parity dbg_error_flag dbgtop_drm last_bus pmic_lvsys_notify mtk_battery_oc_throttling""".split())
         if first_stage - mods.keys():
             raise ValueError(f"missing first-stage candidates: {sorted(first_stage - mods.keys())}")
-        if len(mods) != 161 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 175 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
