@@ -8,6 +8,7 @@ on:
       - tools/malachite/link-early.sh
       - tools/malachite/link-supply.sh
       - tools/malachite/check-ufs.sh
+      - tools/malachite/reference-storage.sh
       - tools/malachite/link-iommu.sh
       - 'drivers/iommu/**'
       - 'drivers/misc/mediatek/iommu/**'
@@ -123,3 +124,5 @@ jobs:
         run: bash tools/malachite/display/link.sh /tmp/k
       - name: Check integrated module graph and all versioned imports
         run: python3 tools/malachite/drm/audit.py /tmp/k/Module.symvers
+      - name: Inspect pinned FMIUI first-stage module metadata
+        run: bash tools/malachite/reference-storage.sh

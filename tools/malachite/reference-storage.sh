@@ -1,0 +1,21 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
+# Read ELF metadata only. Do not install or load any reference modules.
+set -euo pipefail
+url=https://raw.githubusercontent.com/FMIUI/android_device_xiaomi_malachite-kernel/f999ba382c37626a336fe054672f3f048924ba38
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+git ls-files | grep -Ei '(/mitee/|mitee[-_.]|/teeperf)' || true
+curl -fsSL --retry 3 "$url/modules.load.vendor_ramdisk" -o "$dir/list"
+for name in ufs-mediatek-mod rpmb-mtk rpmb mitee mtk-mmc; do
+    grep -Fx "$name.ko" "$dir/list"
+    ko="$dir/$name.ko"
+    curl -fsSL --retry 3 "$url/vendor_ramdisk/$name.ko" -o "$ko"
+    llvm-readelf -h "$ko" | grep AArch64
+    release=$(modinfo -F vermagic "$ko" | cut -d' ' -f1)
+    echo "FMIUI $name $release depends on $(modinfo -F depends "$ko")"
+    test "$release" = 6.1.115-android14-11-g15551c4b2ca8
+    modprobe --show-modversions "$ko" > "$dir/$name.imports"
+    test -s "$dir/$name.imports"
+    awk '$2 ~ /^(ise_|mtk_ise_|rpmb_|ufs_mtk_|mc_open_|mitee_|mmc_rpmb_)/ {print "Interface", $2}' "$dir/$name.imports"
+done

@@ -246,3 +246,23 @@ for node in ("/soc", "/soc/ufshci@112b0000"):
     changed = {**board, (node, "status"): b"disabled\0"}
     if storage_nodes(changed)["mt8183-ufshci"]:
         raise AssertionError(f"disabled {node} left the UFS host active")
+
+
+def tee_nodes(props):
+    for (node, key), value in sorted(props.items()):
+        if key != "compatible":
+            continue
+        for compat in value.rstrip(b"\0").split(b"\0"):
+            if compat in (b"trustonic,mobicore", b"xiaomi,mitee", b"microtrust,utos",
+                          b"linaro,optee-tz", b"android,trusty-smc-v1"):
+                yield (node, compat, props.get((node, "status"), b"okay\0"),
+                       props.get((node, "trustonic,real-drv")))
+
+
+old = read("old-board.dtb")
+for image in (old, board):
+    print("TEE declarations", list(tee_nodes(image)))
+    if ("/soc/ufshci@112b0000", "mediatek,ufs-bypass-vccqx-lpm") not in image:
+        raise ValueError("lost Malachite UFS VCCQX power policy")
+if list(tee_nodes(old)) != list(tee_nodes(board)):
+    raise ValueError("TEE declarations differ from reference")
