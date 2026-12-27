@@ -9,6 +9,8 @@ on:
       - tools/malachite/link-supply.sh
       - tools/malachite/check-ufs.sh
       - tools/malachite/link-mitee.sh
+      - tools/malachite/mitee-6.12.patch
+      - tools/malachite/check-ffa.py
       - tools/malachite/reference-storage.sh
       - tools/malachite/link-iommu.sh
       - 'drivers/iommu/**'
@@ -65,6 +67,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Exercise FF-A version selection with simulated firmware responses
+        run: python3 tools/malachite/check-ffa.py
       - name: Fetch matching ACK build metadata
         env:
           GH_TOKEN: ${{ github.token }}

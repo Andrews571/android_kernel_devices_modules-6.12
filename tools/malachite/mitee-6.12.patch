@@ -1,0 +1,159 @@
+--- a/drivers/tee/mitee/ffa_abi.c
++++ b/drivers/tee/mitee/ffa_abi.c
+@@ -5,7 +5,7 @@
+ 
+ #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
+ 
+-#include <linux/arm_ffa.h>
++#include <ffa_v11/arm_ffa.h>
+ #include <linux/errno.h>
+ #include <linux/io.h>
+ #include <linux/scatterlist.h>
+--- a/drivers/tee/mitee/mitee_memlog.h
++++ b/drivers/tee/mitee/mitee_memlog.h
+@@ -18,7 +18,7 @@
+ #include <asm/page.h>
+ #include <linux/log2.h>
+ #include <linux/notifier.h>
+-#include <linux/arm_ffa.h>
++#include <ffa_v11/arm_ffa.h>
+ #include <linux/platform_device.h>
+ 
+ #define MITEE_MEMLOG_SIZE (PAGE_SIZE * 64)
+--- a/drivers/tee/mitee/mitee_smc_notify.h
++++ b/drivers/tee/mitee/mitee_smc_notify.h
+@@ -1,7 +1,7 @@
+ #ifndef _MITEE_SMC_NOTIFY_H_
+ #define _MITEE_SMC_NOTIFY_H_
+ 
+-#include <linux/arm_ffa.h>
++#include <ffa_v11/arm_ffa.h>
+ 
+ #define MITEE_NOTIFICATION_TYPE_CONNECT     0x01
+ #define MITEE_NOTIFICATION_TYPE_SIGNAL      0x02
+--- a/drivers/tee/mitee/tee/tee_core.c
++++ b/drivers/tee/mitee/tee/tee_core.c
+@@ -1176,7 +1176,7 @@
+ }
+ 
+ static int tee_client_device_match(struct device *dev,
+-				   struct device_driver *drv)
++				   const struct device_driver *drv)
+ {
+ 	const struct tee_client_device_id *id_table;
+ 	struct tee_client_device *tee_device;
+@@ -1193,10 +1193,10 @@
+ 	return 0;
+ }
+ 
+-static int tee_client_device_uevent(struct device *dev,
++static int tee_client_device_uevent(const struct device *dev,
+ 				    struct kobj_uevent_env *env)
+ {
+-	uuid_t *dev_id = &to_tee_client_device(dev)->id.uuid;
++	const uuid_t *dev_id = &to_tee_client_device(dev)->id.uuid;
+ 
+ 	return add_uevent_var(env, "MODALIAS=tee:%pUb", dev_id);
+ }
+@@ -1213,7 +1213,7 @@
+ 
+ 	pr_info("mitee tee init\n");
+ 
+-	tee_class = class_create(THIS_MODULE, "tee");
++	tee_class = class_create("tee");
+ 	if (IS_ERR(tee_class)) {
+ 		pr_err("couldn't create class\n");
+ 		return PTR_ERR(tee_class);
+--- a/drivers/tee/mitee/smc_abi.c
++++ b/drivers/tee/mitee/smc_abi.c
+@@ -1169,7 +1169,7 @@
+  * optee_remove is called by platform subsystem to alert the driver
+  * that it should release the device
+  */
+-static int optee_smc_remove(struct platform_device *pdev)
++static void optee_smc_remove(struct platform_device *pdev)
+ {
+ 	struct optee *optee = platform_get_drvdata(pdev);
+ 
+@@ -1186,8 +1186,6 @@
+ 		memunmap(optee->smc.memremaped_shm);
+ 
+ 	kfree(optee);
+-
+-	return 0;
+ }
+ 
+ /* optee_shutdown - Device Removal Routine
+--- a/drivers/tee/mitee/dynamic_mem.c
++++ b/drivers/tee/mitee/dynamic_mem.c
+@@ -139,7 +139,7 @@
+ 	struct scatterlist *sg = NULL;
+ 	INIT_LIST_HEAD(&page_frag.page_node);
+ 
+-	for (index = MAX_ORDER - 1; index >= 0; index--) {
++	for (index = MAX_PAGE_ORDER; index >= 0; index--) {
+ 		while (left_size >= (1 << index) * PAGE_SIZE) {
+ 			pages = alloc_pages(GFP_KERNEL, index);
+ 			if (!pages) {
+--- a/drivers/tee/mitee/call.c
++++ b/drivers/tee/mitee/call.c
+@@ -425,7 +425,7 @@
+ 	 * Allow kernel address to register with OP-TEE as kernel
+ 	 * pages are configured as normal memory only.
+ 	 */
+-	if (virt_addr_valid(start))
++	if (virt_addr_valid((void *)start))
+ 		return 0;
+ 
+ 	mmap_read_lock(mm);
+--- a/drivers/tee/mitee/tee/tee_shm.c
++++ b/drivers/tee/mitee/tee/tee_shm.c
+@@ -183,7 +183,12 @@
+ 	start = rounddown(addr, PAGE_SIZE);
+ 	shm->offset = addr - start;
+ 	shm->size = length;
+-	num_pages = (roundup(addr + length, PAGE_SIZE) - start) / PAGE_SIZE;
++	if (!length || length - 1 > ULONG_MAX - addr ||
++	    ((addr + length - 1 - start) >> PAGE_SHIFT) >= INT_MAX) {
++		ret = ERR_PTR(-EINVAL);
++		goto err;
++	}
++	num_pages = ((addr + length - 1 - start) >> PAGE_SHIFT) + 1;
+ 	shm->pages = kcalloc(num_pages, sizeof(*shm->pages), GFP_KERNEL);
+ 	if (!shm->pages) {
+ 		ret = ERR_PTR(-ENOMEM);
+@@ -194,22 +199,20 @@
+ 		rc = pin_user_pages_fast(start, num_pages, FOLL_WRITE,
+ 					 shm->pages);
+ 	} else {
+-		struct kvec *kiov;
+-		int i;
++		/* MiTEE accepts direct-mapped kernel buffers. Keep a reference
++		 * for each page until release_registered_pages(), even on error.
++		 */
++		for (rc = 0; rc < num_pages; rc++) {
++			void *ptr = (void *)(start + (unsigned long)rc * PAGE_SIZE);
+ 
+-		kiov = kcalloc(num_pages, sizeof(*kiov), GFP_KERNEL);
+-		if (!kiov) {
+-			ret = ERR_PTR(-ENOMEM);
+-			goto err;
++			if (!virt_addr_valid(ptr)) {
++				shm->num_pages = rc;
++				ret = ERR_PTR(-EFAULT);
++				goto err;
++			}
++			shm->pages[rc] = virt_to_page(ptr);
++			get_page(shm->pages[rc]);
+ 		}
+-
+-		for (i = 0; i < num_pages; i++) {
+-			kiov[i].iov_base = (void *)(start + i * PAGE_SIZE);
+-			kiov[i].iov_len = PAGE_SIZE;
+-		}
+-
+-		rc = get_kernel_pages(kiov, num_pages, 0, shm->pages);
+-		kfree(kiov);
+ 	}
+ 	if (rc > 0)
+ 		shm->num_pages = rc;

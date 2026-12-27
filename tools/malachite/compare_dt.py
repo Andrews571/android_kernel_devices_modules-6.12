@@ -266,3 +266,14 @@ for image in (old, board):
         raise ValueError("lost Malachite UFS VCCQX power policy")
 if list(tee_nodes(old)) != list(tee_nodes(board)):
     raise ValueError("TEE declarations differ from reference")
+
+# MiTEE reads logical CPU indices from binding-core when supplied.
+for image in (old, board):
+    if ("/mitee", b"xiaomi,mitee", b"okay\0", None) not in tee_nodes(image):
+        raise ValueError("missing enabled MiTEE node")
+    binding = image.get(("/mitee", "binding-core"))
+    if binding != old.get(("/mitee", "binding-core")):
+        raise ValueError("changed MiTEE CPU binding")
+    if binding is not None and (not binding or len(binding) % 4):
+        raise ValueError("malformed MiTEE CPU binding")
+    print("MiTEE CPU binding:", list(struct.iter_unpack(">I", binding)) if binding else "online CPUs")
