@@ -18,6 +18,9 @@ on:
       - drivers/misc/mediatek/ise_lpm/ise_lpm.c
       - 'drivers/misc/mediatek/blocktag/**'
       - 'drivers/char/rpmb/**'
+      - 'drivers/tee/gud/700/**'
+      - 'drivers/tee/teeperf/**'
+      - 'drivers/misc/mediatek/trusted_mem/ffa_v11/**'
       - drivers/phy/mediatek/phy-mtk-ufs.c
       - drivers/mfd/mtk-spmi-pmic.c
       - 'drivers/spmi/**'
@@ -125,4 +128,5 @@ jobs:
       - name: Check integrated module graph and all versioned imports
         run: python3 tools/malachite/drm/audit.py /tmp/k/Module.symvers
       - name: Inspect pinned FMIUI first-stage module metadata
+        if: ${{ !cancelled() && env.MALACHITE_EXPORTS != '' }}
         run: bash tools/malachite/reference-storage.sh

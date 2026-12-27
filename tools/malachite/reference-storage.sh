@@ -5,9 +5,9 @@ set -euo pipefail
 url=https://raw.githubusercontent.com/FMIUI/android_device_xiaomi_malachite-kernel/f999ba382c37626a336fe054672f3f048924ba38
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-git ls-files | grep -Ei '(/mitee/|mitee[-_.]|/teeperf)' || true
+
 curl -fsSL --retry 3 "$url/modules.load.vendor_ramdisk" -o "$dir/list"
-for name in ufs-mediatek-mod rpmb-mtk rpmb mitee mtk-mmc; do
+for name in ufs-mediatek-mod rpmb-mtk rpmb mitee mtk-mmc mcDrvModule-ffa ffa_v10; do
     grep -Fx "$name.ko" "$dir/list"
     ko="$dir/$name.ko"
     curl -fsSL --retry 3 "$url/vendor_ramdisk/$name.ko" -o "$ko"
@@ -19,3 +19,7 @@ for name in ufs-mediatek-mod rpmb-mtk rpmb mitee mtk-mmc; do
     test -s "$dir/$name.imports"
     awk '$2 ~ /^(ise_|mtk_ise_|rpmb_|ufs_mtk_|mc_open_|mitee_|mmc_rpmb_)/ {print "Interface", $2}' "$dir/$name.imports"
 done
+# Check the actual UFS interface even if the provider name differs.
+modprobe --show-exports "$dir/ufs-mediatek-mod.ko" > "$dir/exports"
+awk '$2 == "ufs_mtk_rpmb_get_raw_dev" {print "UFS export", $0}' "$dir/exports"
+awk '$2 == "ufs_mtk_rpmb_get_raw_dev" {print "RPMB import", $0}' "$dir/rpmb-mtk.imports"

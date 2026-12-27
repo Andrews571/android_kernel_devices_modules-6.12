@@ -10,7 +10,11 @@ m=$PWD/drivers/misc/mediatek
 cfg=arch/arm64/configs/mgk_64_k612_defconfig
 cp drivers/ufs/ufs-mediatek{,-mimic,-sysfs,-mbrain,-dbg,-rpmb,-ise,-btag}.c "$out/"
 cp drivers/mmc/host/{mtk-mmc,mtk-mmc-dbg,cqhci-core,cqhci-crypto}.c "$out/"
-# Standalone RPMB provider check. No assumption about the target ROM's TEE backend.
+# Build the MediaTek FF-A transport and Trustonic client from this tree.
+tee=$PWD/drivers/tee/gud/700/MobiCoreDriver
+cp -r "$tee" "$out/gud"
+cp -r "$m/trusted_mem/ffa_v11" "$out/"
+cp -r drivers/tee/teeperf "$out/perf"
 cp drivers/char/rpmb/{core,rpmb-mtk}.c "$out/"
 cp "$m/blocktag"/blocktag-{mictx,core,earaio,ufs,mmc,fuse-trace}.c "$out/"
 # MT6878 exposes scmi-ise. Use the SCMI backend used by the 6.1 Makefile.
@@ -23,7 +27,17 @@ ccflags-y += -I$PWD/drivers/ufs -I$PWD/drivers/ufs/vendor -I$PWD/drivers/char/rp
 ccflags-y += -I$m/include -I$m/include/mt-plat -I$m/blocktag -I$m/power_throttling
 ccflags-y += -I$kernel/drivers/ufs -I$kernel/drivers/ufs/core -I$kernel/drivers/ufs/host -I$kernel/drivers/devfreq -I$kernel/kernel -I$kernel/include/ufs
 ccflags-y += -DCONFIG_UFS_MEDIATEK_INTERNAL=1
-obj-m := mtk-mmc.o mtk-mmc-dbg.o cqhci.o
+obj-m := ffa_v11.o mcDrvModule-ffa.o teeperf.o
+ffa_v11-y := ffa_v11/bus.o ffa_v11/driver.o ffa_v11/smccc.o
+mcDrvModule-ffa-y := gud/admin.o gud/client.o gud/clientlib.o gud/clock.o gud/fastcall.o gud/ffa.o gud/iwp.o gud/logging.o gud/main.o gud/mcp.o gud/mmu.o gud/nq.o gud/protocol.o gud/protocol_be.o gud/protocol_fe.o gud/session.o gud/teeclientapi.o gud/user.o gud/vlx_be.o gud/vlx_common.o gud/vlx_fe.o gud/xen_be.o gud/xen_common.o gud/xen_fe.o gud/raite_be.o gud/raite_common.o gud/raite_fe.o
+teeperf-y := perf/main.o perf/user.o
+ccflags-y += -I$tee -I$tee/public -I$tee/public/GP -I$m/trusted_mem -I$m/trusted_mem/ffa_v11
+ccflags-y += -I$PWD/drivers/char/rpmb/drrpmb_gp/public
+ccflags-y += -DMTK_ADAPTED=1 -DCONFIG_ARM_FFA_TRANSPORT=1
+CFLAGS_ffa_v11/bus.o += -DMTK_ADAPTED_WA=1 -DCONFIG_ARM_FFA_SMCCC=1
+CFLAGS_ffa_v11/driver.o += -DMTK_ADAPTED_WA=1 -DCONFIG_ARM_FFA_SMCCC=1
+CFLAGS_ffa_v11/smccc.o += -DMTK_ADAPTED_WA=1 -DCONFIG_ARM_FFA_SMCCC=1
+obj-m += mtk-mmc.o mtk-mmc-dbg.o cqhci.o
 cqhci-y := cqhci-core.o
 cqhci-\$(CONFIG_MMC_CRYPTO) += cqhci-crypto.o
 ccflags-y += -I$kernel/drivers/mmc
@@ -45,11 +59,12 @@ if grep -qx CONFIG_RPMB_INTF_DEV=y "$cfg"; then
 fi
 grep -qx CONFIG_MTK_TINYSYS_SCMI=m "$cfg"
 grep -qx CONFIG_UFS_MEDIATEK_INTERNAL=y "$cfg"
-for key in DEVICE_MODULES_SCSI_UFS_MEDIATEK SCSI_UFS_MEDIATEK_DBG MTK_RPMB MTK_BLOCK_IO_TRACER MTK_ISE_MBOX MTK_ISE_LPM_SUPPORT DEVICE_MODULES_MMC_DEBUG DEVICE_MODULES_MMC_CQHCI DEVICE_MODULES_MMC_MTK_PRO MTK_AEE_FEATURE MTK_AEE_IPANIC MTK_DVFSRC; do
+grep -qx CONFIG_ARM_FFA_TRANSPORT=m "$cfg"
+for key in TRUSTONIC_TEE_SUPPORT TEE_PERF_SUPPORT DEVICE_MODULES_SCSI_UFS_MEDIATEK SCSI_UFS_MEDIATEK_DBG MTK_RPMB MTK_BLOCK_IO_TRACER MTK_ISE_MBOX MTK_ISE_LPM_SUPPORT DEVICE_MODULES_MMC_DEBUG DEVICE_MODULES_MMC_CQHCI DEVICE_MODULES_MMC_MTK_PRO MTK_AEE_FEATURE MTK_AEE_IPANIC MTK_DVFSRC; do
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
-objects=(rpmb-mtk.o mtk-mmc.o mtk-mmc-dbg.o cqhci.o rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o blocktag.o mtk-ise-mailbox.o ise_lpm.o mtk-dvfsrc.o)
+objects=(ffa_v11.o mcDrvModule-ffa.o teeperf.o rpmb-mtk.o mtk-mmc.o mtk-mmc-dbg.o cqhci.o rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o blocktag.o mtk-ise-mailbox.o ise_lpm.o mtk-dvfsrc.o)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" "${objects[@]}"
 for unit in "${objects[@]}"; do
     llvm-readelf -h "$out/$unit" | grep AArch64
