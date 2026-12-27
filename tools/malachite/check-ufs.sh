@@ -28,7 +28,7 @@ obj-m += blocktag.o
 blocktag-y := blocktag-mictx.o blocktag-core.o blocktag-earaio.o blocktag-ufs.o blocktag-mmc.o blocktag-fuse-trace.o
 ccflags-y += -I$m/aee/mrdump -I$kernel/fs/fuse -I$kernel/drivers/mmc/core -I$kernel/drivers/mmc/host -I$PWD/drivers/mmc/host -I$kernel/include/scsi
 ccflags-y += -DCONFIG_DEVICE_MODULES_MMC_MTK_PRO_MODULE=1 -DCONFIG_MTK_FUSE_TRACER=1
-CFLAGS_ufs-mediatek-dbg.o += -DCONFIG_MTK_AEE_FEATURE_MODULE=1
+CFLAGS_ise_lpm.o += -DCONFIG_MTK_DVFSRC_MODULE=1 -DCONFIG_MTK_TINYSYS_SCMI_MODULE=1
 ufs-mediatek-mod-y := ufs-mediatek.o ufs-mediatek-sysfs.o ufs-mediatek-mimic.o ufs-mediatek-mbrain.o ufs-mediatek-btag.o ufs-mediatek-rpmb.o ufs-mediatek-ise.o
 EOF
 if grep -qx CONFIG_RPMB_INTF_DEV=y "$cfg"; then
@@ -37,7 +37,7 @@ if grep -qx CONFIG_RPMB_INTF_DEV=y "$cfg"; then
     echo 'ccflags-y += -DCONFIG_RPMB_INTF_DEV=1' >> "$out/Kbuild"
 fi
 grep -qx CONFIG_UFS_MEDIATEK_INTERNAL=y "$cfg"
-for key in DEVICE_MODULES_SCSI_UFS_MEDIATEK SCSI_UFS_MEDIATEK_DBG MTK_RPMB MTK_BLOCK_IO_TRACER MTK_ISE_MBOX MTK_ISE_LPM_SUPPORT; do
+for key in DEVICE_MODULES_SCSI_UFS_MEDIATEK SCSI_UFS_MEDIATEK_DBG MTK_RPMB MTK_BLOCK_IO_TRACER MTK_ISE_MBOX MTK_ISE_LPM_SUPPORT DEVICE_MODULES_MMC_DEBUG MTK_AEE_FEATURE; do
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
@@ -56,6 +56,9 @@ comm -23 "$out/imports" "$out/providers" > "$out/pending"
 echo 'UFS external imports outside the current provider inventory'
 cat "$out/pending"
 wc -l "$out/imports" "$out/pending"
+if test -s "$out/pending"; then
+    git grep -nF -f "$out/pending" -- drivers | grep 'EXPORT_SYMBOL' | head -60 || true
+fi
 
 providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply}.symvers)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
