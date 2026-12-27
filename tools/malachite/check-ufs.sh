@@ -13,6 +13,7 @@ cp drivers/char/rpmb/core.c "$out/"
 cp "$m/blocktag"/blocktag-{mictx,core,earaio,ufs,mmc,fuse-trace}.c "$out/"
 # MT6878 exposes scmi-ise. Use the SCMI backend used by the 6.1 Makefile.
 grep -q 'scmi-ise =' arch/arm64/boot/dts/mediatek/mt6878.dts
+cp drivers/soc/mediatek/mtk-dvfsrc.c "$out/"
 cp drivers/mailbox/mtk-ise-mailbox.c "$m/ise_lpm/ise_lpm.c" "$out/"
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
@@ -23,12 +24,12 @@ ccflags-y += -DCONFIG_UFS_MEDIATEK_INTERNAL=1
 obj-m := rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o
 rpmb-y := core.o
 ccflags-y += -I$PWD/include/linux/soc/mediatek -I$m/tinysys_scmi -I$m/ise_lpm -I$PWD/drivers/mailbox
-obj-m += mtk-ise-mailbox.o ise_lpm.o
+obj-m += mtk-dvfsrc.o mtk-ise-mailbox.o ise_lpm.o
 obj-m += blocktag.o
 blocktag-y := blocktag-mictx.o blocktag-core.o blocktag-earaio.o blocktag-ufs.o blocktag-mmc.o blocktag-fuse-trace.o
 ccflags-y += -I$m/aee/mrdump -I$kernel/fs/fuse -I$kernel/drivers/mmc/core -I$kernel/drivers/mmc/host -I$PWD/drivers/mmc/host -I$kernel/include/scsi
 ccflags-y += -DCONFIG_DEVICE_MODULES_MMC_MTK_PRO_MODULE=1 -DCONFIG_MTK_FUSE_TRACER=1
-CFLAGS_ise_lpm.o += -DCONFIG_MTK_DVFSRC_MODULE=1 -DCONFIG_MTK_TINYSYS_SCMI_MODULE=1
+CFLAGS_ise_lpm.o += -DCONFIG_MTK_TINYSYS_SCMI_MODULE=1
 ufs-mediatek-mod-y := ufs-mediatek.o ufs-mediatek-sysfs.o ufs-mediatek-mimic.o ufs-mediatek-mbrain.o ufs-mediatek-btag.o ufs-mediatek-rpmb.o ufs-mediatek-ise.o
 EOF
 if grep -qx CONFIG_RPMB_INTF_DEV=y "$cfg"; then
@@ -37,11 +38,11 @@ if grep -qx CONFIG_RPMB_INTF_DEV=y "$cfg"; then
     echo 'ccflags-y += -DCONFIG_RPMB_INTF_DEV=1' >> "$out/Kbuild"
 fi
 grep -qx CONFIG_UFS_MEDIATEK_INTERNAL=y "$cfg"
-for key in DEVICE_MODULES_SCSI_UFS_MEDIATEK SCSI_UFS_MEDIATEK_DBG MTK_RPMB MTK_BLOCK_IO_TRACER MTK_ISE_MBOX MTK_ISE_LPM_SUPPORT DEVICE_MODULES_MMC_DEBUG MTK_AEE_FEATURE; do
+for key in DEVICE_MODULES_SCSI_UFS_MEDIATEK SCSI_UFS_MEDIATEK_DBG MTK_RPMB MTK_BLOCK_IO_TRACER MTK_ISE_MBOX MTK_ISE_LPM_SUPPORT DEVICE_MODULES_MMC_DEBUG MTK_AEE_FEATURE MTK_AEE_IPANIC MTK_DVFSRC; do
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
-objects=(rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o blocktag.o mtk-ise-mailbox.o ise_lpm.o)
+objects=(rpmb.o ufs-mediatek-mod.o ufs-mediatek-dbg.o blocktag.o mtk-ise-mailbox.o ise_lpm.o mtk-dvfsrc.o)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" "${objects[@]}"
 for unit in "${objects[@]}"; do
     llvm-readelf -h "$out/$unit" | grep AArch64
@@ -49,6 +50,7 @@ for unit in "${objects[@]}"; do
     llvm-nm -g --defined-only -j "$out/$unit" >> "$out/local"
 done
 strings "$out/ufs-mediatek-mod.o" | grep -F 'mediatek,mt8183-ufshci'
+strings "$out/mtk-dvfsrc.o" | grep -F 'mediatek,mt6878-dvfsrc'
 export LC_ALL=C
 sort -u "$out/uses" > "$out/imports"
 { cat "$out/local"; awk '{print $2}' "$kernel/Module.symvers" "$MALACHITE_EXPORTS"/*.symvers; } | sort -u > "$out/providers"
