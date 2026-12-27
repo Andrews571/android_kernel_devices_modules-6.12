@@ -41,3 +41,33 @@ cp "$out/Module.symvers" "$MALACHITE_EXPORTS/cmdq.symvers"
 if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
     python3 tools/malachite/drm/audit.py collect "$out"
 fi
+
+# Keep the vendor serial and APDMA sources separate from the ACK drivers.
+# The hub callbacks select the APDMA implementation. Neither board enables
+# the physical hub, so do not introduce a platform driver for another SoC.
+serial="$out/serial"
+mkdir -p "$serial"
+cp drivers/tty/serial/8250/8250_mtk.c drivers/dma/mediatek/mtk-uart-apdma.c "$serial/"
+for key in SERIAL_8250 SERIAL_8250_DMA DMA_ENGINE DMA_VIRTUAL_CHANNELS; do
+    grep -qx "CONFIG_$key=y" "$kernel/.config"
+done
+cat > "$serial/Kbuild" <<EOF
+obj-m := mtk-uart-apdma.o 8250_mtk.o
+ccflags-y += -I$PWD/drivers/tty/serial/8250 -I$kernel/drivers/tty/serial/8250
+ccflags-y += -I$kernel/drivers/dma/mediatek
+EOF
+for key in DEVICE_MODULES_MTK_UART_APDMA DEVICE_MODULES_SERIAL_8250_MT6577 MTK_UARTHUB MTK_IRQ_DBG; do
+    grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
+    echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$serial/Kbuild"
+done
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$serial" \
+    KBUILD_EXTRA_SYMBOLS="$MALACHITE_EXPORTS/cmdq.symvers" modules
+for pair in 8250_mtk:mt6577-uart mtk-uart-apdma:mt6985-uart-dma; do
+    ko="$serial/${pair%:*}.ko"
+    llvm-readelf -h "$ko" | grep AArch64
+    llvm-readelf -SW "$ko" | grep __versions
+    test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+    modinfo -F alias "$ko" | grep -F "Cmediatek,${pair#*:}"
+    echo "${pair%:*} depends on $(modinfo -F depends "$ko")"
+done
+python3 tools/malachite/drm/audit.py collect "$serial"

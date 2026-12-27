@@ -512,3 +512,40 @@ for change in ({("/soc/i2c@11e00000", "status"): b"disabled\0"},
         continue
     raise AssertionError("invalid bus or peripheral accepted")
 print("Verified peripheral locations, I2C/SPI matches and negative tests")
+
+# A disabled UART hub still leaves the three serial ports using APDMA.
+def check_serial(props):
+    dma = "/soc/dma-controller@11300b00"
+    ports = [f"/soc/serial@{0x11001000 + i * 0x1000:x}" for i in range(3)]
+    serial, controller = "mediatek,mt6577-uart", "mediatek,mt6985-uart-dma"
+    enabled = active_nodes(props, (serial, controller))
+    if enabled[serial] != ports or enabled[controller] != [dma]:
+        raise ValueError(f"unexpected UART buses {enabled}")
+    if props["/uarthub", "uarthub-disable"] != struct.pack(">I", 1):
+        raise ValueError("review UART hub platform support before enabling it")
+    if props[dma, "#dma-cells"] != struct.pack(">I", 1) or props[dma, "dma-requests"] != struct.pack(">I", 6):
+        raise ValueError("unexpected UART DMA geometry")
+    handle = props[dma, "phandle"]
+    if len(handle) != 4 or handle in (bytes(4), b"\xff" * 4):
+        raise ValueError("invalid APDMA handle")
+    for i, path in enumerate(ports):
+        if props[path, "dma-names"] != b"tx\0rx\0":
+            raise ValueError(f"{path}: expected TX then RX")
+        if props[path, "dmas"] != struct.pack(">4sI4sI", handle, i * 2, handle, i * 2 + 1):
+            raise ValueError(f"{path}: incorrect DMA provider or channel pair")
+
+
+check_serial(old)
+check_serial(board)
+for key, value in [
+    (("/soc/serial@11001000", "dmas"), board["/soc/serial@11002000", "dmas"]),
+    (("/soc/serial@11002000", "dma-names"), b"rx\0tx\0"),
+    (("/soc/dma-controller@11300b00", "status"), b"disabled\0"),
+    (("/uarthub", "uarthub-disable"), bytes(4)),
+]:
+    try:
+        check_serial({**board, key: value})
+    except ValueError:
+        continue
+    raise AssertionError(f"invalid UART property accepted: {key}")
+print("UART: verified 3 ports, 6 DMA channels and disabled hub on both boards")
