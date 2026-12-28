@@ -4,19 +4,32 @@
 
 ## Overall port estimate
 
-**43/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 39 under the same criteria. Reopen points if a regression invalidates a check.
+**46/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 43 under the same criteria. Reopen points if a regression invalidates a check.
 
 | Milestone | Points earned | Evidence or remaining gate |
 | --- | ---: | --- |
 | ARM64 kernel baseline | 10/10 | Pinned 4K ACK image, configuration and reproducible build checks |
-| Isolated driver integration | 18/20 | Nine groups pass both build gates |
-| Board and firmware | 7/10 | Board and overlay checks, MiTEE userspace declarations and Mali CSF image format. Confirm firmware selection, transport and SKU calibration |
+| Isolated driver integration | 20/20 | Ten groups pass both build gates. Xiaomi battery and PD use an isolated variant |
+| Board and firmware | 8/10 | Board and overlay checks, static pack and cycle selection, MiTEE declarations and Mali CSF image format. Confirm firmware selection and transport |
 | Image assembly | 8/10 | Staging, boot v4 and vendor_boot layout tests. Final partition assignments and a complete signed image set remain open |
 | Device boot | 0/15 | Verify storage, Android startup and repeatable cold boots |
 | Hardware functionality | 0/25 | Test display, input, biometrics, cameras, audio, radios, sensors, USB and charging |
 | Daily-use validation | 0/10 | Exercise suspend, sustained load, stability, battery drain and thermal control |
 
-Each driver group earns one point for its isolated build and one for integrated dependency checks. Credited groups cover clock and pin control, PMIC and regulators, storage and IOMMU, GPU, display and touch, USB and thermal drivers, ZRAM and reboot support, and UART with APDMA. Memory interconnect and QoS passed both gates. Battery verification with full power delivery management remains open. Runtime functionality is scored separately.
+Each driver group earns one point for its isolated build and one for integrated dependency checks. Credited groups cover clock and pin control, PMIC and regulators, storage and IOMMU, GPU, display and touch, USB and thermal drivers, ZRAM and reboot support, and UART with APDMA. Memory interconnect and QoS passed both gates. Xiaomi battery and PD passed both isolated compilation and the provider check in a separate build. Runtime functionality is scored separately.
+
+## Separate Xiaomi power experiment
+
+[Tested revision](https://github.com/Andrews571/android_kernel_devices_modules-6.12/commit/6e403b8db6effd967f65907748707bff3d15bb7a) · [ARM64 objects](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52278570996) · [Board and profile replay](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52278570887) · [Strict module link](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52278570919)
+
+The strict build verified **660 versioned imports across 10 ARM64 modules** with no cycle inside the variant. The modules cover the charging framework, charger and adapter classes, algorithm class, PD adapter, PD manager, MT6375 battery, low-battery policy and both pump candidates. SC8541 and BQ25960 compile with the Xiaomi operations table and depend on the same charger class as the PD manager. They are alternatives for the same board role. The two generic UFS builds also passed their original checks.
+
+The [build script](tools/malachite/build-xm-power.sh) applies the [power patch](tools/malachite/xiaomi-power.patch) to a disposable tree pinned at 034b70b. It never copies these drivers into the 192 or 190 module staging sets. The Xiaomi charger class and the generic class expose different operations under the same module names. Do not combine their binaries.
+
+* The [board test](tools/malachite/compare_dt.py) compares 272 properties against the merged FMIUI baseline, then compiles the patched C selector with host substitutes for device access. All four pack IDs and 13 cycle ranges are exercised across 6,408 counter values (0 through 1,601 per ID). IDs 0 and 1 select the 5500 mAh tables, 2 and 3 select the 5110 mAh tables. The test checks all four termination settings per profile, the voltage intervals with zero test hysteresis and matching JEITA temperature boundaries. This earns one static board point. It cannot verify physical pack identity or the gauge's state of health.
+* The driver separates four voltage rows from six temperature rows. Above the fourth range it selects zero step current. It does not transfer the former sixth-row offset to the last populated row. The DT limits are unchanged. Confirm vote semantics and hysteresis on the target before use.
+* The 6.12 candidate replaces the missing get_pd_usb_connected dependency in the SDP path with matching sink-ready states from the charger and the active adapter. This is a porting assumption. Check detach, hard resets and USB enumeration on hardware. The [host tests](tools/malachite/test-xm-power.py) include missing properties, GPIO errors, partial ownership and cleanup.
+* The dependency check uses ACK exports plus selected authentication, TCPC, low-battery, system voltage and DRM providers. A version match checks the binary's recorded imports. It cannot establish module initialization order at runtime, layout compatibility of every private structure or correct physical negotiation.
 
 ## Integrated build status
 
@@ -64,7 +77,7 @@ Values below are raw merged DT properties. They are observations from the pinned
 | TCPC tcpc,en-fod | absent | present |
 | Legacy cycle_400 table groups | 20 | 0 |
 
-The 6.12 gauge reload code uses a different cycle naming scheme. The count above covers the legacy names only. Confirm the selected battery profile, cycle interpretation and thresholds against the exact SKU and firmware before packaging. The wiring checks do not validate calibration. The PD manager, physical verifier selection and Xiaomi gauge integration remain unresolved. Do not use this result to authorize charging or boot trials.
+The 6.12 gauge reload code uses a different cycle naming scheme. The count above covers the legacy names only. Confirm the selected battery profile, cycle interpretation and thresholds against the exact SKU and firmware before packaging. The wiring checks do not validate calibration. The gauge still falls back to ID 0 when identification fails. Confirm actual pack identity, gauge calibration and probe ordering before any deployment. Do not use this result to authorize charging or boot trials.
 
 ### Pinned vendor checks
 
@@ -150,8 +163,8 @@ The [merged board checks](tools/malachite/compare_dt.py) cover nine peripheral l
 The [battery build](tools/malachite/link-battery.sh) applies a [compatibility patch](tools/malachite/battery-6.12.patch) to a disposable [MT6878 checkout](https://github.com/mt6878-devs/android_kernel_device_modules/tree/034b70b1cbe1bb56f134bcb9d462daaec89aec7b). It builds hardware_info, battery_auth_class, auth_battery and both charge pumps. The [host test](tools/malachite/check-battery.py) exercises the delayed worker with simulated providers, covering absence, rejection, late registration, unknown ID, failed ID reads and recovery.
 
 * [The isolated verifier build](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52211098741) links slg_verify, ds28e30_verify and stick_verify with battery_auth_class. The [compatibility changes](tools/malachite/verifiers-6.12.patch) adapt the three platform removal callbacks and guard the STICK diagnostic index using the existing conditional. The drivers are build candidates only. Review unregistration, pending work and GPIO ownership before loading them. The pinned FMIUI mt6375-battery ELF imports eight batt_auth functions. The available source lacks the get/set pairs for cycle_count and first_usage_date at both the batt_auth and auth_device layers. Resolve those interfaces and verify the gauge with the correct battery before use.
-* The [pinned PD manager](https://github.com/mt6878-devs/android_kernel_device_modules/blob/034b70b1cbe1bb56f134bcb9d462daaec89aec7b/drivers/power/supply/pd_single_cp_manager.c) expects cp_master, primary_chg, USB and battery power supplies and the CHARGER_FCC, CHARGER_FV and CHARGER_ICL voting objects. Its failure path calls charger_dev_cp_set_en_fail_status. Neither pinned pump implements that callback. The [6.1 class wrapper](https://github.com/mt6878-devs/android_kernel_device_modules/blob/034b70b1cbe1bb56f134bcb9d462daaec89aec7b/drivers/power/supply/charger_class.c) returns -EOPNOTSUPP when the operation is absent. Resolve the failure handling and confirm actual pump selection before enabling a PD client. The FMIUI PD ELF also imports charger_dev_set_mivr, which the pinned client source does not call directly.
-* SC8541 and BQ25960 register five generic charger operations. Nine Xiaomi callbacks are type-checked in a separate structure. The PD client interface for those callbacks is still missing. The reference pd_single_cp_manager also imports adapter_dev_set_cap_xm, charge-pump operations, voting, USB properties, and smart and night charging state. No fast-charge policy has been enabled.
+* The [pinned PD manager](https://github.com/mt6878-devs/android_kernel_device_modules/blob/034b70b1cbe1bb56f134bcb9d462daaec89aec7b/drivers/power/supply/pd_single_cp_manager.c) expects cp_master, primary_chg, USB and battery power supplies and the CHARGER_FCC, CHARGER_FV and CHARGER_ICL voting objects. Its failure path calls charger_dev_cp_set_en_fail_status. Neither pinned pump implements that callback. The [6.1 class wrapper](https://github.com/mt6878-devs/android_kernel_device_modules/blob/034b70b1cbe1bb56f134bcb9d462daaec89aec7b/drivers/power/supply/charger_class.c) returns -EOPNOTSUPP when the operation is absent. The isolated patch logs a failed report and preserves the exit transition. Host tests cover success, -EOPNOTSUPP and -EIO, plus 35 SDP state combinations. Confirm actual pump selection, shutdown and fault handling before enabling a PD client. The FMIUI PD ELF also imports charger_dev_set_mivr, which the pinned client source does not call directly.
+* In the generic builds SC8541 and BQ25960 register five generic charger operations. Nine Xiaomi callbacks are type-checked in a separate structure. That generic build cannot host the Xiaomi PD client. The reference pd_single_cp_manager also imports adapter_dev_set_cap_xm, charge-pump operations, voting, USB properties, and smart and night charging state. No fast-charge policy has been enabled.
 
 ### Offline packaging checks
 
