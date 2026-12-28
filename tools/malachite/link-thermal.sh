@@ -102,3 +102,5 @@ strings "$out/leds-mtk-disp.ko" | grep -Fx mediatek,disp-leds
 strings "$out/leds-mtk-pwm.ko" | grep -Fx mediatek,pwm-leds
 awk '$3 ~ /\/(pmic_lvsys_notify)$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/xm-lvsys.symvers"
 python3 tools/malachite/drm/audit.py collect "$out"
+awk '$3 ~ /\/connadp$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/connadp.symvers"
+test -s "$MALACHITE_EXPORTS/connadp.symvers"
