@@ -76,6 +76,8 @@ def inventory(root):
     for path in (root / "binaries").glob("*.ko"):
         if key(path) in files:
             raise ValueError(f"duplicate binary {path}")
+        if digest(path) != path.with_suffix(".ko.sha256").read_text().strip():
+            raise ValueError(f"ELF changed after audit: {path}")
         files[key(path)] = path
     if files.keys() != evidence(root).keys():
         raise ValueError("ELF inventory differs from audited set")
@@ -83,7 +85,8 @@ def inventory(root):
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    with path.open("rb") as src:
+        return hashlib.file_digest(src, "sha256").hexdigest()
 
 
 def fragment(work, modules):
@@ -150,6 +153,8 @@ def build(root, profile, requests, ack):
         src = files[name]
         dest = modules / src.name
         shutil.copyfile(src, dest)
+        if digest(dest) != src.with_suffix(".ko.sha256").read_text().strip():
+            raise ValueError(f"staged content mismatch: {name}")
         info, versions = preflight["inspect"](dest, RELEASE)
         if versions != mods[name]["imports"] or info["name"] != name:
             raise ValueError(f"staged ABI or name mismatch: {src}")

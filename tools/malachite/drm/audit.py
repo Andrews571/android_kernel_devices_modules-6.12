@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0
 """Collect link evidence from temporary builds. No driver is installed or loaded."""
+import hashlib
 import shutil
 import json
 import os
@@ -48,7 +49,10 @@ def collect(root, directories):
                     exports[sym] = int(crc, 16)
             stage = root.parent / "binaries"
             stage.mkdir(exist_ok=True)
+            with ko.open("rb") as src:
+                checksum = hashlib.file_digest(src, "sha256").hexdigest()
             shutil.copyfile(ko, stage / ko.name)
+            (stage / (ko.name + ".sha256")).write_text(checksum + "\n")
             with (root / (name + ".json")).open("x") as fp:
                 json.dump(dict(deps=deps, imports=imports, exports=exports), fp)
 
