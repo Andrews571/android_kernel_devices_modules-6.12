@@ -42,6 +42,26 @@ if [[ ! -e "$MALACHITE_EXPORTS/profiles-verified" ]]; then
     echo "Skipping load-list comparison because the full graph was not verified."
     exit 0
 fi
+python3 - "$dir/mitee.ko" "$MALACHITE_EXPORTS/binaries/mitee.ko" <<'PY'
+import pathlib
+import subprocess
+import sys
+import uuid
+
+identity = uuid.UUID("06bb3aea-7b38-4dad-a70f-f59986572611").bytes
+for path, bus in zip(sys.argv[1:], ("ffa_v10", "ffa_v11"), strict=True):
+    data = pathlib.Path(path).read_bytes()
+    if data.count(identity) != 1 or b"xiaomi,mitee\0" not in data:
+        raise ValueError(f"MiTEE endpoint mismatch in {path}")
+    deps = subprocess.check_output(["modinfo", "-F", "depends", path], text=True).strip()
+    if deps != bus:
+        raise ValueError((path, deps))
+    versions = subprocess.check_output(["modprobe", "--show-modversions", path], text=True)
+    for sym in ("ffa_driver_register", "ffa_driver_unregister"):
+        if sym not in {line.split()[1] for line in versions.splitlines()}:
+            raise ValueError((path, sym))
+print("Verified MiTEE endpoint and registration imports across both bus versions")
+PY
 fetch_reference modules.load.recovery "$dir/recovery"
 python3 tools/malachite/first-stage.py "$dir/list" "$dir/recovery"
 
@@ -49,3 +69,7 @@ python3 tools/malachite/stage-ramdisk.py "$dir/list" "$dir/recovery" "${1:-/tmp/
 
 fetch_reference dtbo.img "$dir/dtbo.img"
 bash tools/malachite/test-vendor-boot.sh "${1:-/tmp/k}" "$dir"
+
+fetch_reference modules.load.system "$dir/system"
+fetch_reference modules.load.vendor "$dir/vendor"
+python3 tools/malachite/partition-plan.py "$dir/list" "$dir/recovery" "$dir/system" "$dir/vendor"

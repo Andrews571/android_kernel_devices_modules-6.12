@@ -13,6 +13,7 @@ git -C "$work" checkout -q "$rev" -- drivers/tee/mitee
 out="$work/drivers/tee/mitee"
 git -C "$work" apply --check "$PWD/tools/malachite/mitee-6.12.patch"
 git -C "$work" apply "$PWD/tools/malachite/mitee-6.12.patch"
+python3 tools/malachite/test-mitee.py "$out/ffa_abi.c"
 cat > "$out/Kbuild" <<EOF
 ccflags-y += -I$out/tee -I$PWD/drivers/misc/mediatek/trusted_mem
 ccflags-y += -DCONFIG_MITEE_SUPPORT_MODULE=1 -DCONFIG_ARM_FFA_TRANSPORT_MODULE=1

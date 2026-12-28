@@ -43,6 +43,8 @@ on:
       - drivers/iio/adc/mtk-spmi-pmic-adc.c
       - tools/malachite/check-ufs.sh
       - tools/malachite/link-mitee.sh
+      - tools/malachite/test-mitee.py
+      - tools/malachite/partition-plan.py
       - tools/malachite/mitee-6.12.patch
       - tools/malachite/check-ffa.py
       - tools/malachite/reference-storage.sh
@@ -95,7 +97,7 @@ permissions:
 jobs:
   transport:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 22
     env:
       ARCH: arm64
       LLVM: "1"

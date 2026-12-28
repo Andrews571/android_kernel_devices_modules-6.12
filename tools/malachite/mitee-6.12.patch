@@ -9,6 +9,44 @@
  #include <linux/errno.h>
  #include <linux/io.h>
  #include <linux/scatterlist.h>
+@@ -841,7 +841,7 @@
+ 	rc = msg_ops->sync_send_receive(ffa_dev, &data);
+ 	if (rc) {
+ 		pr_err("Unexpected error %d", rc);
+-		return NULL;
++		return ERR_PTR(rc < 0 ? rc : -EIO);
+ 	}
+ 
+ 	if (data.data2 != OPTEE_SMC_SHM_CACHED) {
+@@ -851,8 +851,14 @@
+ 
+ 	pr_info("get shm pool: %lx size: %lx\n", data.data0, data.data1);
+ 
++	/* Reject overflow before rounding either boundary of the reply. */
++	if (data.data1 > ULONG_MAX - data.data0 ||
++	    data.data0 > ULONG_MAX - (PAGE_SIZE - 1))
++		return ERR_PTR(-EINVAL);
+ 	begin = roundup(data.data0, PAGE_SIZE);
+ 	end = rounddown(data.data0 + data.data1, PAGE_SIZE);
++	if (end <= begin)
++		return ERR_PTR(-EINVAL);
+ 	paddr = begin;
+ 	size = end - begin;
+ 
+@@ -1288,11 +1294,13 @@
+ #if MITEE_FEATURE_CAP_ENABLE
+ 	if (!optee_ffa_api_is_compatbile(ffa_dev, ffa_ops)) {
+ 		pr_err("ffa abi unmatch\n");
++		rc = -ENODEV;
+ 		goto err_tee_exit;
+ 	}
+ 
+ 	if (!optee_ffa_exchange_caps(ffa_dev, ffa_ops, &rpc_arg_count)) {
+ 		pr_err("ffa exchange caps fail\n");
++		rc = -EIO;
+ 		goto err_tee_exit;
+ 	}
+ #endif
 --- a/drivers/tee/mitee/mitee_memlog.h
 +++ b/drivers/tee/mitee/mitee_memlog.h
 @@ -18,7 +18,7 @@
