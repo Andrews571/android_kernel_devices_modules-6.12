@@ -954,3 +954,6 @@ subprocess.run([sys.executable, pathlib.Path(__file__).with_name("test-power-ir.
 
 from check_panels import verify as verify_panels
 verify_panels(old, board, pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else None, active_nodes)
+
+from check_modem import verify as verify_modem
+verify_modem(old, board, active_nodes)
