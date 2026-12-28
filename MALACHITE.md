@@ -4,25 +4,25 @@
 
 ## Overall port estimate
 
-**36/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 35 under the same criteria. Reopen points if a regression invalidates a check.
+**39/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 36 under the same criteria. Reopen points if a regression invalidates a check.
 
 | Milestone | Points earned | Evidence or remaining gate |
 | --- | ---: | --- |
 | ARM64 kernel baseline | 10/10 | Pinned 4K ACK image, configuration and reproducible build checks |
-| Isolated driver integration | 17/20 | Eight groups pass both gates. MMQoS passes isolated compilation |
+| Isolated driver integration | 18/20 | Nine groups pass both build gates |
 | Board and firmware | 5/10 | Static board and overlay checks. Confirm firmware, TEE services and SKU calibration |
-| Image assembly | 4/10 | Dependency and packaging preflight. Resolve final module lists and build validated images |
+| Image assembly | 6/10 | Preflight, dependency-ordered staging and module fragment round trips. Final module lists and complete images remain open |
 | Device boot | 0/15 | Verify storage, Android startup and repeatable cold boots |
 | Hardware functionality | 0/25 | Test display, input, biometrics, cameras, audio, radios, sensors, USB and charging |
 | Daily-use validation | 0/10 | Exercise suspend, sustained load, stability, battery drain and thermal control |
 
-Each driver group earns one point for its isolated build and one for integrated dependency checks. Credited groups cover clock and pin control, PMIC and regulators, storage and IOMMU, GPU, display and touch, USB and thermal drivers, ZRAM and reboot support, and UART with APDMA. Memory interconnect and QoS earned the compilation point. Integrated MMQoS dependencies and both gates for battery verification with full power delivery management remain open. Runtime functionality is scored separately.
+Each driver group earns one point for its isolated build and one for integrated dependency checks. Credited groups cover clock and pin control, PMIC and regulators, storage and IOMMU, GPU, display and touch, USB and thermal drivers, ZRAM and reboot support, and UART with APDMA. Memory interconnect and QoS passed both gates. Battery verification with full power delivery management remains open. Runtime functionality is scored separately.
 
 ## Integrated build status
 
-[Strict link and dependency audit](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52203648750) · [ARM64 and board tests](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52203648746) · [Tested source revision](https://github.com/Andrews571/android_kernel_devices_modules-6.12/commit/be72f66fc6d0aa97a9ab523c9d60b1b797f8f041)
+[Strict link and dependency audit](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52208148084) · [ARM64 and board tests](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52208148142) · [Tested source revision](https://github.com/Andrews571/android_kernel_devices_modules-6.12/commit/ce3056bdb0957b00182b170a5023ac77d76cc1f5)
 
-The isolated ARM64 build for `6.12.52-4k-g105b5745f1d7` passed [the audit](tools/malachite/drm/audit.py) for **184 modules and 9,518 versioned imports**. The audit checks exported CRCs against the matching ACK and module symbol tables, compares required and declared providers and rejects dependency cycles. Its topological order is diagnostic only. Runtime dependencies such as device links, firmware and deferred probes require separate checks.
+The isolated ARM64 build for `6.12.52-4k-g105b5745f1d7` passed [the audit](tools/malachite/drm/audit.py) for **189 modules and 9,753 versioned imports**. The audit checks exported CRCs against the matching ACK and module symbol tables, compares required and declared providers and rejects dependency cycles. Its topological order is diagnostic only. Runtime dependencies such as device links, firmware and deferred probes require separate checks.
 
 * The complete composite `mediatek-drm.ko` linked with 16 direct providers, including MML, CMDQ, SMI, LED, fence, MMProfile, DMA and DisplayPort helpers. The helpers were built externally from pinned ACK sources. The final kernel configuration must supply each helper once.
 * All four physical panels and the virtual fallback declare mediatek-drm, mtk_panel_ext and tp_get_lcd_name. GT9916R now declares mediatek-drm, xiaomi_touch_common and tp_get_lcd_name. GED was relinked against the real refresh callbacks with unchanged export CRCs. Neither temporary provider belongs in the final set. The first GED pass still uses an isolated ARR registry to bootstrap the checks.
@@ -33,12 +33,12 @@ The isolated ARM64 build for `6.12.52-4k-g105b5745f1d7` passed [the audit](tools
 * The [storage check](tools/malachite/check-ufs.sh) builds the composite UFS host, its debug driver, RPMB core, BlockTag, ISE mailbox, SCMI ISE power management and MT6878 DVFSRC. The audit requires the host to depend on ufs-mediatek-dbg, irq-dbg, blocktag, rpmb, ise_lpm and mtk-ise-mailbox. It checks ise_lpm against tinysys-scmi and mtk-dvfsrc, and BlockTag against mrdump. The platform DTS specifies `mediatek,mt8183-ufshci` and `mediatek,mt6878-dvfsrc`. This test uses selected vendor config flags in a scratch Kbuild.
 * The [MMC and IOMMU checkpoint](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52048914998) adds mtk-mmc, mtk-mmc-dbg, cqhci, pinctrl-mtk-common-v2_debug, rpmb-mtk, mtk_iommu and iommu-secure. MMC now links to the GPIO diagnostics and RPMB registration providers. The IOMMU depends on iommu-secure, iommu-debug and mtk-smi-dbg. CI checks direct providers and reports transitive symbol dependencies. It fetches ACK while preparing host tools and waits for both to succeed.
 * [Merged board checks](tools/malachite/compare_dt.py) compare enabled nodes including ancestor status. Both trees have one active MMC at 0x11230000, UFS at 0x112b0000, its PHY at 0x112a0000, display IOMMU at 0x1e802000 and APU IOMMU at 0x19010000. Tests also reject an inactive UFS host or parent.
-* **First-stage UFS candidate.** The [standard vendor composition](tools/malachite/check-ufs.sh) passed a separate audit of **182 modules and 9,441 versioned imports**. Both builds retain the RPMB core, rpmb-mtk, mcDrvModule-ffa, ffa_v11 and teeperf. The standard host uses the existing MediaTek `ufs-mediatek-ise-dummy.c` for the optional ISE hook. That hook supplies no ISE service. The 184-module control retains the real ISE mailbox and power management modules. The jobs compare host export CRCs and check unchanged consumers. Neither build selects a production profile.
-* [First-stage ELF comparison](tools/malachite/reference-storage.sh) reads the [FMIUI vendor ramdisk](https://github.com/FMIUI/android_device_xiaomi_malachite-kernel/blob/f999ba382c37626a336fe054672f3f048924ba38/modules.load.vendor_ramdisk). Its standard host and our 6.12 standard host both depend directly on blocktag, irq-dbg, rpmb and ufs-mediatek-dbg. The reference rpmb-mtk names ufs-mediatek-mod-ise in its metadata, yet the listed standard host exports `ufs_mtk_rpmb_get_raw_dev` with the expected 6.1 CRC (0x4dfeeb1d). This verifies that symbol within 6.1 only. Check actual module resolution and load order on the target. The standard profile matches 153 of 215 ramdisk entries (152 distinct names out of 214).
+* **First-stage UFS candidate.** The [standard vendor composition](tools/malachite/check-ufs.sh) passed a separate audit of **187 modules and 9,676 versioned imports**. Both builds retain the RPMB core, rpmb-mtk, mcDrvModule-ffa, ffa_v11 and teeperf. The standard host uses the existing MediaTek `ufs-mediatek-ise-dummy.c` for the optional ISE hook. That hook supplies no ISE service. The 189-module control retains the real ISE mailbox and power management modules. The jobs compare host export CRCs and check unchanged consumers. Neither build selects a production profile.
+* [First-stage ELF comparison](tools/malachite/reference-storage.sh) reads the [FMIUI vendor ramdisk](https://github.com/FMIUI/android_device_xiaomi_malachite-kernel/blob/f999ba382c37626a336fe054672f3f048924ba38/modules.load.vendor_ramdisk). Its standard host and our 6.12 standard host both depend directly on blocktag, irq-dbg, rpmb and ufs-mediatek-dbg. The reference rpmb-mtk names ufs-mediatek-mod-ise in its metadata, yet the listed standard host exports `ufs_mtk_rpmb_get_raw_dev` with the expected 6.1 CRC (0x4dfeeb1d). This verifies that symbol within 6.1 only. Check actual module resolution and load order on the target. The standard profile matches 157 of 215 ramdisk entries (156 distinct names out of 214).
 * [MiTEE integration](tools/malachite/link-mitee.sh) applies a [6.12 patch](tools/malachite/mitee-6.12.patch) to the [pinned 6.1 sources](https://github.com/mt6878-devs/android_kernel_device_modules/tree/034b70b1cbe1bb56f134bcb9d462daaec89aec7b/drivers/tee/mitee) in a disposable checkout. The patch updates the FF-A headers, class and bus APIs, platform remove callback and memory registration. Kernel buffers must be direct-mapped. Each acquired page reference pairs with put_page on release or partial failure. The user path still uses pin_user_pages_fast. Both overlaid boards select CPUs 4, 5 and 6 via binding-core.
 * The [FF-A test](tools/malachite/check-ffa.py) compiles the vendor version selectors on the host. Five simulated replies cover unsupported calls, a version below 1.0, acceptance of 1.0 and 1.1 and selection of 1.1 for a 1.2 reply. Hardware validation must still cover partition discovery, notifications, shared memory registration and release, and MiTEE probe. A successful link cannot establish that the firmware exposes the required services.
 * **Firmware remains unverified.** The merged boards preserve the VCCQX low-power property and declare MiTEE, MobiCore, Trusty and Microtrust. Neither has active ISE mailbox or ISE power-management nodes. Neither static MobiCore node specifies `trustonic,real-drv`. Bootloader changes and the live ROM may differ. The 6.12 build exercises Trustonic 700 with FF-A 1.1 at link time. FMIUI uses ffa_v10 for both mcDrvModule-ffa and mitee. The 6.12 clients both link against ffa_v11. Verify transport compatibility, the actual TEE selection, secure storage and first-stage firmware before packaging.
-* Comparing normalized file names with the [FMIUI recovery list](https://github.com/FMIUI/android_device_xiaomi_malachite-kernel/blob/f999ba382c37626a336fe054672f3f048924ba38/modules.load.recovery) finds 157 matches in 214 entries (156 distinct names). This is a different kernel and a recovery list, so this count cannot measure boot readiness. In particular, reconcile cmdq-mailbox with mtk_cmdq_drv_ext and cmdq_helper_inf. Verify UFS, MMC, regulators, IOMMU and the actual first-stage ramdisk independently.
+* Comparing normalized file names with the [FMIUI recovery list](https://github.com/FMIUI/android_device_xiaomi_malachite-kernel/blob/f999ba382c37626a336fe054672f3f048924ba38/modules.load.recovery) finds 160 matches in 214 entries (159 distinct names). This is a different kernel and a recovery list, so this count cannot measure boot readiness. In particular, reconcile cmdq-mailbox with mtk_cmdq_drv_ext and cmdq_helper_inf. Verify UFS, MMC, regulators, IOMMU and the actual first-stage ramdisk independently.
 
 The workflow builds in disposable directories. It does not change the default device build or produce flashable partitions. Historical standalone results below describe intermediate stages.
 
@@ -70,24 +70,28 @@ The 6.12 gauge reload code uses a different cycle naming scheme. The count above
 
 [Board checks](tools/malachite/compare_dt.py) resolve the interconnect paths through DVFSRC on the reference and merged trees. They compare 21 ordered SMI larb routes, the display common controller, the multimedia clock and the reference MMQoS state (0xc8d). Four rejection tests cover swapped names, invalid paths, duplicate larbs and a cleared state.
 
-[The isolated ARM64 check](tools/malachite/mmqos.sh) builds mmqos-common.o from the five vendor objects including VCP and MMUP. It checks the MT6878 compatible string and confirms the consumer imports the probe and remove functions defined in the common object. Only mtk-icc-core.ko joins the strict module set in this revision. Keep mmqos-common and mmqos-mt6878 out of the linked count until both pass strict modpost and the joint CRC and dependency audit.
+[The ARM64 build](tools/malachite/mmqos.sh) uses the MediaTek ICC extension, the five objects comprising mmqos-common and the MT6878 consumer. The strict build adds vcp_status, mtk-mmdvfs-v3 and the vendor mtk-mmdebug-vcp-stub specified in [the MMDVFS build rule](drivers/soc/mediatek/BUILD.bazel). The diagnostic stub reports ready without testing firmware. Verify VCP callbacks, MMUP communication, display traffic and frequency transitions on hardware.
 
-The common object has 42 unique undefined symbols outside the pinned ACK Module.symvers after excluding the Kbuild-generated __this_module. The following source files contain matching export declarations. Configuration guards can change actual availability. Use real provider builds to verify each CRC and check VCP firmware readiness on hardware.
+The generic defconfig enables the optional multimedia monitor (MMMC). The [platform list](drivers/misc/mediatek/mm_monitor/BUILD.bazel) has no MT6878 backend. A build with the generic monitor failed modpost on eight platform symbols. The isolated Malachite build leaves CONFIG_MTK_MM_MONITOR unset. The [header](drivers/misc/mediatek/mm_monitor/mtk-mm-monitor-controller.h) now returns an empty monitor state for that configuration when MMQoS synchronizes with VCP. The board test rejects active nodes matching the six monitor compatibles. Keep the same configuration in a future device-specific build and review firmware expectations before boot. The generic defconfig is unchanged.
 
-| Candidate provider source | Imports | Example |
-| --- | ---: | --- |
-| [mtk-mm-monitor-controller.c](drivers/misc/mediatek/mm_monitor/mtk-mm-monitor-controller.c) | 12 | `get_axi_mon_threshold_us` |
-| [vcp_status.c](drivers/misc/mediatek/vcp/rv/vcp_status.c) | 9 | `is_vcp_ready_ex` |
-| [dramc.c](drivers/memory/mediatek/dramc.c) | 2 | `mtk_dramc_get_ddr_type` |
-| [emi-cen.c](drivers/memory/mediatek/emi-cen.c) | 1 | `mtk_emicen_get_ch_cnt` |
-| [core.c](drivers/misc/mediatek/mtk-interconnect/core.c) | 7 | `mtk_icc_link_create` |
-| [mtk_tinysys_ipi.c](drivers/soc/mediatek/mtk_tinysys_ipi.c) | 3 | `mtk_ipi_register` |
-| [mtk-mmdvfs-debug.c](drivers/misc/mediatek/mmdvfs/mtk-mmdvfs-debug.c) | 1 | `mtk_mmdvfs_debug_release_step0` |
-| [mtk-mmdvfs-v3.c](drivers/soc/mediatek/mtk-mmdvfs-v3.c) | 1 | `mtk_mmdvfs_enable_vcp` |
-| [mtk-smi.c](drivers/memory/mtk-smi.c) | 4 | `mtk_smi_common_bw_set` |
-| [mtk-mmdvfs.c](drivers/soc/mediatek/mtk-mmdvfs.c) | 2 | `register_mmdvfs_notifier` |
+The integration audit checks that mmqos-mt6878 depends on mmqos-common and verifies the latter against nine direct providers. The emi module provides the memory channel count. The separate mtk-emi module handles DVFSRC requests.
 
-The memory controller export mtk_emicen_get_ch_cnt comes from emi-cen.c in the emi module. The existing mtk-emi interconnect module handles DVFSRC requests separately. Check the additional monitor dependency against the final boot layout before selecting the load order.
+### Module-only ramdisk experiments
+
+[The staging script](tools/malachite/stage-ramdisk.py) runs after both UFS audits in [the reference comparison](tools/malachite/reference-storage.sh). It uses a fresh MALACHITE_EXPORTS directory, selects the corresponding audited ELF files and produces separate standard and ISE test trees. It includes the available reference entries plus their linked providers, inserts dependencies before consumers and records unmatched requests in missing.vendor_ramdisk and missing.recovery. Review these files before selecting a real load list. Matching names alone cannot identify working drivers or runtime dependencies.
+
+The image assembly score includes four points for preflight, one for staging and verifying ordered 6.12 module sets with matching ZRAM copies, and one for building and unpacking the compressed module fragments. One further point requires final load lists and partition assignments. Three remain for assembling and validating the complete image set.
+
+The script checks each selected ELF against its import evidence, checks the allocator and ZRAM pair in two locations, generates depmod indexes and checks the dependency sets. The system list is a two-module memory test fixture. Test fragments contain only lib/modules and its loader metadata. They are archived as newc, compressed using legacy LZ4, decoded, extracted and compared file by file with SHA-256. Results stay in the runner workspace under test-standard and test-ISE. They omit init, firmware, device-specific resources, boot headers, DTBs and signing. Never flash these partial fragments.
+
+The [staging run](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52208148084) checked SHA-256 against the collected originals before packaging. Both profiles passed the four-file memory check including all five ZRAM writeback markers. The vendor and recovery reference lists still have 58 and 54 distinct unmatched names, respectively. Review renames, built-ins and missing drivers individually.
+
+| Profile | Vendor load entries | Recovery load entries | Files after extraction | Legacy LZ4 bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Standard | 163 | 165 | 173 | 63,900,457 |
+| ISE | 165 | 167 | 175 | 64,182,961 |
+
+These unmodified build outputs leave less than 3.1 MiB against the 64 MiB vendor_boot budget before adding other contents. Compare release builds with debug information separated before signing, verify module metadata again, and measure the complete image including headers, DTB, recovery and alignment.
 
 ### UART and APDMA
 
@@ -113,8 +117,8 @@ python3 tools/malachite/check-packaging.py "$ACK_METADATA" "$DEVICE" "$FMIUI_KER
 
 | Reference list | Name matches | Distinct names with all linked providers listed, standard UFS | Distinct names with all linked providers listed, ISE |
 | --- | ---: | ---: | ---: |
-| Vendor ramdisk | 153/215 (71.16%) | 130/214 (60.75%) | 129/214 (60.28%) |
-| Recovery | 157/214 (73.36%) | 134/213 (62.91%) | 133/213 (62.44%) |
+| Vendor ramdisk | 157/215 (73.02%) | 131/214 (61.21%) | 130/214 (60.75%) |
+| Recovery | 160/214 (74.77%) | 134/213 (62.91%) | 133/213 (62.44%) |
 
 The [memory preflight revision](https://github.com/Andrews571/android_kernel_devices_modules-6.12/commit/e617a781fcefbcfdfc343aabbc2aaac76d075e3b) passed the [ARM64 workflow](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52152881897). Local reference checks passed for 4/4 files and all 7 negative tests. The rebuilt allocator matched all 11 ACK export CRCs in both storage audits.
 
