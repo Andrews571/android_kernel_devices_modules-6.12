@@ -20,7 +20,7 @@ ccflags-y += -I$PWD/drivers/memory -I$PWD/drivers/leds -I$PWD/drivers/clk/mediat
 ccflags-y += -I$d -I$m/include -I$m/cmdq/mailbox -I$m/cmdq/virtio -I$m/cmdq -I$m/smi -I$m/mmp -I$m/mminfra -I$m/iommu
 ccflags-y += -I$m/vcp/rv -I$m/vcp/rv_v2 -I$m/vcp/include -I$PWD/drivers/iommu -I$PWD/drivers/iommu/arm/arm-smmu-v3
 ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_MTK_CMDQ_MBOX_EXT_MODULE=1 -DCONFIG_MMPROFILE_MODULE=1 -DCONFIG_MTK_MMPROFILE_SUPPORT=1 -DCMDQ_DCACHE_INVAL
-ccflags-y += -I$m/mtk-interconnect -DCONFIG_INTERCONNECT_MTK=1
+CFLAGS_core.o += -I$m/mtk-interconnect -DCONFIG_INTERCONNECT_MTK=1 -DCONFIG_INTERCONNECT_MTK_EXTENSION_MODULE=1 -DCONFIG_INTERCONNECT_MTK_MMQOS_COMMON_MODULE=1
 obj-m += mtk-icc-core.o
 mtk-icc-core-y := core.o
 obj-m += iommu-debug.o irq-dbg.o mtk-mmdvfs.o mtk-smi.o mtk-smi-dbg.o leds-mtk.o cmdq-mailbox.o cmdq-platform-mt6878.o mmprofile.o mtk_sync.o mtk_disp_notify.o

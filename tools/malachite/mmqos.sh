@@ -12,7 +12,7 @@ grep -qx CONFIG_INTERCONNECT_MTK=y "$config"
 cp "$ic"/mmqos-{mtk,hrt,test,vcp,mmup,mt6878}.c "$out/"
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
-ccflags-y += -DCONFIG_INTERCONNECT_MTK=1 -I$ic -I$m/mtk-interconnect -I$m/include
+ccflags-y += -DCONFIG_INTERCONNECT_MTK=1 -DCONFIG_INTERCONNECT_MTK_EXTENSION_MODULE=1 -DCONFIG_INTERCONNECT_MTK_MMQOS_COMMON_MODULE=1 -I$ic -I$m/mtk-interconnect -I$m/include
 ccflags-y += -I$PWD/drivers/iommu -I$PWD/drivers/soc/mediatek -I$kernel/drivers/interconnect
 ccflags-y += -I$m/qos -I$m/vcp/include -I$m/vcp/rv -I$m/mmdvfs -I$m/mm_monitor
 ccflags-y += -I$PWD/include/soc/mediatek -I$PWD/drivers/memory -I$m/smi
