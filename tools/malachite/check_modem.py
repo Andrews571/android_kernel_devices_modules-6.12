@@ -7,7 +7,7 @@ def cells(*values):
     return pack(">" + "I" * len(values), *values)
 
 
-def inspect(tree, active_nodes):
+def inspect(tree, active_nodes, vin5):
     ids = ["mediatek," + name for name in (
         "mddriver", "ccci_ccif", "dpmaif", "md_auxadc",
         "dpmaif-resv-cache-mem", "dpmaif-resv-nocache-mem")]
@@ -59,7 +59,11 @@ def inspect(tree, active_nodes):
         expect(provider, "regulator-name", ("mt6363_" + regulator).encode() + b"\0")
         expect(md, prop + "-supply", supply)
         expect(md, prop, cells(uv, uv))
-    link(adc, "io-channels", "mediatek,mt6363-auxadc", cells(0x317))
+    # The VIN5 index moved between the 6.1 and 6.12 PMIC bindings.
+    pmic = link(adc, "io-channels", "mediatek,mt6363-auxadc", cells(0x300 | vin5))
+    channel = handles[pmic] + "/vin5-open"
+    expect(channel, "channel", cells(vin5))
+    expect(channel, "pures", cells(3))
     expect(adc, "io-channel-names", b"md-channel\0")
     for path, size in ((cache, 0x190000), (uncached, 0x50000)):
         expect(path, "size", cells(0, size))
@@ -72,13 +76,13 @@ def inspect(tree, active_nodes):
 
 
 def verify(reference, candidate, active_nodes):
-    inspect(reference, active_nodes)
-    checks = inspect(candidate, active_nodes)
+    inspect(reference, active_nodes, 0x17)
+    checks = inspect(candidate, active_nodes, 0x1b)
     altered = candidate.copy()
     for key, original in checks.items():
         del altered[key]
         try:
-            inspect(altered, active_nodes)
+            inspect(altered, active_nodes, 0x1b)
         except ValueError:
             pass
         else:
