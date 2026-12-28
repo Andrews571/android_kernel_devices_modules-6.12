@@ -29,6 +29,8 @@ on:
       - 'sound/soc/mediatek/common/mtk-afe-external.*'
       - 'drivers/misc/mediatek/scp/**'
       - 'drivers/misc/mediatek/conn_scp/**'
+      - 'drivers/misc/mediatek/geniezone/**'
+      - 'drivers/misc/mediatek/pmic_protect/**'
       - tools/malachite/link-vendor.sh
       - 'drivers/misc/mediatek/cm_mgr/**'
       - 'drivers/misc/mediatek/ssc/**'

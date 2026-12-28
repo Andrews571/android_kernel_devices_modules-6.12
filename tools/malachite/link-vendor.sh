@@ -15,7 +15,11 @@ cp "$m"/ssc/ssc_module.c "$m"/atf/{tfa_debug,atf_log}.c "$out/"
 cp "$perf"/perf_ioctl/{ioctl_touch_boost,ioctl_powerhal,perf_ioctl}.c "$out/"
 cp "$perf"/{load_track/load_track,uload_ind/uload_ind}.c "$out/"
 cp -r "$m/mddp" "$out/"
-mods=(mtk_cpu_power_throttling mtk_gpu_power_throttling mtk_md_power_throttling thermal_trace md_cooling_all mtk_cm_ipi mtk_cm_mgr mtk_cm_mgr_mt6878 mtk-ssc mddp mtk_ioctl_touch_boost mtk_ioctl_powerhal mtk_perf_ioctl load_track uload_ind atf_logger)
+gz=$m/geniezone
+cp "$gz"/gz-trusty/{trusty,smcnr-table,trusty-ipc,trusty-irq,gz-log,trusty-virtio,trusty-mem}.c "$out/"
+cp "$gz"/tz_system.c "$gz"/mtee-kree/{kree_mem,tz_mmap}.c "$out/"
+cp "$m"/ssc/debug/v2/ssc_dbg_v2.c "$m"/pmic_protect/mtk-pmic-oc-debug.c "$out/"
+mods=(gz_trusty_mod gz_ipc_mod gz_irq_mod gz_log_mod gz_virtio_mod gz_tz_system mtk-pmic-oc-debug mtk-ssc-dbg-v2 mtk_cpu_power_throttling mtk_gpu_power_throttling mtk_md_power_throttling thermal_trace md_cooling_all mtk_cm_ipi mtk_cm_mgr mtk_cm_mgr_mt6878 mtk-ssc mddp mtk_ioctl_touch_boost mtk_ioctl_powerhal mtk_perf_ioctl load_track uload_ind atf_logger)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$th -I$kernel/drivers/thermal -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$m/sched/core_ctl
@@ -26,6 +30,15 @@ ccflags-y += -I$perf -I$perf/include -I$perf/perf_ioctl -I$perf/fpsgo_v8/base/in
 ccflags-y += -I$m/mddp -I$m/mddp/include -I$m/mddp/ctrl -I$m/mddp/filter -I$m/mddp/usage
 ccflags-y += -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_MTK_TINYSYS_SSPM_V3=1
 obj-m := ${mods[*]/%/.o}
+ccflags-y += -I$gz/public -I$gz/gz-trusty -I$gz/include -I$gz -I$gz/mtee-kree -I$m/ssc/debug/v2 -I$m/pmic_protect/include
+ccflags-y += -DCONFIG_MTK_GZ_KREE=1 -DCONFIG_HAVE_MTK_ENABLE_GENIEZONE=1 -DCONFIG_HAVE_MTK_GZ_LOG=1
+gz_trusty_mod-y := trusty.o smcnr-table.o
+gz_ipc_mod-y := trusty-ipc.o
+gz_irq_mod-y := trusty-irq.o
+gz_log_mod-y := gz-log.o
+gz_virtio_mod-y := trusty-virtio.o trusty-mem.o
+gz_tz_system-y := tz_system.o tz_mmap.o kree_mem.o
+mtk-ssc-dbg-v2-y := ssc_dbg_v2.o
 md_cooling_all-y := md_cooling.o md_cooling_debugfs.o
 mtk_cm_mgr-y := mtk_cm_mgr_common.o
 mtk-ssc-y := ssc_module.o
@@ -36,7 +49,8 @@ atf_logger-y := tfa_debug.o atf_log.o
 mddp-y := mddp/ctrl/mddp_dev.o mddp/ctrl/mddp_if.o mddp/ctrl/mddp_ipc.o mddp/ctrl/mddp_sm.o mddp/ctrl/mddpwh_sm.o
 mddp-y += mddp/filter/mddp_f_dev.o mddp/filter/mddp_filter.o mddp/usage/mddp_usage.o
 EOF
-for key in MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
+for key in MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
+    MTK_PMIC_PROTECT MTK_SSC_DBG_V2 MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
     MTK_CPU_POWER_THROTTLING MTK_GPU_POWER_THROTTLING MTK_MD_POWER_THROTTLING MTK_MD_THERMAL MTK_THERMAL_INTERFACE \
     MTK_THERMAL_TRACE MTK_CM_IPI MTK_CM_MGR MTK_CM_MGR_MT6878 MTK_DRAMC MTK_DVFSRC DEVICE_MODULES_DRM_MEDIATEK \
     MTK_SSC_MODULE MTK_AEE_FEATURE MTK_MDDP_SUPPORT MTK_ECCCI_DRIVER MTK_ATF_LOGGER MTK_LOAD_TRACKER \
@@ -51,5 +65,9 @@ for mod in "${mods[@]}"; do
     llvm-readelf -h "$ko" | grep AArch64
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
     echo "$mod.ko depends on $(modinfo -F depends "$ko")"
+done
+for pair in gz_ipc_mod:gz_trusty_mod gz_irq_mod:gz_trusty_mod gz_log_mod:gz_trusty_mod \
+    gz_virtio_mod:gz_trusty_mod gz_tz_system:gz_ipc_mod mtk-ssc-dbg-v2:mtk_ssc; do
+    modinfo -F depends "$out/${pair%:*}.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "${pair#*:}"
 done
 python3 tools/malachite/drm/audit.py collect "$out"
