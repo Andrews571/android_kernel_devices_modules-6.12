@@ -12,6 +12,7 @@ done
 echo 'ccflags-y += -DCONFIG_MTK_GPU_SUPPORT_MODULE=1 -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_MTK_TINYSYS_GPUEB_SUPPORT_MODULE=1 -DCONFIG_MTK_PBM_MODULE=1 -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_AEE_IPANIC_MODULE=1' >> "$work/Kbuild"
 make -C "$2" ARCH=arm64 LLVM=1 -j2 -k M="$work" DEVICE_MODULES_PATH="$PWD" \
     gpueb.o mtk_gpufreq_wrapper.o mtk_gpufreq_mt6878.o
+bash tools/malachite/mmqos.sh "$2"
 cd "$work"
 for obj in gpueb.o mtk_gpufreq_wrapper.o mtk_gpufreq_mt6878.o; do
     llvm-readelf -h "$obj" | grep AArch64
