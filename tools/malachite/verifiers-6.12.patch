@@ -44,3 +44,15 @@
  }
  
  
+--- a/drivers/power/supply/battery_secrete/stickapi/stick_api.c
++++ b/drivers/power/supply/battery_secrete/stickapi/stick_api.c
+@@ -1687,7 +1687,9 @@
+ 	uint32_t *pRandom;
+ 	stick_read_option_t read_option;
+ 	uint8_t retry_count = 0;
++#ifndef STICK_USE_PRODUCTION_CA_KEY_ONLY
+ 	int i = 0;
++#endif
+ 
+ 	/* - Check stick handler initialization */
+ 	if (pSTICK == NULL)
