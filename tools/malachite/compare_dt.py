@@ -925,3 +925,28 @@ for image in (old, board):
             continue
         raise AssertionError(index)
 print("Verified five frequency meter sources, 21 DCM registers and ten truncated resources")
+
+
+def pwm_and_clock_buffer(tree):
+    ids = ["mediatek,pwm", "mediatek,irtx-pwm", "mediatek,mt6878-clkbuf"]
+    devices = active_nodes(tree, ids)
+    if any(len(paths) != 1 for paths in devices.values()):
+        raise ValueError(f"unexpected MT6878 clock or IR devices {devices}")
+    pwm, ir, buf = (devices[k][0] for k in ids)
+    if tree[pwm, "reg"] != struct.pack(">QQ", 0x11008000, 0x1000):
+        raise ValueError("PWM register range")
+    if tree[ir, "pwm-ch"] != bytes(4) or tree[ir, "pwm-data-invert"] != bytes(4):
+        raise ValueError("IR PWM channel or polarity changed")
+    if tree[ir, "pwm-supply"] != b"mt6369_vio28\0":
+        raise ValueError("IR supply name changed")
+    handles = {v:p for (p,k),v in tree.items() if k == "phandle"}
+    refs = tuple(handles[tree[buf, key]] for key in ("pmic","srclken-rc","pmif"))
+    if b"mediatek,mt6685-clkbuf" not in tree[refs[0], "compatible"].split(b"\0"):
+        raise ValueError("unexpected clock buffer PMIC")
+    return refs, tree[pwm, "clock-names"]
+
+
+if pwm_and_clock_buffer(old) != pwm_and_clock_buffer(board):
+    raise ValueError("review PWM clocks or clock-buffer providers")
+print("Verified IR PWM channel, polarity, supply name and clock-buffer providers")
+subprocess.run([sys.executable, pathlib.Path(__file__).with_name("test-power-ir.py")], check=True)
