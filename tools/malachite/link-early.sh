@@ -7,7 +7,11 @@ test -s "$kernel/Module.symvers"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 clocks=(clk-mt6878{,-adsp,-bus,-cam,-ccu,-img,-mdpsys,-mmsys,-peri,-vcodec,-vlp})
-for unit in clk-fmeter clkchk mtk-pd-chk clk-mtk clk-gate clk-mux clk-pll "${clocks[@]}"; do
+extras=(clk-bringup clk-disable-unused clk-fmeter-mt6878 clk-chk-mt6878 pd-chk-mt6878 clk-dbg-mt6878 mtk_dcm mt6878_dcm mtk-socinfo)
+dcm=$PWD/drivers/misc/mediatek/dcm
+cp "$dcm"/{mtk_dcm,mt6878_dcm_internal,mt6878_dcm_autogen}.c "$out/"
+cp drivers/soc/mediatek/mtk-socinfo.c "$out/"
+for unit in clk-bringup clk-disable-unused clk-fmeter-mt6878 clkchk-mt6878 mtk-pd-chk-mt6878 clkdbg-mt6878 clkdbg clk-fmeter clkchk mtk-pd-chk clk-mtk clk-gate clk-mux clk-pll "${clocks[@]}"; do
     cp "drivers/clk/mediatek/$unit.c" "$out/"
 done
 cp drivers/soc/mediatek/mtk-scpsys{,-mt6878}.c "$out/"
@@ -19,10 +23,16 @@ ccflags-y += -I$PWD/drivers/misc/mediatek/include -DCONFIG_DEVICE_MODULES_EINT_M
 ccflags-y += -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_V2_MODULE=1 -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_PARIS_MODULE=1 -DCONFIG_DEVICE_MODULES_COMMON_CLK_MEDIATEK_MODULE=1
 obj-m := mtk-scpsys.o mtk-scpsys-mt6878.o pinctrl-mt6878.o pinctrl-mtk-v2.o pinctrl-mtk-common-v2_debug.o clk-common.o ${clocks[*]/%/.o}
 pinctrl-mtk-v2-y := mtk-eint.o pinctrl-mtk-common-v2.o pinctrl-paris.o
-clk-common-y := clk-fmeter.o clkchk.o mtk-pd-chk.o clk-mtk.o clk-gate.o clk-mux.o clk-pll.o
+ccflags-y += -I$dcm/include
+obj-m += ${extras[*]/%/.o}
+clk-chk-mt6878-y := clkchk-mt6878.o
+pd-chk-mt6878-y := mtk-pd-chk-mt6878.o
+clk-dbg-mt6878-y := clkdbg-mt6878.o
+mt6878_dcm-y := mt6878_dcm_internal.o mt6878_dcm_autogen.o
+clk-common-y := clkdbg.o clk-fmeter.o clkchk.o mtk-pd-chk.o clk-mtk.o clk-gate.o clk-mux.o clk-pll.o
 EOF
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" modules
-for name in mtk-scpsys mtk-scpsys-mt6878 pinctrl-mt6878 pinctrl-mtk-v2 pinctrl-mtk-common-v2_debug clk-common "${clocks[@]}"; do
+for name in mtk-scpsys mtk-scpsys-mt6878 pinctrl-mt6878 pinctrl-mtk-v2 pinctrl-mtk-common-v2_debug clk-common "${clocks[@]}" "${extras[@]}"; do
     ko=$out/$name.ko
     llvm-readelf -h "$ko" | grep AArch64
     llvm-readelf -SW "$ko" | grep __versions
@@ -32,6 +42,12 @@ done
 check_dep() {
     modinfo -F depends "$out/$1.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "$2"
 }
+check_dep mt6878_dcm mtk_dcm
+check_dep clk-fmeter-mt6878 clk_common
+check_dep pd-chk-mt6878 clk_chk_mt6878
+for pair in mt6878_dcm:mt6878-dcm clk-chk-mt6878:mt6878-clkchk pd-chk-mt6878:mt6878-pdchk; do
+    strings "$out/${pair%:*}.ko" | grep -F "mediatek,${pair#*:}"
+done
 check_dep mtk-scpsys-mt6878 mtk_scpsys
 check_dep mtk-scpsys clk_common
 strings "$out/mtk-scpsys-mt6878.ko" | grep -F 'mediatek,mt6878-scpsys'

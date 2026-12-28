@@ -6,6 +6,8 @@ on:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/link-gpueb.sh
       - tools/malachite/link-early.sh
+      - 'drivers/misc/mediatek/dcm/**'
+      - drivers/soc/mediatek/mtk-socinfo.c
       - tools/malachite/link-cpufreq.sh
       - 'drivers/cpufreq/**'
       - tools/malachite/link-supply.sh

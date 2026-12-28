@@ -322,9 +322,16 @@ int mt_dcm_dts_map(void)
 		if (!*(dcm_base_array[i].base)) {
 			dcm_pr_info("error: cannot iomap base %s\n",
 				dcm_base_array[i].name);
-			return -1;
+			while (i) {
+				--i;
+				iounmap((void __iomem *)*dcm_base_array[i].base);
+				*dcm_base_array[i].base = 0;
+			}
+			of_node_put(node);
+			return -ENOMEM;
 		}
 	}
+	of_node_put(node);
 	return 0;
 }
 #else
@@ -359,7 +366,7 @@ static int __init mt6878_dcm_init(void)
 static void __exit mt6878_dcm_exit(void)
 {
 }
-MODULE_SOFTDEP("pre:mtk_dcm.ko");
+MODULE_SOFTDEP("pre: mtk_dcm");
 module_init(mt6878_dcm_init);
 module_exit(mt6878_dcm_exit);
 
