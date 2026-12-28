@@ -604,3 +604,12 @@ for name, value in [
         continue
     raise AssertionError(f"invalid MMQoS property accepted: {name}")
 print("MMQoS: verified both DVFSRC paths, 21 SMI larbs, clock and state on both boards")
+
+# A new monitor node requires a platform backend and a matching MMQoS build.
+monitor_ids = ("mediatek,mm-axi-monitor", "mediatek,mm-ela", "mediatek,mm-cti",
+               "mediatek,mm-fake-engine", "mediatek,mm-axi-monitor-limiter",
+               "mediatek,mmmc-config-mt6993")
+for tree in (old, board):
+    if any(active_nodes(tree, monitor_ids).values()):
+        raise ValueError("active multimedia monitor requires a platform backend")
+print("MT6878: no enabled MMMC devices on either board")

@@ -8,6 +8,11 @@ trap 'rm -rf "$out"' EXIT
 m=$PWD/drivers/misc/mediatek
 ic=$PWD/drivers/interconnect/mediatek
 config=arch/arm64/configs/mgk_64_k612_defconfig
+# MT6878 has no MMMC platform backend or matching DT node. Keep VCP enabled.
+if grep -Eq '^CONFIG_MTK_MM_MONITOR=(y|m)$' "$kernel/.config"; then
+    echo "Unexpected MMMC provider in the ACK configuration" >&2
+    exit 1
+fi
 grep -qx CONFIG_INTERCONNECT_MTK=y "$config"
 cp "$ic"/mmqos-{mtk,hrt,test,vcp,mmup,mt6878}.c "$out/"
 cat > "$out/Kbuild" <<EOF
@@ -21,18 +26,18 @@ ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1
 obj-m := mmqos-common.o mmqos-mt6878.o
 mmqos-common-y := mmqos-mtk.o mmqos-hrt.o mmqos-test.o mmqos-vcp.o mmqos-mmup.o
 EOF
-for key in INTERCONNECT_MTK_MMQOS_MT6878 MTK_MMQOS_VCP MTK_MMDVFS MTK_MMDVFS_VCP MTK_DRAMC MTK_EMI MTK_MM_MONITOR MTK_TINYSYS_VCP_SUPPORT MTK_TINYSYS_VCP_V2_SUPPORT MTK_QOS_FRAMEWORK; do
+for key in INTERCONNECT_MTK_MMQOS_MT6878 MTK_MMQOS_VCP MTK_MMDVFS MTK_MMDVFS_VCP MTK_DRAMC MTK_EMI MTK_TINYSYS_VCP_SUPPORT MTK_TINYSYS_VCP_V2_SUPPORT MTK_QOS_FRAMEWORK; do
     grep -qx "CONFIG_$key=m" "$config" || { echo "Missing CONFIG_$key=m" >&2; exit 1; }
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" mmqos-common.o mmqos-mt6878.o
 if [[ ${2:-} == --link ]]; then
-    cp "$m/vcp/rv/vcp_status.c" "$m/mm_monitor/mtk-mm-monitor-controller.c" "$out/"
+    cp "$m/vcp/rv/vcp_status.c" "$out/"
     cp "$m/mmdebug/mtk-mmdebug-vcp-stub.c" drivers/soc/mediatek/mtk-mmdvfs-v3.c "$out/"
     cat >> "$out/Kbuild" <<EOF
 ccflags-y += -I$PWD/drivers/clk/mediatek -I$PWD/drivers/iommu/arm/arm-smmu-v3
 ccflags-y += -I$m/mmdebug -I$m/iommu -DCONFIG_MTK_MMDEBUG_MODULE=1
-obj-m += vcp_status.o mtk-mm-monitor-controller.o mtk-mmdebug-vcp-stub.o mtk-mmdvfs-v3.o
+obj-m += vcp_status.o mtk-mmdebug-vcp-stub.o mtk-mmdvfs-v3.o
 EOF
     providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power}.symvers)
     make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules

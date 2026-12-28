@@ -269,6 +269,11 @@ int mtk_mmmc_smmu_factor_register_notifier(struct notifier_block *nb);
 int mtk_mmmc_threshold_us_register_notifier(struct notifier_block *nb);
 s32 mtk_dump_bwr(u32 power_domain_id, s32 bwr_hwid);
 #else
+/* No monitor state bits are active on boards without an MMMC provider. */
+static inline u32 mmmc_get_state(void)
+{
+	return 0;
+}
 static inline s32 mtk_dump_bwr(u32 power_domain_id, s32 bwr_hwid)
 {
 	return 0;

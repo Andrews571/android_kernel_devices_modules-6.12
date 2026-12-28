@@ -44,3 +44,5 @@ if [[ ! -e "$MALACHITE_EXPORTS/profiles-verified" ]]; then
 fi
 fetch_reference modules.load.recovery "$dir/recovery"
 python3 tools/malachite/first-stage.py "$dir/list" "$dir/recovery"
+
+python3 tools/malachite/stage-ramdisk.py "$dir/list" "$dir/recovery" /tmp/k
