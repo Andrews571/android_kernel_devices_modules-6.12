@@ -32,6 +32,10 @@ The [board test](tools/malachite/compare_dt.py) compared five clock sources and 
 
 The port estimate remains at 48 points. The earlier isolated driver milestones were already credited. Review unmatched names before finalizing partition assignments. The device graph excludes the separately built system modules, including bluetooth.ko.
 
+## O16U display routing
+
+The [panel check](tools/malachite/check_panels.py) passed on both merged boards in [CI](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52330488137). All four boot and recovery orders preserve the four physical O16U alternatives and virtual fallback. The 12 other panel drivers in the reference lists have no active device-tree match on either board. That leaves 33 other unmatched normal-boot names and 29 recovery names to review. No names were removed from the reference totals. Confirm the installed display and touch controller on hardware.
+
 ## Partition candidates
 
 The [full ACK job](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52283291728) rebuilt the 4K kernel, matched the pinned configuration and Module.symvers hashes and verified a 19,091,456-byte unsigned boot v4 round trip. [System staging](tools/malachite/system-dlkm.py) satisfied 60 system requests with [61 ordered modules](tools/malachite/modules.load.system.6.12), including pwrseq-core before hci_uart. TIPC diagnostics use net/tipc/tipc_diag.ko in 6.12. The job checked 3,862 versioned imports, generated depmod indexes and read back every file from a 10,551,296-byte unsigned EROFS image.
