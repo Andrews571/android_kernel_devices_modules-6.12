@@ -1,5 +1,7 @@
 spmi-mtk-mpu.ko
 clk-dbg-mt6878.ko
+rps_perf.ko
+ccmni.ko
 mtk-pwm.ko
 mtk_irtx_pwm.ko
 sspm_v3.ko
@@ -28,6 +30,13 @@ board_temp.ko
 vtskin_temp.ko
 charger_cooling.ko
 backlight_cooling.ko
+connadp.ko
+wifi_cooling.ko
+ccci_util_lib.ko
+ccci_auxadc.ko
+ccci_md_all.ko
+ccci_ccif.ko
+ccci_dpmaif.ko
 mtk-dvfsrc-start.ko
 clk-disable-unused.ko
 mtk-pm-domain-disable-unused.ko

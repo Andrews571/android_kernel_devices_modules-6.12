@@ -68,6 +68,52 @@ def chain(graph, available, targets):
     return order
 
 
+# Direct edges from the audited 6.12 modinfo, not the 6.1 reference graph.
+MODEM = {
+    "wifi_cooling": "connadp thermal_interface".split(),
+    "connadp": "mtk_low_battery_throttling".split(),
+    "rps_perf": "".split(),
+    "ccmni": "rps_perf".split(),
+    "ccci_util_lib": "mrdump aee_aed".split(),
+    "ccci_auxadc": "ccci_util_lib".split(),
+    "ccci_md_all": "ccci_util_lib mtk_slbc spmi_mtk_pmif ccmni ccci_auxadc mrdump irq_dbg emi_mpu smpu emi aee_aed mtk_pbm mtk_mdpm".split(),
+    "ccci_ccif": "ccci_util_lib ccci_md_all irq_dbg".split(),
+    "ccci_dpmaif": "ccci_util_lib ccmni ccci_md_all mtk_slbc irq_dbg mrdump ccci_ccif mtk_dvfsrc".split(),
+}
+
+
+def check_order(early, late):
+    if set(early) & MODEM.keys():
+        raise ValueError("unexpected early cellular or connectivity module")
+    for name, providers in MODEM.items():
+        if late.count(name) != 1:
+            raise ValueError(f"missing or repeated vendor module {name}")
+        missing = set(providers) - set(early) - set(late[:late.index(name)])
+        if missing:
+            raise ValueError(f"{name} needs earlier providers {sorted(missing)}")
+
+
+def test_order(early, late):
+    check_order(early, late)
+    rejected = 0
+    for name, providers in MODEM.items():
+        cases = [[n for n in late if n != name], late + [name]]
+        for provider in providers:
+            if provider in late:
+                wrong = late.copy()
+                wrong.remove(provider)
+                wrong.append(provider)
+                cases.append(wrong)
+        for case in cases:
+            try:
+                check_order(early, case)
+            except ValueError:
+                rejected += 1
+            else:
+                raise AssertionError(name)
+    print("Verified nine vendor modules and rejected", rejected, "invalid orders")
+
+
 def main(root, ack):
     for file, digest in api["ACK"].items():
         if hashlib.sha256((ack / file).read_bytes()).hexdigest() != digest:
@@ -118,6 +164,7 @@ def main(root, ack):
         directory = HERE / "candidates" / profile
         early = names(directory / "modules.load.vendor_ramdisk")
         late = names(directory / "modules.load.vendor")
+        test_order(early, late)
         for label in ("vendor_ramdisk", "recovery"):
             order = names(directory / ("modules.load." + label))
             for client in ("smpu", "smpu_hook_v1"):
@@ -130,7 +177,7 @@ def main(root, ack):
                        "ccci_dpmaif", "ccci_fsm_scp", "connscp", "mac80211", "wifi_cooling"):
             # A name match is not proof of ABI compatibility or successful probe.
             missing = chain(graph, available, [target])
-            print(profile, target, "unmatched dependency order", *missing)
+            print(profile, target, "unmatched dependency order", *(missing or ["none"]))
 
 
 if __name__ == "__main__":
