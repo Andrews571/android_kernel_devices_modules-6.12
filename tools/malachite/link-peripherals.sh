@@ -60,3 +60,4 @@ for client in usb_boost usb_logger; do
     grep -Fx xhci_mtk_hcd_v2 "$out/$client.deps"
 done
 python3 tools/malachite/drm/audit.py collect "$out"
+cp "$out/Module.symvers" "$MALACHITE_EXPORTS/peripherals.symvers"

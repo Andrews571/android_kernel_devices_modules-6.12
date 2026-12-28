@@ -27,6 +27,11 @@ on:
       - drivers/memory/mediatek/mtk-emi-mpu.c
       - include/soc/mediatek/smpu.h
       - 'sound/soc/mediatek/common/mtk-afe-external.*'
+      - tools/malachite/link-modem.sh
+      - 'drivers/misc/mediatek/eccci/**'
+      - 'drivers/misc/mediatek/ccci_util/**'
+      - 'drivers/misc/mediatek/ccmni/**'
+      - 'drivers/misc/mediatek/rps/**'
       - tools/malachite/link-peripherals.sh
       - drivers/mailbox/mtk-mbox-mailbox.c
       - 'drivers/misc/mediatek/typec/mux/**'
@@ -125,7 +130,7 @@ permissions:
 jobs:
   transport:
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 29
     env:
       ARCH: arm64
       LLVM: "1"
@@ -208,6 +213,8 @@ jobs:
         run: bash tools/malachite/display/link.sh /tmp/k
       - name: Link thermal interface, LVTS, skin sensors and backlight cooling
         run: bash tools/malachite/link-thermal.sh /tmp/k
+      - name: Link CCCI modem, CCIF, DPMAIF and cellular interfaces
+        run: bash tools/malachite/link-modem.sh /tmp/k
       - name: Check integrated module graph and all versioned imports
         run: python3 tools/malachite/drm/audit.py /tmp/k/Module.symvers
       - name: Link isolated Xiaomi charging variant against versioned providers
