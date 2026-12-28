@@ -20,3 +20,4 @@ for sym in cpufreq_register_driver cpufreq_unregister_driver register_die_notifi
     grep -w "$sym" "$work/imports"
 done
 python3 tools/malachite/drm/audit.py collect "$work"
+cp "$work/Module.symvers" "$MALACHITE_EXPORTS/cpufreq.symvers"
