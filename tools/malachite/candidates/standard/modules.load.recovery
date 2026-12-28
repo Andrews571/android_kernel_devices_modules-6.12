@@ -70,7 +70,9 @@ iommu-debug.ko
 iommu-secure.ko
 mtk_iommu.ko
 system_heap.ko
-cmdq-mailbox.ko
+mtk-cmdq-drv-ext.ko
+mtk_slbc.ko
+mtk-mminfra-imax.ko
 cmdq-platform-mt6878.ko
 tinysys-scmi.ko
 mtk-mml.ko
@@ -91,6 +93,9 @@ mtk-uart-apdma.ko
 phy-mtk-xsphy.ko
 xhci-mtk-hcd-v2.ko
 mtu3.ko
+mtk-dvfsrc-helper.ko
+usb_boost.ko
+mux_switch.ko
 mt6685-core.ko
 mt6685-audclk.ko
 mt6338-core.ko
@@ -155,6 +160,7 @@ leds-mtk-disp.ko
 leds-mtk-pwm.ko
 extcon-mtk-usb.ko
 tcpci_late_sync.ko
+mtk-mbox-mailbox.ko
 pmic_lbat_service.ko
 pmic_lvsys_notify.ko
 reset-ti-syscon.ko
@@ -163,6 +169,7 @@ mt6878_dcm.ko
 emi-mpu.ko
 mtk-socinfo.ko
 usb_meta.ko
+usb_logger.ko
 dbg_error_flag.ko
 bus-parity.ko
 last_bus.ko

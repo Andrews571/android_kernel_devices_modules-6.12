@@ -1,11 +1,11 @@
 # Malachite 6.12 module candidates
 
-These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52296393200) for revision 63b3126569a685f1c02a67e00e0296b4c8ff88d0. Use them for comparison only. They are incomplete and must not replace production lists.
+These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52335053557) for revision 0d501ff69d4163e9ec50fb20096d4a6df37a5fa9. Use them for comparison only. They are incomplete and must not replace production lists.
 
 | Context | Standard | ISE |
 | --- | ---: | ---: |
-| vendor_ramdisk | [176](standard/modules.load.vendor_ramdisk) | [178](ISE/modules.load.vendor_ramdisk) |
-| recovery | [178](standard/modules.load.recovery) | [180](ISE/modules.load.recovery) |
+| vendor_ramdisk | [183](standard/modules.load.vendor_ramdisk) | [185](ISE/modules.load.vendor_ramdisk) |
+| recovery | [185](standard/modules.load.recovery) | [187](ISE/modules.load.recovery) |
 | vendor | [33](standard/modules.load.vendor) | [33](ISE/modules.load.vendor) |
 
 The union covers every compiled generic module except the intentionally excluded mtk_battery_manager. Each profile has a separate boot and recovery sequence. The vendor sequence assumes normal boot providers are already present. Both profiles share the [system list](../modules.load.system.6.12) from the independent full ACK build. Do not combine ISE and standard storage modules or substitute the separate Xiaomi power variant.
@@ -16,8 +16,8 @@ The union covers every compiled generic module except the intentionally excluded
 
 | List | Unmatched names | Panel sources without an active match | Other names to review |
 | --- | ---: | ---: | ---: |
-| Vendor ramdisk | 45 | 12 | 33 |
-| Recovery | 41 | 12 | 29 |
+| Vendor ramdisk | 37 | 12 | 25 |
+| Recovery | 35 | 12 | 23 |
 | Vendor | 172 | 0 | 172 |
 
 The 12 names are shared by the first two lists. The [test](../check_panels.py) validates five O16U routes including the virtual fallback, reciprocal DSI endpoints, reset GPIO 90, DVDD GPIO 184, and the VCI and VIO18 supply references. It checks both storage profiles and rejects 25 intentionally changed inputs. Device-tree support alone cannot identify the installed screen. No panel was powered on.
@@ -26,7 +26,7 @@ The 12 names are shared by the first two lists. The [test](../check_panels.py) v
 
 The following sets compare distinct normalized names from the pinned FMIUI lists with the audited device module graph. An absent name can mean a rename, built-in functionality, a device alternative or missing code. These counts overlap across lists. They are not a count of missing drivers. Review providers and board bindings before resolving any entry. For example ffa_v11 provides the checked FF-A registration imports while the reference still names ffa_v10.
 
-### vendor_ramdisk (45)
+### vendor_ramdisk (37)
 
 - adsp
 - aee_hangdet
@@ -44,15 +44,9 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mi_memory
 - mi_rmap_efficiency
 - mtk_afe_external
-- mtk_cmdq_drv_ext
 - mtk_dpc
-- mtk_mbox_mailbox
 - mtk_mminfra_debug
-- mtk_mminfra_imax
-- mtk_slbc
-- mtk_swpm_perf_arm_pmu
 - mtk_wp
-- mux_switch
 - panel_alpha_jdi_nt36672e_cphy_vdo
 - panel_alpha_jdi_nt36672e_vdo_120hz
 - panel_alpha_jdi_nt36672e_vdo_120hz_hfp
@@ -71,10 +65,8 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - smpu
 - smpu_hook_v1
 - uarthub_drv
-- usb_boost
-- usb_logger
 
-### recovery (41)
+### recovery (35)
 
 - aee_hangdet
 - aee_rs
@@ -88,14 +80,10 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mediatek_drm_panel_drv
 - mi_memory
 - mtk_afe_external
-- mtk_cmdq_drv_ext
 - mtk_dpc
-- mtk_mbox_mailbox
 - mtk_mmdvfs_v3_start
 - mtk_mminfra_debug
-- mtk_mminfra_imax
 - mtk_wp
-- mux_switch
 - panel_alpha_jdi_nt36672e_cphy_vdo
 - panel_alpha_jdi_nt36672e_vdo_120hz
 - panel_alpha_jdi_nt36672e_vdo_120hz_hfp
@@ -115,8 +103,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - smpu
 - smpu_hook_v1
 - uarthub_drv
-- usb_boost
-- usb_logger
 
 ### vendor (172)
 
