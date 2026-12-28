@@ -89,67 +89,13 @@ mddp-y := mddp/ctrl/mddp_dev.o mddp/ctrl/mddp_if.o mddp/ctrl/mddp_ipc.o mddp/ctr
 mddp-y += mddp/filter/mddp_f_dev.o mddp/filter/mddp_filter.o mddp/usage/mddp_usage.o
 EOF
 config=arch/arm64/configs/mgk_64_k612_defconfig
-grep -A4 '^config MAX_NR_CPUS
-for key in MTK_SCHEDULER MTK_SCHED_GROUP_AWARE MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
-    MTK_PMIC_PROTECT MTK_SSC_DBG_V2 MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
-    MTK_CPU_POWER_THROTTLING MTK_GPU_POWER_THROTTLING MTK_MD_POWER_THROTTLING MTK_MD_THERMAL MTK_THERMAL_INTERFACE \
-    MTK_THERMAL_TRACE MTK_CM_IPI MTK_CM_MGR MTK_CM_MGR_MT6878 MTK_DRAMC MTK_DVFSRC DEVICE_MODULES_DRM_MEDIATEK \
-    MTK_SSC_MODULE MTK_AEE_FEATURE MTK_MDDP_SUPPORT MTK_ECCCI_DRIVER MTK_ATF_LOGGER MTK_LOAD_TRACKER \
-    MTK_TINYSYS_SCMI MTK_TINYSYS_SSPM_SUPPORT MTK_FPSGO_V8 MTK_FPSGO_V3; do
-    grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
-    echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
-done
-providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,xm-tcpc,thermal,modem,cpufreq,peripherals}.symvers)
-make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
-for mod in "${mods[@]}"; do
-    ko="$out/$mod.ko"
-    llvm-readelf -h "$ko" | grep AArch64
-    test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
-    echo "$mod.ko depends on $(modinfo -F depends "$ko")"
-done
-for pair in camera_af_media:mtk_composite_v4l2_2 mtk-composite:mtk_composite_v4l2_1; do
-    strings "$out/${pair%:*}.ko" | grep -Fx "mediatek,${pair#*:}"
-done
-for pair in mtk_usb_f_rndis:mtk_u_ether mtk_u_ether:rps_perf c2k_usb:ccci_md_all c2k_usb_f_via_atc:c2k_usb c2k_usb_f_via_ets:c2k_usb c2k_usb_f_via_modem:c2k_usb \
-    gz_ipc_mod:gz_trusty_mod gz_irq_mod:gz_trusty_mod gz_log_mod:gz_trusty_mod \
-    gz_virtio_mod:gz_trusty_mod gz_tz_system:gz_ipc_mod mtk-ssc-dbg-v2:mtk_ssc; do
-    modinfo -F depends "$out/${pair%:*}.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "${pair#*:}"
-done
-python3 tools/malachite/drm/audit.py collect "$out"
- "$m/sched/Kconfig" | grep -Eq '^[[:space:]]+default "8"
-for key in MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
-    MTK_PMIC_PROTECT MTK_SSC_DBG_V2 MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
-    MTK_CPU_POWER_THROTTLING MTK_GPU_POWER_THROTTLING MTK_MD_POWER_THROTTLING MTK_MD_THERMAL MTK_THERMAL_INTERFACE \
-    MTK_THERMAL_TRACE MTK_CM_IPI MTK_CM_MGR MTK_CM_MGR_MT6878 MTK_DRAMC MTK_DVFSRC DEVICE_MODULES_DRM_MEDIATEK \
-    MTK_SSC_MODULE MTK_AEE_FEATURE MTK_MDDP_SUPPORT MTK_ECCCI_DRIVER MTK_ATF_LOGGER MTK_LOAD_TRACKER \
-    MTK_TINYSYS_SCMI MTK_TINYSYS_SSPM_SUPPORT MTK_FPSGO_V8 MTK_FPSGO_V3; do
-    grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
-    echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
-done
-providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,xm-tcpc,thermal,modem,cpufreq,peripherals}.symvers)
-make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
-for mod in "${mods[@]}"; do
-    ko="$out/$mod.ko"
-    llvm-readelf -h "$ko" | grep AArch64
-    test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
-    echo "$mod.ko depends on $(modinfo -F depends "$ko")"
-done
-for pair in camera_af_media:mtk_composite_v4l2_2 mtk-composite:mtk_composite_v4l2_1; do
-    strings "$out/${pair%:*}.ko" | grep -Fx "mediatek,${pair#*:}"
-done
-for pair in mtk_usb_f_rndis:mtk_u_ether mtk_u_ether:rps_perf c2k_usb:ccci_md_all c2k_usb_f_via_atc:c2k_usb c2k_usb_f_via_ets:c2k_usb c2k_usb_f_via_modem:c2k_usb \
-    gz_ipc_mod:gz_trusty_mod gz_irq_mod:gz_trusty_mod gz_log_mod:gz_trusty_mod \
-    gz_virtio_mod:gz_trusty_mod gz_tz_system:gz_ipc_mod mtk-ssc-dbg-v2:mtk_ssc; do
-    modinfo -F depends "$out/${pair%:*}.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "${pair#*:}"
-done
-python3 tools/malachite/drm/audit.py collect "$out"
-
+grep -A4 '^config MAX_NR_CPUS$' "$m/sched/Kconfig" | grep -Eq '^[[:space:]]+default "8"$'
 if grep -q '^CONFIG_MAX_NR_CPUS=' "$config"; then grep -qx CONFIG_MAX_NR_CPUS=8 "$config"; fi
 for key in MTK_GEARLESS_SUPPORT MTK_OPP_CAP_INFO MTK_OPP_MIN NONLINEAR_FREQ_CTL MTK_EAS MTK_SCHED_FAST_LOAD_TRACKING; do
     grep -qx "CONFIG_$key=y" "$config"
     echo "ccflags-y += -DCONFIG_${key}=1" >> "$out/Kbuild"
 done
-for key in MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
+for key in MTK_SCHEDULER MTK_SCHED_GROUP_AWARE MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
     MTK_PMIC_PROTECT MTK_SSC_DBG_V2 MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
     MTK_CPU_POWER_THROTTLING MTK_GPU_POWER_THROTTLING MTK_MD_POWER_THROTTLING MTK_MD_THERMAL MTK_THERMAL_INTERFACE \
     MTK_THERMAL_TRACE MTK_CM_IPI MTK_CM_MGR MTK_CM_MGR_MT6878 MTK_DRAMC MTK_DVFSRC DEVICE_MODULES_DRM_MEDIATEK \
