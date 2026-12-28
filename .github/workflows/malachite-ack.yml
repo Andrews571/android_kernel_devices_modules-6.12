@@ -6,6 +6,7 @@ on:
       - .github/workflows/malachite-ack.yml
       - drivers/misc/mediatek/vmm_spm/mtk-vmm-spm.c
       - tools/malachite/test-boot.sh
+      - tools/malachite/system-dlkm.py
 permissions:
   contents: read
 concurrency:
@@ -27,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev libbpf-dev cmake pkg-config libzstd-dev lz4 kmod cpio zstd
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev libbpf-dev cmake pkg-config libzstd-dev lz4 kmod cpio zstd erofs-utils
           # Ubuntu 24.04's older encoder stops at 4096 per-CPU variables.
           git init -q /tmp/dwarves
           git -C /tmp/dwarves fetch -q --depth=1 https://github.com/acmel/dwarves 1cb4202ed2cbd591734f6b7fb1d2b8aa8eb5a1c3
@@ -69,6 +70,13 @@ jobs:
           strings /tmp/vmm/mtk-vmm-spm.ko | grep -F 'mediatek,vmm_spm_mt6878'
       - name: Validate unsigned GKI boot image in temporary storage
         run: bash tools/malachite/test-boot.sh /tmp/k
+      - name: Stage and read back unsigned system_dlkm EROFS
+        run: |
+          set -euo pipefail
+          url=https://raw.githubusercontent.com/FMIUI/android_device_xiaomi_malachite-kernel/f999ba382c37626a336fe054672f3f048924ba38
+          curl --retry 3 -fsSL "$url/modules.load.system" -o /tmp/system.list
+          test "$(git hash-object /tmp/system.list)" = d76b9b03b4cf3828fb29a55fc613c6ae3b1831b7
+          python3 tools/malachite/system-dlkm.py /tmp/k /tmp/system.list
       - name: Retain build metadata only
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
