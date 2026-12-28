@@ -134,6 +134,63 @@
  }
  
  static void mt6375_gauge_shutdown(struct platform_device *pdev)
+--- a/drivers/power/supply/mtk_basic_charger.c
++++ b/drivers/power/supply/mtk_basic_charger.c
+@@ -60,7 +60,19 @@
+ #include "mtk_charger.h"
+ #include "mtk_battery.h"
+ 
+-extern int get_pd_usb_connected(void);
++/* Require matching sink-ready notifications from both layers for SDP. */
++static bool xm_sdp_pd_ready(struct mtk_charger *info)
++{
++	int state = READ_ONCE(info->pd_type);
++
++	if (state != MTK_PD_CONNECT_PE_READY_SNK &&
++	    state != MTK_PD_CONNECT_PE_READY_SNK_PD30 &&
++	    state != MTK_PD_CONNECT_PE_READY_SNK_APDO)
++		return false;
++	return !IS_ERR_OR_NULL(info->pd_adapter) &&
++		adapter_dev_get_property(info->pd_adapter, PD_TYPE) == state;
++}
++
+ static int _uA_to_mA(int uA)
+ {
+ 	if (uA == -1)
+@@ -134,9 +146,10 @@
+ 	bool is_basic = false;
+ 	u32 ichg1_min = 0, aicr1_min = 0;
+ 	int ret, type_temp;
+-	struct adapter_power_cap cap;
++	struct adapter_power_cap cap = {};
+ 	int i = 0, wait_count = 0;
+ 	int adapter_imax = 0;
++	bool pd_sdp;
+ 
+ 	select_cv(info);
+ 
+@@ -252,8 +265,10 @@
+ 			is_basic = true;
+ 			goto done;
+ 	}
++	pd_sdp = info->chr_type == POWER_SUPPLY_TYPE_USB &&
++		info->usb_type == POWER_SUPPLY_USB_TYPE_SDP && xm_sdp_pd_ready(info);
+ 	if (info->chr_type == POWER_SUPPLY_TYPE_USB &&
+-	    info->usb_type == POWER_SUPPLY_USB_TYPE_SDP && (!get_pd_usb_connected())) {
++	    info->usb_type == POWER_SUPPLY_USB_TYPE_SDP && !pd_sdp) {
+ 		pdata->input_current_limit =
+ 				info->data.usb_charger_current;
+ 		/* it can be larger */
+@@ -312,8 +327,7 @@
+ 			info->data.usb_charger_current;
+ 		info->real_type = XMUSB350_TYPE_FLOAT;
+ 		is_basic = true;
+-	} else if (info->chr_type == POWER_SUPPLY_TYPE_USB &&
+-	    info->usb_type == POWER_SUPPLY_USB_TYPE_SDP && (info->real_type == XMUSB350_TYPE_PD||get_pd_usb_connected())) {
++	} else if (pd_sdp) {
+ 		if (info->adapter_imax == 0) {
+ 			ret = adapter_dev_get_cap(info->pd_adapter, MTK_PD, &cap);
+ 			if (!ret) {
 --- a/drivers/power/supply/mtk_battery.c
 +++ b/drivers/power/supply/mtk_battery.c
 @@ -32,7 +32,7 @@
@@ -800,3 +857,147 @@
  }
  
  static struct platform_driver pdm_driver = {
+--- a/drivers/power/supply/step_jeita_charge.c
++++ b/drivers/power/supply/step_jeita_charge.c
+@@ -68,7 +68,10 @@
+ module_param_named(low_fast_is_support_cooldown, low_fast_is_support_cooldown, int, 0600);
+ /* end of low fast parameters */
+ 
+-static void get_index(struct step_jeita_cfg0 *cfg, int fallback_hyst, int forward_hyst, int value, int *index, bool ignore_hyst)
++/* Malachite supplies four voltage steps and six temperature bands. */
++#define XM_STEP_COUNT 4
++
++static void get_index(struct step_jeita_cfg0 *cfg, int count, int fallback_hyst, int forward_hyst, int value, int *index, bool ignore_hyst)
+ {
+ 	int new_index = 0, i = 0;
+ 
+@@ -79,10 +82,10 @@
+ 		return;
+ 	}
+ 
+-	if (value > cfg[STEP_JEITA_TUPLE_COUNT - 1].high_threshold)
+-		new_index = STEP_JEITA_TUPLE_COUNT - 1;
++	if (value > cfg[count - 1].high_threshold)
++		new_index = count - 1;
+ 
+-	for (i = 0; i < STEP_JEITA_TUPLE_COUNT; i++) {
++	for (i = 0; i < count; i++) {
+ 		if (is_between(cfg[i].low_threshold, cfg[i].high_threshold, value)) {
+ 			new_index = i;
+ 			break;
+@@ -397,7 +400,7 @@
+ 	static bool jeita_vbat_low = true;
+ 	static int last_temp = 0;
+ 
+-	get_index(info->jeita_fv_cfg, info->jeita_fallback_hyst, info->jeita_forward_hyst, info->temp_now, info->jeita_chg_index, false);
++	get_index(info->jeita_fv_cfg, STEP_JEITA_TUPLE_COUNT, info->jeita_fallback_hyst, info->jeita_forward_hyst, info->temp_now, info->jeita_chg_index, false);
+ 
+ 	vote(info->fv_votable, JEITA_CHARGE_VOTER, true, info->jeita_fv_cfg[info->jeita_chg_index[0]].value  - info->diff_fv_val + info->pmic_comp_v);
+ 
+@@ -442,12 +445,12 @@
+ 
+ static void handle_step_charge(struct mtk_charger *info)
+ {
+-	get_index(info->step_chg_cfg, info->step_fallback_hyst, info->step_forward_hyst, info->vbat_now, info->step_chg_index, false);
++	get_index(info->step_chg_cfg, XM_STEP_COUNT, info->step_fallback_hyst, info->step_forward_hyst, info->vbat_now, info->step_chg_index, false);
+ 
+-	if (info->step_chg_index[0] == STEP_JEITA_TUPLE_COUNT - 1)
+-		info->step_chg_fcc = info->step_chg_cfg[info->step_chg_index[0]].value + 100;
+-	else
+-		info->step_chg_fcc = info->step_chg_cfg[info->step_chg_index[0]].value;
++	/* Do not transfer the old sixth-row offset to the fourth row. */
++	info->step_chg_fcc = info->step_chg_cfg[info->step_chg_index[0]].value;
++	if (info->vbat_now > info->step_chg_cfg[XM_STEP_COUNT - 1].high_threshold)
++		info->step_chg_fcc = 0;
+ 
+ 	 chr_err("handle_step_charge index = %d", info->step_chg_index[0]);
+ 	return;
+@@ -1326,7 +1329,7 @@
+ 	chr_err("%s: parse %s\n", __func__, name);
+ 
+ 	total_length = of_property_count_elems_of_size(np, name, sizeof(u32));
+-	if (total_length < 0) {
++	if (total_length != XM_STEP_COUNT * 3) {
+ 		chr_err("failed to read total_length of config\n");
+ 		return -EINVAL;
+ 	}
+@@ -1337,7 +1340,7 @@
+ 		return ret;
+ 	}
+ 
+-	for (i = 0; i < STEP_JEITA_TUPLE_COUNT; i++) {
++	for (i = 0; i < XM_STEP_COUNT; i++) {
+ 		chr_err("%s: cycle=%d,%d STEP %d %d %d\n", __func__,
+ 			info->cycle_count, cycle, info->step_chg_cfg[i].low_threshold,
+ 			info->step_chg_cfg[i].high_threshold, info->step_chg_cfg[i].value);
+@@ -1399,7 +1402,7 @@
+ 	chr_err("%s: iterm_ffc=%d,%d,%d,%d \n", __func__,
+ 		info->iterm_ffc, info->iterm_ffc_little_warm, info->iterm_ffc_warm, info->iterm_ffc_hot);
+ 
+-	return ret;
++	return 0;
+ }
+ 
+ static int parse_step_charge_config(struct mtk_charger *info, bool force_update)
+@@ -1460,7 +1463,6 @@
+ 	}
+ 
+ 	if (battery_cycle != info->battery_cycle) {
+-		info->battery_cycle = battery_cycle;
+ 		update = true;
+ 	}
+ 
+@@ -1468,7 +1470,9 @@
+ 		battery_cycle, cycle_count, info->cycle_count, debug_cycle_count, update, force_update);
+ 
+ 	if (update || force_update) {
+-		parse_battery_cycle_dts(info, battery_cycle);
++		ret = parse_battery_cycle_dts(info, battery_cycle);
++		if (!ret)
++			info->battery_cycle = battery_cycle;
+ 	}
+ 
+ 	return ret;
+@@ -1476,11 +1480,13 @@
+ 
+ void reset_step_jeita_charge(struct mtk_charger *info)
+ {
+-	get_index(info->step_chg_cfg, info->step_fallback_hyst, info->step_forward_hyst, info->vbat_now, info->step_chg_index, true);
++	get_index(info->step_chg_cfg, XM_STEP_COUNT, info->step_fallback_hyst, info->step_forward_hyst, info->vbat_now, info->step_chg_index, true);
+ 	info->step_chg_fcc = info->step_chg_cfg[info->step_chg_index[0]].value;
++	if (info->vbat_now > info->step_chg_cfg[XM_STEP_COUNT - 1].high_threshold)
++		info->step_chg_fcc = 0;
+ 	vote(info->fcc_votable, STEP_CHARGE_VOTER, true, info->step_chg_fcc);
+ 
+-	get_index(info->jeita_fv_cfg, info->jeita_fallback_hyst, info->jeita_forward_hyst, info->temp_now, info->jeita_chg_index, true);
++	get_index(info->jeita_fv_cfg, STEP_JEITA_TUPLE_COUNT, info->jeita_fallback_hyst, info->jeita_forward_hyst, info->temp_now, info->jeita_chg_index, true);
+ 	if (info->vbat_now < info->jeita_fcc_cfg[info->jeita_chg_index[0]].extra_threshold)
+ 		info->jeita_chg_fcc = info->jeita_fcc_cfg[info->jeita_chg_index[0]].low_value;
+ 	else
+@@ -1743,7 +1749,7 @@
+ 	}
+ 
+ 	total_length = of_property_count_elems_of_size(np, "jeita_fcc_cfg_gl", sizeof(u32));
+-	if (total_length < 0) {
++	if (total_length != sizeof(info->jeita_fcc_cfg_gl) / sizeof(u32)) {
+ 		chr_err("failed to read total_length of config\n");
+ 		return -EINVAL;
+ 	}
+@@ -1761,7 +1767,7 @@
+ 			info->jeita_fcc_cfg_gl[i].high_value);
+ 
+ 	total_length = of_property_count_elems_of_size(np, "jeita_fcc_cfg_cn", sizeof(u32));
+-	if (total_length < 0) {
++	if (total_length != sizeof(info->jeita_fcc_cfg_cn) / sizeof(u32)) {
+ 		chr_err("failed to read total_length of config\n");
+ 		return -EINVAL;
+ 	}
+@@ -1786,7 +1792,7 @@
+ 			info->jeita_fcc_cfg[i].high_value);
+ 
+ 	total_length = of_property_count_elems_of_size(np, "jeita_fv_cfg", sizeof(u32));
+-	if (total_length < 0) {
++	if (total_length != sizeof(info->jeita_fv_cfg) / sizeof(u32)) {
+ 		chr_err("failed to read total_length of config\n");
+ 		return -EINVAL;
+ 	}

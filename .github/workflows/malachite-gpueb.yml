@@ -15,6 +15,10 @@ on:
       - 'drivers/misc/mediatek/extcon/**'
       - drivers/phy/mediatek/phy-mtk-xsphy.c
       - tools/malachite/link-thermal.sh
+      - tools/malachite/link-battery.sh
+      - tools/malachite/build-xm-power.sh
+      - tools/malachite/test-xm-power.py
+      - tools/malachite/xiaomi-power.patch
       - 'drivers/misc/mediatek/monitor_hang/**'
       - 'drivers/power/supply/**'
       - 'drivers/misc/mediatek/typec/tcpc/**'
@@ -172,6 +176,8 @@ jobs:
         run: bash tools/malachite/link-thermal.sh /tmp/k
       - name: Check integrated module graph and all versioned imports
         run: python3 tools/malachite/drm/audit.py /tmp/k/Module.symvers
+      - name: Link isolated Xiaomi charging variant against versioned providers
+        run: bash tools/malachite/build-xm-power.sh /tmp/k --strict
       - name: Inspect pinned FMIUI first-stage module metadata
         if: ${{ !cancelled() && env.MALACHITE_EXPORTS != '' }}
         run: bash tools/malachite/reference-storage.sh

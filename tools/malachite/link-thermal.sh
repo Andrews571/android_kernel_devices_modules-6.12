@@ -70,4 +70,5 @@ strings "$out/vtskin_temp.ko" | grep -Fx mediatek,mt6878-virtual-tskin
 strings "$out/mtk-vmm-spm.ko" | grep -Fx mediatek,vmm_spm_mt6878
 strings "$out/leds-mtk-disp.ko" | grep -Fx mediatek,disp-leds
 strings "$out/leds-mtk-pwm.ko" | grep -Fx mediatek,pwm-leds
+awk '$3 ~ /\/(pmic_lvsys_notify)$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/xm-lvsys.symvers"
 python3 tools/malachite/drm/audit.py collect "$out"

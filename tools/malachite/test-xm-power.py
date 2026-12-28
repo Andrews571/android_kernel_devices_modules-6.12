@@ -84,3 +84,88 @@ with tempfile.TemporaryDirectory() as tmp:
                    input=test, text=True, check=True)
     subprocess.run([exe], check=True)
 print("PD checks passed: 22 field failures, missing DT, GPIO, work order, 16 ownership cases")
+
+
+src = pathlib.Path(sys.argv[1]).with_name("step_jeita_charge.c").read_text()
+test = r"""
+#include <assert.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <errno.h>
+#include <string.h>
+typedef unsigned int u32;
+#define SWD_5110MAH 2
+#define NVT_5110MAH 3
+#define chr_err(...)
+#define is_between(a,b,v) ((a) <= (v) && (v) <= (b))
+struct device_node { int unused; };
+struct platform_device { struct { struct device_node *of_node; } dev; };
+struct step_jeita_cfg0 { int low_threshold, high_threshold, value; };
+struct mtk_charger {
+    struct platform_device *pdev;
+    struct step_jeita_cfg0 step_chg_cfg[4];
+    int batt_id, iterm_ffc, iterm_ffc_little_warm, iterm_ffc_warm, iterm_ffc_hot;
+    int step_fallback_hyst, step_forward_hyst, step_chg_index[2], vbat_now, step_chg_fcc;
+};
+static char expected[64];
+static int cells, reads, selected, pack;
+static int of_property_count_elems_of_size(struct device_node *np, char *name, int width) {
+    assert(width == 4 && !strcmp(name, expected));
+    return cells;
+}
+static int of_property_read_u32_array(struct device_node *np, char *name, u32 *out, int count) {
+    assert(count == 12 && !strcmp(name, expected));
+    for (int i=0; i<4; ++i) {
+        out[i*3] = 10*i;
+        out[i*3+1] = 10*i+9;
+        out[i*3+2] = 4-i;
+    }
+    return 0;
+}
+static int of_property_read_u32(struct device_node *np, char *name, u32 *out) {
+    const char *bands[] = {"", "_little_warm", "_warm", "_hot"};
+    char field[64];
+    assert(reads < 4);
+    snprintf(field, sizeof(field), "iterm_ffc%s_%d_cycle_%d", bands[reads], selected, pack);
+    assert(!strcmp(name, field));
+    *out = ++reads;
+    return 0;
+}
+""" + "\n" + next(l for l in src.splitlines() if l.startswith("#define XM_STEP_COUNT ")) + "\n"
+test += extract("static void get_index(") + extract("static void handle_step_charge(")
+test += extract("static int parse_battery_cycle_dts(") + r"""
+int main(void) {
+    struct platform_device pdev = {0};
+    struct mtk_charger m = {.pdev = &pdev};
+    for (pack=0; pack<4; ++pack) {
+        m.batt_id = pack;
+        for (int n=0; n<13; ++n) {
+            selected = n ? n*100 : 1;
+            snprintf(expected, sizeof(expected), "step_chg_cfg_%d_cycle%s",
+                     selected, pack >= 2 ? "_gl" : "");
+            reads = 0;
+            for (cells=0; cells<=18; ++cells)
+                if (cells != 12)
+                    assert(parse_battery_cycle_dts(&m, selected) == -EINVAL);
+            cells = 12;
+            assert(!parse_battery_cycle_dts(&m, selected) && reads == 4);
+            assert(m.iterm_ffc == 1 && m.iterm_ffc_little_warm == 2 &&
+                   m.iterm_ffc_warm == 3 && m.iterm_ffc_hot == 4);
+            for (m.vbat_now=0; m.vbat_now<=40; ++m.vbat_now) {
+                handle_step_charge(&m);
+                assert(m.step_chg_index[0] < 4 && m.step_chg_fcc == 4-m.vbat_now/10);
+            }
+        }
+    }
+    struct step_jeita_cfg0 temp[6] = {{0,1,0},{2,3,0},{4,5,0},{6,7,0},{8,9,0},{10,11,0}};
+    int idx[2] = {0};
+    get_index(temp, 6, 0, 0, 11, idx, true);
+    assert(idx[0] == 5);
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    exe = pathlib.Path(tmp) / "steps"
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Werror", "-x", "c", "-", "-o", exe],
+                   input=test, text=True, check=True)
+    subprocess.run([exe], check=True)
+print("Verified 52 simulated pack/cycle selections, four charge rows and six temperature rows")

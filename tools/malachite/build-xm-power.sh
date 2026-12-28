@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0
-# Isolated object checks only. Never load or mix these two charger class ABIs.
+# Isolated build checks only. Never load or mix these two charger class ABIs.
 set -euo pipefail
 kernel=$(realpath "$1")
 work=$(mktemp -d)
@@ -56,3 +56,48 @@ echo "Xiaomi power providers outside ACK"
 llvm-nm -j -u "${objects[@]}" | sort -u > all-imports
 { llvm-nm -j --defined-only "${objects[@]}"; awk '{ print $2 }' "$kernel/Module.symvers"; } | sort -u > all-providers
 comm -23 all-imports all-providers
+if [[ ${2:-} == --strict ]]; then
+    providers=("$MALACHITE_EXPORTS"/{xm-auth,xm-tcpc,xm-lvsys,drm}.symvers)
+    for file in "${providers[@]}"; do test -s "$file"; done
+    make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$b" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+    for obj in "${objects[@]}"; do
+        ko="${obj%.o}.ko"
+        llvm-readelf -h "$ko" | grep AArch64
+        test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+        echo "$ko depends on $(modinfo -F depends "$ko")"
+    done
+    python3 - "$kernel/Module.symvers" "${providers[@]}" Module.symvers <<'PY'
+from graphlib import TopologicalSorter
+from pathlib import Path
+from subprocess import check_output
+import sys
+
+symbols = {}
+for table in sys.argv[1:]:
+    for row in Path(table).read_text().splitlines():
+        crc, name, owner, *_ = row.split()
+        if name in symbols:
+            raise ValueError(f"duplicate export {name}")
+        symbols[name] = (int(crc, 16), Path(owner).name.replace("-", "_"))
+graph = {}
+checked = 0
+for ko in Path(".").glob("*.ko"):
+    deps = set()
+    rows = check_output(["modprobe", "--show-modversions", str(ko.resolve())], text=True)
+    if not rows.strip():
+        raise ValueError(ko)
+    for row in rows.splitlines():
+        crc, name = row.split()
+        expected, owner = symbols[name]
+        if int(crc, 16) != expected:
+            raise ValueError((ko, name))
+        if owner != "vmlinux":
+            deps.add(owner)
+        checked += 1
+    graph[ko.stem.replace("-", "_")] = deps
+if len(graph) != 8:
+    raise ValueError(graph)
+print("Isolated Xiaomi dependency order", list(TopologicalSorter(graph).static_order()))
+print("Verified Xiaomi imports", checked)
+PY
+fi

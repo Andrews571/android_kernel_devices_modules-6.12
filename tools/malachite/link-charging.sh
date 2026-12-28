@@ -95,4 +95,5 @@ for binding in phy-mtk-xsphy:xsphy extcon-mtk-usb:extcon-usb mtu3:mtu3 mt6375-ch
 done
 awk '$3 ~ /\/charger_class$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/charger-class.symvers"
 test -s "$MALACHITE_EXPORTS/charger-class.symvers"
+awk '$3 ~ /\/(tcpc_class|pmic_lbat_service)$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/xm-tcpc.symvers"
 python3 tools/malachite/drm/audit.py collect "$out"

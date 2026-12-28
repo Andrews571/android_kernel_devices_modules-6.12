@@ -32,6 +32,7 @@ done
 for binding in battery_auth_class:xiaomi,onewire_gpio sc8541_charger:sc,sc8541-standalone bq25960_charger:bq,bq25960-standalone; do
     strings "$out/${binding%:*}.ko" | grep -F "${binding#*:}"
 done
+awk '$3 ~ /\/(auth_battery|hardware_info|battery_auth_class)$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/xm-auth.symvers"
 python3 tools/malachite/drm/audit.py collect "$out"
 
 bash tools/malachite/link-verifiers.sh "$kernel" --collect "$work"
