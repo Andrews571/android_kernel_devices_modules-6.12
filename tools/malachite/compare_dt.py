@@ -957,3 +957,44 @@ verify_panels(old, board, pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else No
 
 from check_modem import verify as verify_modem
 verify_modem(old, board, active_nodes)
+
+
+def check_af_route(tree):
+    # Static routing only. This cannot prove the ET5904 driver will probe.
+    ids = ("mediatek,main_vcm", "mediatek,mtk_composite_v4l2_2",
+           "mediatek,mtk_composite_v4l2_1", "etek,et5904")
+    nodes = active_nodes(tree, ids)
+    if any(len(nodes[c]) != 1 for c in ids):
+        raise ValueError(f"review camera routing {nodes}")
+    motor, focus, flash, pmic = (nodes[c][0] for c in ids)
+    if motor.rpartition("/")[0] != "/soc/i2c@11e03000" or tree[motor, "reg"] != struct.pack(">I", 10):
+        raise ValueError("main VCM I2C address")
+    if pmic.rpartition("/")[0] != "/soc/i2c@11e01000" or tree[pmic, "reg"] != struct.pack(">I", 0x50):
+        raise ValueError("ET5904 I2C address")
+    handles = {v:p for (p,k),v in tree.items() if k == "phandle"}
+    supply = handles.get(tree.get((motor, "vin-supply")))
+    if not supply or supply.rpartition("/")[0] != pmic or tree.get((supply, "regulator-name")) != b"et5904-l4\0":
+        raise ValueError("main VCM requires ET5904 L4")
+    if tree.get((supply, "init-voltage")) != struct.pack(">I", 2800000):
+        raise ValueError("review VCM supply initialization")
+    local = motor + "/port/endpoint"
+    remote = focus + "/port@0/endpoint"
+    if flash == focus or handles.get(tree.get((local, "remote-endpoint"))) != remote or \
+            handles.get(tree.get((remote, "remote-endpoint"))) != local:
+        raise ValueError("autofocus endpoints")
+    return motor, supply, local, remote
+
+
+if check_af_route(old) != check_af_route(board):
+    raise ValueError("changed main autofocus route")
+motor, rail, local, remote = check_af_route(board)
+for key in ((motor, "reg"), (motor, "vin-supply"), (rail, "init-voltage"),
+            (local, "remote-endpoint"), (remote, "remote-endpoint")):
+    broken = board.copy()
+    broken[key] = bytes(4)
+    try:
+        check_af_route(broken)
+    except ValueError:
+        continue
+    raise AssertionError(key)
+print("Verified main autofocus route and ET5904 L4 on both trees, 5 invalid routes rejected")
