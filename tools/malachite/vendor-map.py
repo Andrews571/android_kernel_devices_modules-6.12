@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0
+"""Read pinned reference ELF metadata. No driver installation or execution."""
+import json
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+
+REV = "f999ba382c37626a336fe054672f3f048924ba38"
+HERE = Path(__file__).resolve().parent
+
+
+def key(name):
+    return name.removesuffix(".ko").replace("-", "_")
+
+
+def read_list(path):
+    entries = path.read_text().splitlines()
+    if not entries or any(not re.fullmatch(r"[\w.+-]+\.ko", e) for e in entries):
+        raise ValueError(path)
+    return entries
+
+
+def metadata(path):
+    data = path.read_bytes()
+    if data[:6] != b"\x7fELF\x02\x01" or struct.unpack_from("<H", data, 18)[0] != 183:
+        raise ValueError(path)
+    off = struct.unpack_from("<Q", data, 40)[0]
+    stride, count, table = struct.unpack_from("<HHH", data, 58)
+    if stride != 64 or off + stride * count > len(data) or table >= count:
+        raise ValueError(path)
+
+    def section(i):
+        start, size = struct.unpack_from("<QQ", data, off + i * stride + 24)
+        if start + size > len(data):
+            raise ValueError(path)
+        return data[start:start+size]
+
+    names = section(table)
+    for i in range(count):
+        idx = struct.unpack_from("<I", data, off + i * stride)[0]
+        if names[idx:idx+9] == b".modinfo\0":
+            fields = section(i).split(b"\0")
+            info = dict(x.split(b"=", 1) for x in fields if b"=" in x)
+            name = info[b"name"].decode("ascii")
+            deps = sorted({key(d) for d in info[b"depends"].decode("ascii").split(",") if d})
+            return name, deps, info[b"vermagic"].split()[0].decode("ascii")
+    raise ValueError(f"no module metadata {path}")
+
+
+def source_targets(root):
+    targets = {}
+    for path in sorted(root.rglob("BUILD.bazel")):
+        data = path.read_text(errors="replace")
+        for body in re.split(r"(?m)^\s*define_mgk_ddk_ko\s*\(", data)[1:]:
+            match = re.search(r'(?m)^\s*name\s*=\s*"([\w.+-]+)"\s*,', body.split("\n)")[0])
+            if match:
+                targets.setdefault(key(match[1]), []).append(str(path.relative_to(root)))
+    return targets
+
+
+def scan(root, checkout):
+    head = subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()
+    if head != REV:
+        raise ValueError("unexpected reference revision")
+    names = read_list(root / "modules.load.vendor")
+    if len({key(n) for n in names}) != 208 or len(names) != 208:
+        raise ValueError("unexpected inventory")
+    targets = source_targets(checkout)
+    for entry in names:
+        path = root / "vendor_dlkm" / entry
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(entry)
+        name, deps, release = metadata(path)
+        row = [entry, name, deps, release, targets.get(key(entry), [])]
+        print("Reference module", json.dumps(row, separators=(",", ":")))
+
+
+def report(rows, base=HERE):
+    if len(rows) != 208 or len({key(row[0]) for row in rows}) != 208:
+        raise ValueError("partial inventory")
+    profiles = []
+    for profile in ("standard", "ISE"):
+        folder = base / "candidates" / profile
+        groups = {part: set(map(key, read_list(folder / ("modules.load." + part))))
+                  for part in ("vendor_ramdisk", "vendor")}
+        groups["system"] = set(map(key, read_list(base / "modules.load.system.6.12")))
+        profiles.append(groups)
+    graph = {key(row[0]): set(row[2]) for row in rows}
+    available = set.intersection(*(set.union(*p.values()) for p in profiles))
+    missing = graph.keys() - available
+    flat = {}
+
+    def blockers(n):
+        seen, todo = set(), [n]
+        while todo:
+            cur = todo.pop()
+            if cur in seen or cur in available:
+                continue
+            seen.add(cur)
+            todo.extend(graph.get(cur, ()))
+        return seen - {n}
+
+    for n in missing:
+        flat[n] = blockers(n)
+    ranking = {n: sum(n in others for others in flat.values()) for n in missing}
+    print("Names outside both complete normal-boot inventories", len(missing))
+    for n in sorted(ranking, key=lambda x: (-ranking[x], x))[:15]:
+        print("Reference dependents", n, ranking[n], "missing chain", *sorted(flat[n]))
+    print("Unmatched with literal DDK targets",
+          sum(key(r[0]) in missing and bool(r[4]) for r in rows))
+    print("External unresolved", sorted(set().union(*flat.values()) - graph.keys()))
+    for entry, name, deps, release, paths in rows:
+        n = key(entry)
+        if n != key(name):
+            print("Review internal name", n, name)
+        for p in profiles:
+            if n in p["system"]:
+                print("Review system overlap", entry)
+                break
+    return flat, ranking
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "scan":
+        scan(Path(sys.argv[2]), Path.cwd())
+    elif sys.argv[1] == "report":
+        report(json.loads((HERE / "vendor-reference.json").read_text()))
+    else:
+        raise SystemExit("use scan PATH or report")

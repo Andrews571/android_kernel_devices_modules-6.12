@@ -1,0 +1,36 @@
+name: Malachite vendor reference inventory
+on:
+  push:
+    branches: [malachite/6.12-integration]
+    paths:
+      - .github/workflows/malachite-vendor-map.yml
+      - tools/malachite/vendor-map.py
+      - tools/malachite/vendor-reference.json
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Read metadata from the matching FMIUI vendor modules
+        run: |
+          set -euo pipefail
+          ref=f999ba382c37626a336fe054672f3f048924ba38
+          root=$(mktemp -d)
+          git -C "$root" init -q
+          git -C "$root" remote add origin https://github.com/FMIUI/android_device_xiaomi_malachite-kernel.git
+          git -C "$root" fetch -q --depth=1 --filter=blob:none origin "$ref"
+          git -C "$root" sparse-checkout init --no-cone
+          git -C "$root" sparse-checkout set --no-cone '/vendor_dlkm/*.ko' '/modules.load.vendor'
+          git -C "$root" checkout -q --detach --no-recurse-submodules FETCH_HEAD --no-progress
+          test "$(git hash-object "$root/modules.load.vendor")" = 5028121dd8c7d04c489cb9f12fcd9599745437f6
+          python3 tools/malachite/vendor-map.py scan "$root" | tee /tmp/vendor-scan
+          if test -e tools/malachite/vendor-reference.json; then
+            sed -n 's/^Reference module //p' /tmp/vendor-scan | jq -cs . > /tmp/actual
+            jq -c . tools/malachite/vendor-reference.json | cmp /tmp/actual -
+            python3 tools/malachite/vendor-map.py report
+          fi
