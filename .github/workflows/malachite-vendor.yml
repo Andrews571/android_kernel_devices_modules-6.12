@@ -49,4 +49,9 @@ jobs:
             proprietary/vendor/lib64/libteecli.so
           )
           git -C "$dest" checkout -q "$rev" -- "${files[@]}"
-          python3 tools/malachite/check-vendor.py "$dest/proprietary/vendor"
+          gpu_rev=ce0e09550e0952ede49a10b602aa0198f52d625f
+          file=gpu/gpu_mali/mali_avalon/mali-r44p1/drivers/gpu/arm/midgard/csf/mali_kbase_csf_firmware.c
+          git init -q "$dest/kbase"
+          git -C "$dest/kbase" fetch -q --depth=1 --filter=blob:none https://github.com/mt6878-devs/android_vendor_mediatek_kernel_modules.git "$gpu_rev"
+          git -C "$dest/kbase" checkout -q "$gpu_rev" -- "$file"
+          python3 tools/malachite/check-vendor.py "$dest/proprietary/vendor" "$dest/kbase/$file"

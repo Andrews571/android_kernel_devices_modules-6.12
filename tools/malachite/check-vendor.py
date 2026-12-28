@@ -117,5 +117,22 @@ def main(root):
     print("Mali r44p1 CSF 0.3: 26 entries, 8 mappings, 7 rejection tests passed")
 
 
+def check_request(path):
+    src = path.read_text()
+    default = 'static char default_fw_name[MALI_MAX_DEFAULT_FIRMWARE_NAME_LEN] = "mali_csffw.bin";'
+    if src.count(default) != 1:
+        raise ValueError("review Kbase default firmware")
+    start = src.index("const char *fw_name = default_fw_name;")
+    end = src.index("request_firmware(&firmware, fw_name, kbdev->dev)", start)
+    selector = src[start:end]
+    if selector.count('of_property_read_string(kbdev->dev->of_node, "firmware-name", &fw_name)') != 1:
+        raise ValueError("review Kbase DT selector")
+    if selector.count("fw_name =") != 1 or selector.count("&fw_name") != 1:
+        raise ValueError("review Kbase firmware overrides")
+    print("Verified Kbase r44p1 request path and default mali_csffw.bin")
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3:
+        check_request(Path(sys.argv[2]))
     main(Path(sys.argv[1]))

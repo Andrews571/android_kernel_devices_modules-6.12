@@ -804,3 +804,36 @@ int main(void) {
 
 if len(sys.argv) > 2:
     exercise_profiles(board, pathlib.Path(sys.argv[2]))
+
+
+def csf_selection(tree):
+    compat = "arm,mali-valhall"
+    devices = active_nodes(tree, [compat])[compat]
+    if len(devices) != 1:
+        raise ValueError(f"ambiguous Mali device {devices}")
+    gpu, = devices
+    if struct.unpack(">4I", tree[gpu, "reg"])[:2] != (0, 0x13000000):
+        raise ValueError("unexpected GPU address")
+    selected = tree.get((gpu, "firmware-name"), b"mali_csffw.bin\0")
+    if selected != b"mali_csffw.bin\0":
+        raise ValueError("unreviewed CSF override")
+    for key in ("protected-memory-allocator", "physical-memory-group-manager"):
+        name = "arm," + key
+        targets = active_nodes(tree, [name])[name]
+        refs = [node for node in targets if tree.get((node, "phandle")) == tree[gpu, key]]
+        if len(refs) != 1 or len(tree[gpu, key]) != 4:
+            raise ValueError(f"invalid Mali provider {key}")
+    return gpu, selected
+
+
+for tree in (old, board):
+    gpu, selected = csf_selection(tree)
+    print("Verified CSF selection", gpu, selected, "and both memory providers")
+    for key, value in (("status", b"disabled\0"), ("firmware-name", b"other.bin\0"),
+                       ("firmware-name", b""), ("physical-memory-group-manager", b"\0"*4),
+                       ("protected-memory-allocator", b"\0"*4)):
+        try:
+            csf_selection({**tree, (gpu, key): value})
+        except ValueError:
+            continue
+        raise AssertionError(key)
