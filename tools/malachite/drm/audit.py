@@ -121,7 +121,7 @@ if __name__ == "__main__":
             vcp_status mtk_mmdebug_vcp_stub mtk_mmdvfs_v3 mmqos_common mmqos_mt6878""".split())
         if first_stage - mods.keys():
             raise ValueError(f"missing first-stage candidates: {sorted(first_stage - mods.keys())}")
-        if len(mods) != 189 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 192 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
@@ -141,6 +141,9 @@ if __name__ == "__main__":
             "mtk_pep20": {"mtk_charger_algorithm_class", "charger_class", "mtk_charger_framework"},
             "mtk_pep40": {"mtk_charger_algorithm_class", "charger_class", "adapter_class", "mtk_charger_framework"},
             "mtk_pep45": {"mtk_charger_algorithm_class", "charger_class", "adapter_class", "mtk_charger_framework"},
+            "slg_verify": {"battery_auth_class"},
+            "stick_verify": {"battery_auth_class"},
+            "ds28e30_verify": {"battery_auth_class"},
             "auth_battery": {"hardware_info", "battery_auth_class"},
             "sc8541_charger": {"charger_class", "hardware_info"},
             "bq25960_charger": {"charger_class", "hardware_info"},

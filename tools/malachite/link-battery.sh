@@ -10,7 +10,7 @@ test "$rev" = 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
 git -C "$work" checkout -q "$rev" -- include/linux/hardware_info.h \
     drivers/misc/mediatek/hardware_info/hardware_info.c \
     drivers/power/supply/{sc8541_charger,bq25960_charger}.c \
-    drivers/power/supply/battery_secrete/{battery_auth_class.c,battery_auth_class.h,auth_battery.c}
+    drivers/power/supply/battery_secrete
 git -C "$work" apply --check --whitespace=error "$PWD/tools/malachite/battery-6.12.patch"
 git -C "$work" apply "$PWD/tools/malachite/battery-6.12.patch"
 out="$work/xiaomi"
@@ -33,3 +33,5 @@ for binding in battery_auth_class:xiaomi,onewire_gpio sc8541_charger:sc,sc8541-s
     strings "$out/${binding%:*}.ko" | grep -F "${binding#*:}"
 done
 python3 tools/malachite/drm/audit.py collect "$out"
+
+bash tools/malachite/link-verifiers.sh "$kernel" --collect "$work"
