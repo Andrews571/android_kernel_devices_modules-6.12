@@ -1,12 +1,12 @@
 # Malachite 6.12 module candidates
 
-These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52385282618) for revision 3aaaf56530f3ed0c16d1ba71c3edc3193418c2e0. Use them for comparison only. They are incomplete and must not replace production lists.
+These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52400317904) for revision 64e8e3ba7a0a8ecd97bbbb1d3317ef4ceb568fe9. Use them for comparison only. They are incomplete and must not replace production lists.
 
 | Context | Standard | ISE |
 | --- | ---: | ---: |
 | vendor_ramdisk | [186](standard/modules.load.vendor_ramdisk) | [188](ISE/modules.load.vendor_ramdisk) |
 | recovery | [188](standard/modules.load.recovery) | [190](ISE/modules.load.recovery) |
-| vendor | [81](standard/modules.load.vendor) | [81](ISE/modules.load.vendor) |
+| vendor | [93](standard/modules.load.vendor) | [93](ISE/modules.load.vendor) |
 
 The union covers every compiled generic module except the intentionally excluded mtk_battery_manager. Each profile has a separate boot and recovery sequence. The vendor sequence assumes normal boot providers are already present. Both profiles share the [system list](../modules.load.system.6.12) from the independent full ACK build. Do not combine ISE and standard storage modules or substitute the separate Xiaomi power variant.
 
@@ -16,16 +16,16 @@ A [tabela de 208 entradas](vendor.csv) cruza o [inventário de referência](../v
 
 | Destino nos dois perfis | Nomes |
 | --- | ---: |
-| vendor_dlkm | 81 |
+| vendor_dlkm | 93 |
 | Ramdisk de inicialização | 3 |
 | system_dlkm, com revisão de propriedade do Bluetooth | 1 |
-| Sem correspondência por nome | 123 |
+| Sem correspondência por nome | 111 |
 
-A comparação bruta indica 124 nomes ausentes do conjunto de drivers do dispositivo. Ela inclui bluetooth.ko, que aparece na lista separada do sistema. Não adicione outra cópia sem avaliar o proprietário e as versões dos símbolos. A correspondência de nomes não comprova funcionamento.
+A comparação bruta indica 112 nomes ausentes do conjunto de drivers do dispositivo. Ela inclui bluetooth.ko, que aparece na lista separada do sistema. Não adicione outra cópia sem avaliar o proprietário e as versões dos símbolos. A correspondência de nomes não comprova funcionamento.
 
-Dos 123 nomes restantes, 61 têm uma declaração literal em BUILD.bazel. Em 23 desses 61 casos, todas as dependências diretas da referência têm correspondência por nome. Os demais podem exigir outras fontes, nomes gerados ou mudanças de arquitetura. O arquivo flashlights-led191.ko declara 6.1.167, enquanto os outros 207 declaram 6.1.115. Não reutilize esses binários no 6.12.
+Dos 111 nomes restantes, 49 têm uma declaração literal em BUILD.bazel. Em 17 desses 49 casos, todas as dependências diretas da referência têm correspondência por nome. Os demais podem exigir outras fontes, nomes gerados ou mudanças de arquitetura. O arquivo flashlights-led191.ko declara 6.1.167, enquanto os outros 207 declaram 6.1.115. Não reutilize esses binários no 6.12.
 
-A coluna de dependentes conta quantas outras pendências alcançam o módulo pelo grafo de referência. Cada dependente entra apenas uma vez. Os dados orientam a investigação e não substituem a verificação de símbolos do novo kernel. O caso de cpufreq_sugov_ext alcança 17 dependentes e requer revisão de metis. A cadeia de áudio passa por adsp e a da câmera envolve mtk_ccu e mtk_ccu_mssv.
+A coluna de dependentes conta quantas outras pendências alcançam o módulo pelo grafo de referência. Cada dependente entra apenas uma vez. Os dados orientam a investigação e não substituem a verificação de símbolos do novo kernel. No teste 6.12, cpufreq_sugov_ext declarou thermal_interface como único módulo provedor e cpuqos_v3 não declarou módulos provedores. A referência 6.1 ainda liga metis a scheduler. A política de frequência e o comportamento em execução continuam sem validação. A cadeia de áudio passa por adsp e a da câmera envolve mtk_ccu e mtk_ccu_mssv.
 
 Para conferir a tabela no Windows, use o PowerShell na raiz do repositório.
 
@@ -123,7 +123,7 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - simtray
 - uarthub_drv
 
-### vendor (124)
+### vendor (112)
 
 - apu_top
 - apusys
@@ -139,9 +139,7 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - connfem
 - conninfra
 - cpudvfs
-- cpufreq_sugov_ext
 - cpumaxfreq
-- cpuqos_v3
 - dw9781c
 - elliptic_ultrasound
 - et7480
@@ -172,12 +170,10 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mt6878_mt6369
 - mtk_aie
 - mtk_aie_debug_7sp_2
-- mtk_btcvsd
 - mtk_c2ps
 - mtk_cam_isp7sp
 - mtk_ccd_remoteproc
 - mtk_ccuv
-- mtk_cg_peak_power_throttling
 - mtk_core_ctl
 - mtk_disp_sec
 - mtk_fpsgo
@@ -187,7 +183,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mtk_imgsys_isp7sp
 - mtk_imgsys_v4l2
 - mtk_ipesys_me
-- mtk_jpeg
 - mtk_lpm
 - mtk_lpm_dbg_common_v2
 - mtk_lpm_dbg_mt6878
@@ -196,9 +191,7 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mtk_mmdvfs_v3_start
 - mtk_peak_power_budget
 - mtk_perf_common
-- mtk_perf_ioctl_magt
 - mtk_scp_audiocommon
-- mtk_scp_ultra
 - mtk_scp_vow
 - mtk_sec_heap
 - mtk_soc_offload_common
@@ -207,15 +200,11 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mtk_swpm_cpu_dbg_v6878
 - mtk_swpm_dbg_common_v1
 - mtk_swpm_dbg_v6878
-- mtk_u_ether
-- mtk_usb_f_rndis
 - mtk_vcodec_common
 - mtk_vcodec_dec_v1
 - mtk_vcodec_enc_v1
 - mtk_vcu
 - mtk_vmm_isp71_regulator
-- mtk_vmm_notifier
-- mtk_vow
 - nxp_i2c
 - p73
 - pda_drv_mt6878
@@ -241,7 +230,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - tmem_ffa
 - tms_device_modules
 - touch_boost
-- trace_mmstat
 - usb_offload
 - vcp
 - widevine_driver

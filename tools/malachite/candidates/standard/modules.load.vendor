@@ -1,5 +1,6 @@
 spmi-mtk-mpu.ko
 clk-dbg-mt6878.ko
+mtk-vmm-notifier.ko
 ccci_util_lib.ko
 ccci_auxadc.ko
 rps_perf.ko
@@ -11,6 +12,7 @@ ccci_md_all.ko
 mtk-pmic-oc-debug.ko
 mtk-ssc.ko
 mtk-ssc-dbg-v2.ko
+trace_mmstat.ko
 mtk-pwm.ko
 mtk_irtx_pwm.ko
 sspm_v3.ko
@@ -23,6 +25,7 @@ gpueb.ko
 mtk_gpu_hal.ko
 mtk_gpufreq_wrapper.ko
 mtk_gpu_power_throttling.ko
+mtk_cg_peak_power_throttling.ko
 mtk_gpufreq_mt6878.ko
 mtk_qos.ko
 mtk_gpu_qos.ko
@@ -31,6 +34,8 @@ mali_prot_alloc_mt6878_r44.ko
 mali_mgm_mt6878_r44.ko
 mali_kbase_mt6878_r44.ko
 nvmem-mt635x-efuse.ko
+mtk-btcvsd.ko
+mtk-scp-ultra.ko
 mddp.ko
 thermal_interface.ko
 soc_temp_lvts.ko
@@ -44,7 +49,10 @@ charger_cooling.ko
 backlight_cooling.ko
 connadp.ko
 wifi_cooling.ko
+mtk_jpeg.ko
+cpuqos_v3.ko
 scp.ko
+mtk-vow.ko
 mtk_cm_ipi.ko
 mtk_cm_mgr.ko
 mtk_cm_mgr_mt6878.ko
@@ -55,6 +63,7 @@ ccci_fsm_scp.ko
 connscp.ko
 mtk_ioctl_touch_boost.ko
 mtk_ioctl_powerhal.ko
+cpufreq_sugov_ext.ko
 hf_manager.ko
 mtk-composite.ko
 gz_trusty_mod.ko
@@ -75,7 +84,10 @@ c2k_usb.ko
 c2k_usb_f_via_atc.ko
 c2k_usb_f_via_ets.ko
 c2k_usb_f_via_modem.ko
+mtk_u_ether.ko
+mtk_usb_f_rndis.ko
 clk-disable-unused.ko
 mtk-pm-domain-disable-unused.ko
+mtk_perf_ioctl_magt.ko
 load_track.ko
 uload_ind.ko

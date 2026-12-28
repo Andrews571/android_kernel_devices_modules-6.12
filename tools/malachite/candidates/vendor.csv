@@ -6,7 +6,7 @@ Referência,Arquivo,Kernel original,Padrão,ISE,Dependentes pendentes,Dependênc
 5,spmi-mtk-mpu.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#1,vendor#1,,,drivers/spmi/BUILD.bazel,
 6,fhctl.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mcupm,drivers/clk/mediatek/BUILD.bazel,revisar dependências
 7,clk-dbg-mt6878.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#2,vendor#2,,,,
-8,mtk-vmm-notifier.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/misc/mediatek/vmm/BUILD.bazel,sem bloqueio por nome
+8,mtk-vmm-notifier.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#3,vendor#3,,,drivers/misc/mediatek/vmm/BUILD.bazel,
 9,cmdq-sec-drv.ko,6.1.115-android14-11-g15551c4b2ca8,,,6,,drivers/misc/mediatek/cmdq/mailbox/BUILD.bazel,sem bloqueio por nome
 10,mtk_hcp.ko,6.1.115-android14-11-g15551c4b2ca8,,,2,,,sem bloqueio por nome
 11,mtk-ipesys-me.ko,6.1.115-android14-11-g15551c4b2ca8,,,2,,,sem bloqueio por nome
@@ -16,36 +16,36 @@ Referência,Arquivo,Kernel original,Padrão,ISE,Dependentes pendentes,Dependênc
 15,mtk_aie.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,cmdq_sec_drv,,revisar dependências
 16,mtk_aie_debug_7sp_2.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_aie,,revisar dependências
 17,camera_dpe_isp7sp.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
-18,mtk-pmic-oc-debug.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#11,vendor#11,,,drivers/misc/mediatek/pmic_protect/BUILD.bazel,
-19,mtk-ssc.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#12,vendor#12,,,drivers/misc/mediatek/ssc/BUILD.bazel,
-20,mtk-ssc-dbg-v2.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#13,vendor#13,,,drivers/misc/mediatek/ssc/debug/v2/BUILD.bazel,
-21,trace_mmstat.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/misc/mediatek/mmstat/BUILD.bazel,sem bloqueio por nome
-22,ccmni.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#6,vendor#6,,,drivers/misc/mediatek/ccmni/BUILD.bazel,
-23,rps_perf.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#5,vendor#5,,,drivers/misc/mediatek/rps/BUILD.bazel,
-24,mtk-pwm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#14,vendor#14,,,drivers/misc/mediatek/pwm/BUILD.bazel,
-25,mtk_irtx_pwm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#15,vendor#15,,,drivers/misc/mediatek/irtx/BUILD.bazel,
-26,sspm_v3.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#16,vendor#16,,,drivers/misc/mediatek/sspm/v3/BUILD.bazel,
-27,mtk_battery_oc_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#17,vendor#17,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
-28,mtk_low_battery_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#18,vendor#18,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
-29,mtk_dynamic_loading_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#8,vendor#8,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
-30,mtk_bp_thl.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#19,vendor#19,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
-31,mtk_md_power_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#20,vendor#20,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
-32,mtk_cpu_power_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#21,vendor#21,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
-33,mtk_gpu_power_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#25,vendor#25,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
+18,mtk-pmic-oc-debug.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#12,vendor#12,,,drivers/misc/mediatek/pmic_protect/BUILD.bazel,
+19,mtk-ssc.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#13,vendor#13,,,drivers/misc/mediatek/ssc/BUILD.bazel,
+20,mtk-ssc-dbg-v2.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#14,vendor#14,,,drivers/misc/mediatek/ssc/debug/v2/BUILD.bazel,
+21,trace_mmstat.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#15,vendor#15,,,drivers/misc/mediatek/mmstat/BUILD.bazel,
+22,ccmni.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#7,vendor#7,,,drivers/misc/mediatek/ccmni/BUILD.bazel,
+23,rps_perf.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#6,vendor#6,,,drivers/misc/mediatek/rps/BUILD.bazel,
+24,mtk-pwm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#16,vendor#16,,,drivers/misc/mediatek/pwm/BUILD.bazel,
+25,mtk_irtx_pwm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#17,vendor#17,,,drivers/misc/mediatek/irtx/BUILD.bazel,
+26,sspm_v3.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#18,vendor#18,,,drivers/misc/mediatek/sspm/v3/BUILD.bazel,
+27,mtk_battery_oc_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#19,vendor#19,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
+28,mtk_low_battery_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#20,vendor#20,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
+29,mtk_dynamic_loading_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#9,vendor#9,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
+30,mtk_bp_thl.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#21,vendor#21,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
+31,mtk_md_power_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#22,vendor#22,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
+32,mtk_cpu_power_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#23,vendor#23,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
+33,mtk_gpu_power_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#27,vendor#27,,,drivers/misc/mediatek/power_throttling/BUILD.bazel,
 34,mtk_peak_power_budget.ko,6.1.115-android14-11-g15551c4b2ca8,,,3,,drivers/misc/mediatek/pbm/BUILD.bazel,sem bloqueio por nome
-35,mtk_pbm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#9,vendor#9,,,drivers/misc/mediatek/pbm/BUILD.bazel,
-36,mtk_cg_peak_power_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/misc/mediatek/cg_ppt/BUILD.bazel,sem bloqueio por nome
-37,mtk_mdpm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#7,vendor#7,,,drivers/misc/mediatek/mdpm/BUILD.bazel,
-38,gpueb.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#22,vendor#22,,,,
-39,mtk_gpu_hal.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#23,vendor#23,,,drivers/gpu/mediatek/hal/BUILD.bazel,
-40,mtk_gpufreq_wrapper.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#24,vendor#24,,,drivers/gpu/mediatek/gpufreq/v2/BUILD.bazel,
-41,mtk_gpufreq_mt6878.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#26,vendor#26,,,,
-42,ged.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#29,vendor#29,,,drivers/gpu/mediatek/ged/BUILD.bazel,
-43,mali_prot_alloc_mt6878_r44.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#30,vendor#30,,,,
-44,mali_mgm_mt6878_r44.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#31,vendor#31,,,,
-45,mali_kbase_mt6878_r44.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#32,vendor#32,,mtk_sec_heap tmem_ffa,,
+35,mtk_pbm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#10,vendor#10,,,drivers/misc/mediatek/pbm/BUILD.bazel,
+36,mtk_cg_peak_power_throttling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#28,vendor#28,,,drivers/misc/mediatek/cg_ppt/BUILD.bazel,
+37,mtk_mdpm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#8,vendor#8,,,drivers/misc/mediatek/mdpm/BUILD.bazel,
+38,gpueb.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#24,vendor#24,,,,
+39,mtk_gpu_hal.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#25,vendor#25,,,drivers/gpu/mediatek/hal/BUILD.bazel,
+40,mtk_gpufreq_wrapper.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#26,vendor#26,,,drivers/gpu/mediatek/gpufreq/v2/BUILD.bazel,
+41,mtk_gpufreq_mt6878.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#29,vendor#29,,,,
+42,ged.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#32,vendor#32,,,drivers/gpu/mediatek/ged/BUILD.bazel,
+43,mali_prot_alloc_mt6878_r44.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#33,vendor#33,,,,
+44,mali_mgm_mt6878_r44.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#34,vendor#34,,,,
+45,mali_kbase_mt6878_r44.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#35,vendor#35,,mtk_sec_heap tmem_ffa,,
 46,mali_dmabuf_test_mt6878_r44.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
-47,nvmem-mt635x-efuse.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#33,vendor#33,,,drivers/nvmem/BUILD.bazel,
+47,nvmem-mt635x-efuse.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#36,vendor#36,,,drivers/nvmem/BUILD.bazel,
 48,audio_ipi.ko,6.1.115-android14-11-g15551c4b2ca8,,,10,adsp mtk_scp_audiocommon,drivers/misc/mediatek/audio_ipi/BUILD.bazel,revisar dependências
 49,mtk-scp-audiocommon.ko,6.1.115-android14-11-g15551c4b2ca8,,,11,adsp,sound/soc/mediatek/audio_scp/BUILD.bazel,revisar dependências
 50,usb_offload.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,adsp audio_ipi snd_soc_mtk_common,drivers/misc/mediatek/usb/usb_offload/BUILD.bazel,revisar dependências
@@ -56,54 +56,54 @@ Referência,Arquivo,Kernel original,Padrão,ISE,Dependentes pendentes,Dependênc
 55,snd-soc-sipa-tuning.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
 56,mtk-sp-spk-amp.ko,6.1.115-android14-11-g15551c4b2ca8,,,4,audio_ipi snd_soc_audiodsp_common,sound/soc/mediatek/common/BUILD.bazel,revisar dependências
 57,elliptic-ultrasound.ko,6.1.115-android14-11-g15551c4b2ca8,,,2,,,sem bloqueio por nome
-58,mtk-btcvsd.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,sound/soc/mediatek/common/BUILD.bazel,sem bloqueio por nome
-59,snd-soc-mtk-common.ko,6.1.115-android14-11-g15551c4b2ca8,,,3,adsp audio_ipi mtk_scp_ultra snd_soc_audiodsp_common,sound/soc/mediatek/common/BUILD.bazel,revisar dependências
+58,mtk-btcvsd.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#37,vendor#37,,,sound/soc/mediatek/common/BUILD.bazel,
+59,snd-soc-mtk-common.ko,6.1.115-android14-11-g15551c4b2ca8,,,3,adsp audio_ipi snd_soc_audiodsp_common,sound/soc/mediatek/common/BUILD.bazel,revisar dependências
 60,snd-soc-mt6878-afe.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,elliptic_ultrasound mtk_peak_power_budget snd_soc_audiodsp_common snd_soc_mtk_common snd_soc_mtk_scp_ultra,,revisar dependências
 61,snd-soc-mt6369.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,mt6369_accdet,sound/soc/codecs/BUILD.bazel,revisar dependências
 62,snd-soc-audiodsp-common.ko,6.1.115-android14-11-g15551c4b2ca8,,,9,adsp audio_ipi,sound/soc/mediatek/audio_dsp/BUILD.bazel,revisar dependências
-63,mtk-scp-ultra.ko,6.1.115-android14-11-g15551c4b2ca8,,,5,,sound/soc/mediatek/ultrasound/ultra_common/BUILD.bazel,sem bloqueio por nome
-64,snd-soc-mtk-scp-ultra.ko,6.1.115-android14-11-g15551c4b2ca8,,,2,mtk_scp_ultra,sound/soc/mediatek/ultrasound/ultra_scp/BUILD.bazel,revisar dependências
+63,mtk-scp-ultra.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#38,vendor#38,,,sound/soc/mediatek/ultrasound/ultra_common/BUILD.bazel,
+64,snd-soc-mtk-scp-ultra.ko,6.1.115-android14-11-g15551c4b2ca8,,,2,,sound/soc/mediatek/ultrasound/ultra_scp/BUILD.bazel,sem bloqueio por nome
 65,mtk-soc-offload-common.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,audio_ipi snd_soc_audiodsp_common,sound/soc/mediatek/audio_dsp/BUILD.bazel,revisar dependências
 66,mt6878-mt6369.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mt6369_accdet mtk_sp_spk_amp snd_soc_mt6369 snd_soc_mt6878_afe snd_soc_sipa,,revisar dependências
-67,mddp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#34,vendor#34,,,drivers/misc/mediatek/mddp/BUILD.bazel,
-68,soc_temp_lvts.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#36,vendor#36,,,drivers/thermal/mediatek/BUILD.bazel,
-69,pmic_temp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#37,vendor#37,,,drivers/thermal/mediatek/BUILD.bazel,
-70,thermal-generic-adc.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#38,vendor#38,,,,
-71,thermal_trace.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#39,vendor#39,,,drivers/thermal/mediatek/BUILD.bazel,
-72,board_temp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#40,vendor#40,,,drivers/thermal/mediatek/BUILD.bazel,
-73,vtskin_temp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#41,vendor#41,,,drivers/thermal/mediatek/BUILD.bazel,
-74,md_cooling_all.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#42,vendor#42,,,drivers/thermal/mediatek/BUILD.bazel,
-75,charger_cooling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#43,vendor#43,,,drivers/thermal/mediatek/BUILD.bazel,
-76,backlight_cooling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#44,vendor#44,,,drivers/thermal/mediatek/BUILD.bazel,
-77,thermal_interface.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#35,vendor#35,,,drivers/thermal/mediatek/BUILD.bazel,
+67,mddp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#39,vendor#39,,,drivers/misc/mediatek/mddp/BUILD.bazel,
+68,soc_temp_lvts.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#41,vendor#41,,,drivers/thermal/mediatek/BUILD.bazel,
+69,pmic_temp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#42,vendor#42,,,drivers/thermal/mediatek/BUILD.bazel,
+70,thermal-generic-adc.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#43,vendor#43,,,,
+71,thermal_trace.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#44,vendor#44,,,drivers/thermal/mediatek/BUILD.bazel,
+72,board_temp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#45,vendor#45,,,drivers/thermal/mediatek/BUILD.bazel,
+73,vtskin_temp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#46,vendor#46,,,drivers/thermal/mediatek/BUILD.bazel,
+74,md_cooling_all.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#47,vendor#47,,,drivers/thermal/mediatek/BUILD.bazel,
+75,charger_cooling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#48,vendor#48,,,drivers/thermal/mediatek/BUILD.bazel,
+76,backlight_cooling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#49,vendor#49,,,drivers/thermal/mediatek/BUILD.bazel,
+77,thermal_interface.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#40,vendor#40,,,drivers/thermal/mediatek/BUILD.bazel,
 78,mi_thermal_interface.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
-79,wifi_cooling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#46,vendor#46,,,drivers/thermal/mediatek/BUILD.bazel,
-80,mtk_gpu_qos.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#28,vendor#28,,,drivers/gpu/mediatek/gpu_bm/BUILD.bazel,
+79,wifi_cooling.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#51,vendor#51,,,drivers/thermal/mediatek/BUILD.bazel,
+80,mtk_gpu_qos.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#31,vendor#31,,,drivers/gpu/mediatek/gpu_bm/BUILD.bazel,
 81,mt6369-accdet.ko,6.1.115-android14-11-g15551c4b2ca8,,,3,,sound/soc/codecs/BUILD.bazel,sem bloqueio por nome
-82,cpudvfs.ko,6.1.115-android14-11-g15551c4b2ca8,,,15,cpufreq_sugov_ext,drivers/misc/mediatek/cpufreq_lite/BUILD.bazel,revisar dependências
+82,cpudvfs.ko,6.1.115-android14-11-g15551c4b2ca8,,,15,,drivers/misc/mediatek/cpufreq_lite/BUILD.bazel,sem bloqueio por nome
 83,vcp.ko,6.1.115-android14-11-g15551c4b2ca8,,,3,,drivers/misc/mediatek/vcp/rv/BUILD.bazel,sem bloqueio por nome
 84,mtk-vcu.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_vcodec_common vcp,drivers/media/platform/mtk-vcu/BUILD.bazel,revisar dependências
-85,mtk_jpeg.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/media/platform/mtk-jpeg/BUILD.bazel,sem bloqueio por nome
+85,mtk_jpeg.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#52,vendor#52,,,drivers/media/platform/mtk-jpeg/BUILD.bazel,
 86,mtk-vcodec-common.ko,6.1.115-android14-11-g15551c4b2ca8,,,3,scheduler,drivers/media/platform/mtk-vcodec/BUILD.bazel,revisar dependências
 87,mtk-vcodec-dec-v1.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_vcodec_common vcp,,revisar dependências
 88,mtk-vcodec-enc-v1.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_vcodec_common vcp,,revisar dependências
-89,cpuqos_v3.ko,6.1.115-android14-11-g15551c4b2ca8,,,14,,drivers/misc/mediatek/cache-auditor/BUILD.bazel,sem bloqueio por nome
+89,cpuqos_v3.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#53,vendor#53,,,drivers/misc/mediatek/cache-auditor/BUILD.bazel,
 90,mtk_ccuv.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
 91,mtk-vmm-isp71-regulator.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_ccu mtk_ccu_mssv,drivers/regulator/BUILD.bazel,revisar dependências
 92,mtk_rpmsg_mbox.ko,6.1.115-android14-11-g15551c4b2ca8,ramdisk#62,ramdisk#62,,,drivers/rpmsg/BUILD.bazel,
 93,mtk-mbox.ko,6.1.115-android14-11-g15551c4b2ca8,ramdisk#61,ramdisk#61,,,drivers/soc/mediatek/BUILD.bazel,
 94,mtk_tinysys_ipi.ko,6.1.115-android14-11-g15551c4b2ca8,ramdisk#63,ramdisk#63,,,drivers/soc/mediatek/BUILD.bazel,
-95,scp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#47,vendor#47,,,drivers/misc/mediatek/scp/rv/BUILD.bazel,
-96,mtk-vow.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,,drivers/misc/mediatek/vow/ver02/BUILD.bazel,sem bloqueio por nome
-97,mtk-scp-vow.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_vow,sound/soc/mediatek/vow/BUILD.bazel,revisar dependências
+95,scp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#54,vendor#54,,,drivers/misc/mediatek/scp/rv/BUILD.bazel,
+96,mtk-vow.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#55,vendor#55,,,drivers/misc/mediatek/vow/ver02/BUILD.bazel,
+97,mtk-scp-vow.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,sound/soc/mediatek/vow/BUILD.bazel,sem bloqueio por nome
 98,mcupm.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,,,sem bloqueio por nome
 99,mtk_ccd_remoteproc.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,ccd_rpmsg,,revisar dependências
 100,ccd_rpmsg.ko,6.1.115-android14-11-g15551c4b2ca8,,,2,,,sem bloqueio por nome
-101,mtk_cm_ipi.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#48,vendor#48,,,drivers/misc/mediatek/cm_mgr/BUILD.bazel,
-102,mtk_cm_mgr.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#49,vendor#49,,,drivers/misc/mediatek/cm_mgr/BUILD.bazel,
-103,mtk_cm_mgr_mt6878.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#50,vendor#50,,,drivers/misc/mediatek/cm_mgr/BUILD.bazel,
-104,mtk_perf_ioctl.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#51,vendor#51,,,drivers/misc/mediatek/performance/BUILD.bazel,
-105,mtk_fpsgo.ko,6.1.115-android14-11-g15551c4b2ca8,,,3,cpufreq_sugov_ext mtk_perf_ioctl_magt powerhal_cpu_ctrl scheduler,,revisar dependências
+101,mtk_cm_ipi.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#56,vendor#56,,,drivers/misc/mediatek/cm_mgr/BUILD.bazel,
+102,mtk_cm_mgr.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#57,vendor#57,,,drivers/misc/mediatek/cm_mgr/BUILD.bazel,
+103,mtk_cm_mgr_mt6878.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#58,vendor#58,,,drivers/misc/mediatek/cm_mgr/BUILD.bazel,
+104,mtk_perf_ioctl.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#59,vendor#59,,,drivers/misc/mediatek/performance/BUILD.bazel,
+105,mtk_fpsgo.ko,6.1.115-android14-11-g15551c4b2ca8,,,3,powerhal_cpu_ctrl scheduler,,revisar dependências
 106,fpsgo.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_fpsgo,,revisar dependências
 107,frs.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_fpsgo,drivers/misc/mediatek/performance/BUILD.bazel,revisar dependências
 108,mtk-cam-isp7sp.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,ccd_rpmsg mtk_ccu_mssv mtk_sec_heap,,revisar dependências
@@ -114,14 +114,14 @@ Referência,Arquivo,Kernel original,Padrão,ISE,Dependentes pendentes,Dependênc
 113,mtk-swpm-dbg-common-v1.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,mtk_swpm,drivers/misc/mediatek/swpm/modules/debug/v1/BUILD.bazel,revisar dependências
 114,mtk-swpm-dbg-v6878.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_swpm mtk_swpm_dbg_common_v1,,revisar dependências
 115,mtk-swpm-cpu-dbg-v6878.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_swpm,,revisar dependências
-116,ccci_auxadc.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#4,vendor#4,,,drivers/misc/mediatek/eccci/BUILD.bazel,
-117,ccci_ccif.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#52,vendor#52,,,drivers/misc/mediatek/eccci/hif/BUILD.bazel,
-118,ccci_dpmaif.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#53,vendor#53,,,drivers/misc/mediatek/eccci/hif/BUILD.bazel,
-119,ccci_fsm_scp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#54,vendor#54,,,drivers/misc/mediatek/eccci/fsm/BUILD.bazel,
-120,ccci_md_all.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#10,vendor#10,,,drivers/misc/mediatek/eccci/BUILD.bazel,
-121,ccci_util_lib.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#3,vendor#3,,,drivers/misc/mediatek/ccci_util/BUILD.bazel,
-122,connadp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#45,vendor#45,,,drivers/misc/mediatek/connectivity/BUILD.bazel,
-123,connscp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#55,vendor#55,,,drivers/misc/mediatek/conn_scp/BUILD.bazel,
+116,ccci_auxadc.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#5,vendor#5,,,drivers/misc/mediatek/eccci/BUILD.bazel,
+117,ccci_ccif.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#60,vendor#60,,,drivers/misc/mediatek/eccci/hif/BUILD.bazel,
+118,ccci_dpmaif.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#61,vendor#61,,,drivers/misc/mediatek/eccci/hif/BUILD.bazel,
+119,ccci_fsm_scp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#62,vendor#62,,,drivers/misc/mediatek/eccci/fsm/BUILD.bazel,
+120,ccci_md_all.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#11,vendor#11,,,drivers/misc/mediatek/eccci/BUILD.bazel,
+121,ccci_util_lib.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#4,vendor#4,,,drivers/misc/mediatek/ccci_util/BUILD.bazel,
+122,connadp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#50,vendor#50,,,drivers/misc/mediatek/connectivity/BUILD.bazel,
+123,connscp.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#63,vendor#63,,,drivers/misc/mediatek/conn_scp/BUILD.bazel,
 124,connfem.ko,6.1.115-android14-11-g15551c4b2ca8,,,2,,,sem bloqueio por nome
 125,conninfra.ko,6.1.115-android14-11-g15551c4b2ca8,,,4,,,sem bloqueio por nome
 126,wmt_chrdev_wifi_connac2.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,,,sem bloqueio por nome
@@ -134,66 +134,66 @@ Referência,Arquivo,Kernel original,Padrão,ISE,Dependentes pendentes,Dependênc
 133,gps_drv_dl_v051.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,conninfra,,revisar dependências
 134,gps_pwr.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
 135,gps_scp.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
-136,mtk_qos.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#27,vendor#27,,,drivers/misc/mediatek/qos/BUILD.bazel,
+136,mtk_qos.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#30,vendor#30,,,drivers/misc/mediatek/qos/BUILD.bazel,
 137,powerhal_cpu_ctrl.ko,6.1.115-android14-11-g15551c4b2ca8,,,14,cpudvfs,drivers/misc/mediatek/performance/powerhal_cpu_ctrl/BUILD.bazel,revisar dependências
 138,touch_boost.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,powerhal_cpu_ctrl scheduler,drivers/misc/mediatek/performance/touch_boost/BUILD.bazel,revisar dependências
-139,mtk_ioctl_touch_boost.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#56,vendor#56,,,drivers/misc/mediatek/performance/BUILD.bazel,
-140,mtk_ioctl_powerhal.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#57,vendor#57,,,drivers/misc/mediatek/performance/BUILD.bazel,
-141,cpufreq_sugov_ext.ko,6.1.115-android14-11-g15551c4b2ca8,,,17,metis,drivers/misc/mediatek/sched/BUILD.bazel,revisar dependências
-142,scheduler.ko,6.1.115-android14-11-g15551c4b2ca8,,,13,cpufreq_sugov_ext cpuqos_v3 metis mi_schedule powerhal_cpu_ctrl,drivers/misc/mediatek/sched/BUILD.bazel,revisar dependências
-143,hf_manager.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#58,vendor#58,,,drivers/misc/mediatek/sensor/2.0/core/BUILD.bazel,
+139,mtk_ioctl_touch_boost.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#64,vendor#64,,,drivers/misc/mediatek/performance/BUILD.bazel,
+140,mtk_ioctl_powerhal.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#65,vendor#65,,,drivers/misc/mediatek/performance/BUILD.bazel,
+141,cpufreq_sugov_ext.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#66,vendor#66,,metis,drivers/misc/mediatek/sched/BUILD.bazel,
+142,scheduler.ko,6.1.115-android14-11-g15551c4b2ca8,,,13,metis mi_schedule powerhal_cpu_ctrl,drivers/misc/mediatek/sched/BUILD.bazel,revisar dependências
+143,hf_manager.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#67,vendor#67,,,drivers/misc/mediatek/sensor/2.0/core/BUILD.bazel,
 144,sensorhub.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/misc/mediatek/sensor/2.0/sensorhub/BUILD.bazel,sem bloqueio por nome
-145,mtk-composite.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#59,vendor#59,,,drivers/misc/mediatek/flashlight/BUILD.bazel,
+145,mtk-composite.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#68,vendor#68,,,drivers/misc/mediatek/flashlight/BUILD.bazel,
 146,lm3644.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,flashlight,drivers/misc/mediatek/flashlight/v4l2/BUILD.bazel,revisar dependências
 147,flashlights-led191.ko,6.1.167-android14-11-g498f91c17b08-dirty,,,0,flashlight,,versão de origem divergente / revisar dependências
 148,flashlight.ko,6.1.115-android14-11-g15551c4b2ca8,,,2,,drivers/misc/mediatek/flashlight/BUILD.bazel,sem bloqueio por nome
-149,gz_trusty_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#60,vendor#60,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
-150,gz_ipc_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#61,vendor#61,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
-151,gz_irq_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#62,vendor#62,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
-152,gz_virtio_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#63,vendor#63,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
-153,gz_tz_system.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#64,vendor#64,,,drivers/misc/mediatek/geniezone/BUILD.bazel,
+149,gz_trusty_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#69,vendor#69,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
+150,gz_ipc_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#70,vendor#70,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
+151,gz_irq_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#71,vendor#71,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
+152,gz_virtio_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#72,vendor#72,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
+153,gz_tz_system.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#73,vendor#73,,,drivers/misc/mediatek/geniezone/BUILD.bazel,
 154,gz_main_mod.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,ffa_v10 mtk_sec_heap tmem_ffa,drivers/misc/mediatek/geniezone/BUILD.bazel,revisar dependências
-155,gz_log_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#65,vendor#65,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
+155,gz_log_mod.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#74,vendor#74,,,drivers/misc/mediatek/geniezone/gz-trusty/BUILD.bazel,
 156,tmem_ffa.ko,6.1.115-android14-11-g15551c4b2ca8,,,8,ffa_v10,drivers/misc/mediatek/trusted_mem/BUILD.bazel,revisar dependências
-157,camera_af_media.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#66,vendor#66,,,drivers/misc/mediatek/lens/vcm/v4l2/media/BUILD.bazel,
-158,main_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#67,vendor#67,,,drivers/misc/mediatek/lens/vcm/v4l2/main_vcm/BUILD.bazel,
-159,main2_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#68,vendor#68,,,drivers/misc/mediatek/lens/vcm/v4l2/main2_vcm/BUILD.bazel,
-160,main3_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#69,vendor#69,,,drivers/misc/mediatek/lens/vcm/v4l2/main3_vcm/BUILD.bazel,
-161,main4_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#70,vendor#70,,,drivers/misc/mediatek/lens/vcm/v4l2/main4_vcm/BUILD.bazel,
+157,camera_af_media.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#75,vendor#75,,,drivers/misc/mediatek/lens/vcm/v4l2/media/BUILD.bazel,
+158,main_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#76,vendor#76,,,drivers/misc/mediatek/lens/vcm/v4l2/main_vcm/BUILD.bazel,
+159,main2_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#77,vendor#77,,,drivers/misc/mediatek/lens/vcm/v4l2/main2_vcm/BUILD.bazel,
+160,main3_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#78,vendor#78,,,drivers/misc/mediatek/lens/vcm/v4l2/main3_vcm/BUILD.bazel,
+161,main4_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#79,vendor#79,,,drivers/misc/mediatek/lens/vcm/v4l2/main4_vcm/BUILD.bazel,
 162,dw9781c.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/misc/mediatek/lens/ois/dw9781c/BUILD.bazel,sem bloqueio por nome
-163,sub_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#71,vendor#71,,,drivers/misc/mediatek/lens/vcm/v4l2/sub_vcm/BUILD.bazel,
+163,sub_vcm.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#80,vendor#80,,,drivers/misc/mediatek/lens/vcm/v4l2/sub_vcm/BUILD.bazel,
 164,pda_drv_mt6878.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/misc/mediatek/cameraisp/pda/BUILD.bazel,sem bloqueio por nome
 165,mtk_sec_heap.ko,6.1.115-android14-11-g15551c4b2ca8,,,7,tmem_ffa,drivers/dma-buf/heaps/BUILD.bazel,revisar dependências
 166,mtk_heap_debug.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_sec_heap,drivers/dma-buf/heaps/BUILD.bazel,revisar dependências
 167,sapu.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_sec_heap,drivers/misc/mediatek/apusys/sapu/BUILD.bazel,revisar dependências
 168,iommu_test.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/misc/mediatek/iommu/BUILD.bazel,sem bloqueio por nome
 169,t-base-tui.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_sec_heap tmem_ffa tui_common,drivers/tee/gud/700/TlcTui/BUILD.bazel,revisar dependências
-170,atf_logger.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#72,vendor#72,,,drivers/misc/mediatek/atf/BUILD.bazel,
-171,mtk_core_ctl.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,cpufreq_sugov_ext metis scheduler,drivers/misc/mediatek/sched/BUILD.bazel,revisar dependências
-172,mtk-dvfsrc-start.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#73,vendor#73,,,drivers/soc/mediatek/BUILD.bazel,
+170,atf_logger.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#81,vendor#81,,,drivers/misc/mediatek/atf/BUILD.bazel,
+171,mtk_core_ctl.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,metis scheduler,drivers/misc/mediatek/sched/BUILD.bazel,revisar dependências
+172,mtk-dvfsrc-start.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#82,vendor#82,,,drivers/soc/mediatek/BUILD.bazel,
 173,bt_drv_6878.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,connfem conninfra,,revisar dependências
 174,bluetooth.ko,6.1.115-android14-11-g15551c4b2ca8,system#32,system#32,,,,verificar proprietário no sistema
-175,c2k_usb.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#74,vendor#74,,,drivers/misc/mediatek/usb/c2k_usb/BUILD.bazel,
-176,c2k_usb_f_via_atc.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#75,vendor#75,,,drivers/misc/mediatek/usb/c2k_usb/BUILD.bazel,
-177,c2k_usb_f_via_ets.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#76,vendor#76,,,drivers/misc/mediatek/usb/c2k_usb/BUILD.bazel,
-178,c2k_usb_f_via_modem.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#77,vendor#77,,,drivers/misc/mediatek/usb/c2k_usb/BUILD.bazel,
-179,mtk_u_ether.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,,drivers/misc/mediatek/usb/usb_rndis/BUILD.bazel,sem bloqueio por nome
-180,mtk_usb_f_rndis.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_u_ether,drivers/misc/mediatek/usb/usb_rndis/BUILD.bazel,revisar dependências
-181,clk-disable-unused.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#78,vendor#78,,,drivers/clk/mediatek/BUILD.bazel,
-182,mtk-pm-domain-disable-unused.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#79,vendor#79,,,drivers/soc/mediatek/BUILD.bazel,
+175,c2k_usb.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#83,vendor#83,,,drivers/misc/mediatek/usb/c2k_usb/BUILD.bazel,
+176,c2k_usb_f_via_atc.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#84,vendor#84,,,drivers/misc/mediatek/usb/c2k_usb/BUILD.bazel,
+177,c2k_usb_f_via_ets.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#85,vendor#85,,,drivers/misc/mediatek/usb/c2k_usb/BUILD.bazel,
+178,c2k_usb_f_via_modem.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#86,vendor#86,,,drivers/misc/mediatek/usb/c2k_usb/BUILD.bazel,
+179,mtk_u_ether.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#87,vendor#87,,,drivers/misc/mediatek/usb/usb_rndis/BUILD.bazel,
+180,mtk_usb_f_rndis.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#88,vendor#88,,,drivers/misc/mediatek/usb/usb_rndis/BUILD.bazel,
+181,clk-disable-unused.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#89,vendor#89,,,drivers/clk/mediatek/BUILD.bazel,
+182,mtk-pm-domain-disable-unused.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#90,vendor#90,,,drivers/soc/mediatek/BUILD.bazel,
 183,hbt.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
 184,apu_top.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,,drivers/misc/mediatek/apusys/power/BUILD.bazel,sem bloqueio por nome
 185,apusys.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,apu_top mtk_peak_power_budget,drivers/misc/mediatek/apusys/BUILD.bazel,revisar dependências
 186,widevine_driver.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,mtk_sec_heap,drivers/misc/mediatek/widevine_drm/BUILD.bazel,revisar dependências
-187,task_turbo.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,cpufreq_sugov_ext metis scheduler,drivers/misc/mediatek/task_turbo/BUILD.bazel,revisar dependências
-188,mtk_perf_common.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,cpufreq_sugov_ext,drivers/misc/mediatek/perf_common/BUILD.bazel,revisar dependências
+187,task_turbo.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,metis scheduler,drivers/misc/mediatek/task_turbo/BUILD.bazel,revisar dependências
+188,mtk_perf_common.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/misc/mediatek/perf_common/BUILD.bazel,sem bloqueio por nome
 189,mtk_disp_sec.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,cmdq_sec_drv mtk_sec_heap,drivers/gpu/drm/mediatek/mediatek_v2/BUILD.bazel,revisar dependências
-190,mtk_perf_ioctl_magt.ko,6.1.115-android14-11-g15551c4b2ca8,,,4,,drivers/misc/mediatek/performance/BUILD.bazel,sem bloqueio por nome
+190,mtk_perf_ioctl_magt.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#91,vendor#91,,,drivers/misc/mediatek/performance/BUILD.bazel,
 191,mtk-mmdvfs-v3-start.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
-192,uload_ind.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#81,vendor#81,,,drivers/misc/mediatek/performance/BUILD.bazel,
-193,load_track.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#80,vendor#80,,,drivers/misc/mediatek/performance/BUILD.bazel,
+192,uload_ind.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#93,vendor#93,,,drivers/misc/mediatek/performance/BUILD.bazel,
+193,load_track.ko,6.1.115-android14-11-g15551c4b2ca8,vendor#92,vendor#92,,,drivers/misc/mediatek/performance/BUILD.bazel,
 194,sec.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,drivers/misc/mediatek/masp/BUILD.bazel,sem bloqueio por nome
-195,mtk_c2ps.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,c2ps_perf_ioctl cpufreq_sugov_ext scheduler,,revisar dependências
+195,mtk_c2ps.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,c2ps_perf_ioctl scheduler,,revisar dependências
 196,tms_device_modules.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
 197,nxp_i2c.ko,6.1.115-android14-11-g15551c4b2ca8,,,1,,,sem bloqueio por nome
 198,p73.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,nxp_i2c,,revisar dependências
@@ -205,5 +205,5 @@ Referência,Arquivo,Kernel original,Padrão,ISE,Dependentes pendentes,Dependênc
 204,xiaomi_wifi_gpio.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
 205,lb.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
 206,mi_sw_sync.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
-207,migt.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,cpufreq_sugov_ext metis mi_schedule mtk_core_ctl scheduler,,revisar dependências
+207,migt.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,metis mi_schedule mtk_core_ctl scheduler,,revisar dependências
 208,perf_helper.ko,6.1.115-android14-11-g15551c4b2ca8,,,0,,,sem bloqueio por nome
