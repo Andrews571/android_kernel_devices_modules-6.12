@@ -27,7 +27,8 @@ ccci_ccif-y := eccci/hif/ccci_hif_ccif.o eccci/hif/ccci_ringbuf.o
 ccci_dpmaif-y := eccci/hif/ccci_dpmaif_bat.o eccci/hif/ccci_dpmaif_com.o eccci/hif/ccci_dpmaif_debug.o eccci/hif/ccci_dpmaif_drv_com.o eccci/hif/ccci_dpmaif_drv_v1.o eccci/hif/ccci_dpmaif_drv_v2.o eccci/hif/ccci_dpmaif_drv_v3.o eccci/hif/ccci_dpmaif_page_pool.o eccci/hif/ccci_dpmaif_resv_mem.o eccci/hif/ccci_dpmaif_v1_6789.o eccci/hif/md_spd_dvfs_fn.o eccci/hif/md_spd_dvfs_method.o eccci/hif/net_pool.o eccci/hif/net_speed.o
 EOF
 cat >> "$out/Kbuild" <<'EOF'
-$(foreach unit,$(ccci_md_all-y) $(ccci_ccif-y) $(ccci_dpmaif-y),$(eval CFLAGS_$(unit) += -DCCCI_KMODULE_ENABLE))
+# AUXADC also owns a module-local ccci_debug_enable, as in eccci/BUILD.bazel.
+$(foreach unit,$(ccci_auxadc-y) $(ccci_md_all-y) $(ccci_ccif-y) $(ccci_dpmaif-y),$(eval CFLAGS_$(unit) += -DCCCI_KMODULE_ENABLE))
 $(foreach unit,$(ccci_dpmaif-y),$(eval CFLAGS_$(unit) += -DRX_PAGE_POOL))
 EOF
 cfg=arch/arm64/configs/mgk_64_k612_defconfig
