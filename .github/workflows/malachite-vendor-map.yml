@@ -6,6 +6,8 @@ on:
       - .github/workflows/malachite-vendor-map.yml
       - tools/malachite/vendor-map.py
       - tools/malachite/vendor-reference.json
+      - 'tools/malachite/candidates/**'
+      - tools/malachite/modules.load.system.6.12
 permissions:
   contents: read
 jobs:
@@ -32,5 +34,5 @@ jobs:
           if test -e tools/malachite/vendor-reference.json; then
             sed -n 's/^Reference module //p' /tmp/vendor-scan | jq -cs . > /tmp/actual
             jq -c . tools/malachite/vendor-reference.json | cmp /tmp/actual -
-            python3 tools/malachite/vendor-map.py report
+            python3 tools/malachite/vendor-map.py check
           fi

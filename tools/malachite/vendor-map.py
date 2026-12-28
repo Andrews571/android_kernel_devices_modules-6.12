@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0
 """Read pinned reference ELF metadata. No driver installation or execution."""
+import csv
+import io
 import json
 from pathlib import Path
 import re
@@ -55,7 +57,10 @@ def source_targets(root):
     for path in sorted(root.rglob("BUILD.bazel")):
         data = path.read_text(errors="replace")
         for body in re.split(r"(?m)^\s*define_mgk_ddk_ko\s*\(", data)[1:]:
-            match = re.search(r'(?m)^\s*name\s*=\s*"([\w.+-]+)"\s*,', body.split("\n)")[0])
+            stanza = body.split("\n)")[0]
+            match = re.search(r'(?m)^\s*out\s*=\s*"([\w.+-]+\.ko)"\s*,', stanza)
+            if not match and not re.search(r'(?m)^\s*out\s*=', stanza):
+                match = re.search(r'(?m)^\s*name\s*=\s*"([\w.+-]+)"\s*,', stanza)
             if match:
                 targets.setdefault(key(match[1]), []).append(str(path.relative_to(root)))
     return targets
@@ -106,7 +111,7 @@ def report(rows, base=HERE):
     for n in missing:
         flat[n] = blockers(n)
     ranking = {n: sum(n in others for others in flat.values()) for n in missing}
-    print("Names outside both complete normal-boot inventories", len(missing))
+    print("Names not covered in both normal-boot candidates", len(missing))
     for n in sorted(ranking, key=lambda x: (-ranking[x], x))[:15]:
         print("Reference dependents", n, ranking[n], "missing chain", *sorted(flat[n]))
     print("Unmatched with literal DDK targets",
@@ -123,10 +128,54 @@ def report(rows, base=HERE):
     return flat, ranking
 
 
+def matrix(rows, base=HERE):
+    """Generate a deterministic reference-to-candidate table, never a load list."""
+    flat, ranking = report(rows, base)
+    profiles = []
+    for profile in ("standard", "ISE"):
+        folder = base / "candidates" / profile
+        parts = {"ramdisk": folder / "modules.load.vendor_ramdisk",
+                 "vendor": folder / "modules.load.vendor",
+                 "system": base / "modules.load.system.6.12"}
+        mapping = {}
+        for part, path in parts.items():
+            for index, module in enumerate(read_list(path), 1):
+                mapping.setdefault(key(module), []).append(f"{part}#{index}")
+        profiles.append(mapping)
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(["Referência", "Arquivo", "Kernel original", "Padrão", "ISE",
+                     "Dependentes pendentes", "Dependências ausentes diretas",
+                     "Alvos literais no código", "Revisão"])
+    for index, (entry, name, deps, release, targets) in enumerate(rows, 1):
+        n = key(entry)
+        where = [" ".join(p.get(n, ())) for p in profiles]
+        flags = []
+        if n != key(name):
+            flags.append("nome interno divergente")
+        if release != "6.1.115-android14-11-g15551c4b2ca8":
+            flags.append("versão de origem divergente")
+        if any("system#" in place for place in where):
+            flags.append("verificar proprietário no sistema")
+        if n in flat:
+            flags.append("revisar dependências" if flat[n] else "sem bloqueio por nome")
+        writer.writerow([index, entry, release, *where, ranking.get(n, ""),
+                         " ".join(d for d in deps if any(d not in p for p in profiles)),
+                         " ".join(targets), " / ".join(flags)])
+    return buf.getvalue()
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "scan":
         scan(Path(sys.argv[2]), Path.cwd())
     elif sys.argv[1] == "report":
         report(json.loads((HERE / "vendor-reference.json").read_text()))
+    elif sys.argv[1] in ("matrix", "check"):
+        contents = matrix(json.loads((HERE / "vendor-reference.json").read_text()))
+        table = HERE / "candidates" / "vendor.csv"
+        if sys.argv[1] == "matrix":
+            table.write_text(contents, encoding="utf-8")
+        elif table.read_text(encoding="utf-8") != contents:
+            raise ValueError("vendor.csv differs from the audited inventories")
     else:
-        raise SystemExit("use scan PATH or report")
+        raise SystemExit("use scan PATH, report, matrix or check")
