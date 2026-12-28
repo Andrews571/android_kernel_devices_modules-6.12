@@ -549,3 +549,58 @@ for key, value in [
         continue
     raise AssertionError(f"invalid UART property accepted: {key}")
 print("UART: verified 3 ports, 6 DMA channels and disabled hub on both boards")
+
+
+def check_mmqos(props):
+    node, emi = "/interconnect", "/soc/dvfsrc@1c00f000"
+    targets = {"mediatek,mt6878-mmqos": [node], "mediatek,mt6878-dvfsrc": [emi]}
+    if active_nodes(props, targets) != targets:
+        raise ValueError("missing active MMQoS or DVFSRC provider")
+
+    def handle(path):
+        value = props.get((path, "phandle"))
+        if not value or len(value) != 4 or value in (bytes(4), b"\xff" * 4):
+            raise ValueError(f"bad phandle for {path}")
+        return value
+
+    one = struct.pack(">I", 1)
+    if props[emi, "#interconnect-cells"] != one or props[node, "#mtk-interconnect-cells"] != one:
+        raise ValueError("unexpected interconnect geometry")
+    # Resolve each provider in its own DTB. Phandle numbering can change.
+    links = b"".join(handle(emi) + struct.pack(">I", port) for port in (8, 0, 26, 25))
+    expected = {
+        "interconnects": links,
+        "interconnect-names": b"icc-bw\0icc-hrt-bw\0",
+        "mediatek,commons-supply": handle("/smi-disp-comm@1e801000"),
+        "clock-names": b"mm\0",
+        "clocks": handle("/syscon@10000000") + struct.pack(">I", 5),
+        "mmqos-state": struct.pack(">I", 0xc8d),
+    }
+    for name, value in expected.items():
+        if props[node, name] != value:
+            raise ValueError(f"unexpected MMQoS {name}")
+    larbs = props[node, "mediatek,larbs-supply"]
+    if len(larbs) != 21 * 4:
+        raise ValueError("unexpected SMI larb count")
+    paths = {v: p for (p, k), v in props.items() if k == "phandle"}
+    routes = tuple(paths.get(larbs[i:i+4], "") for i in range(0, len(larbs), 4))
+    if len(set(routes)) != 21 or any(not p.startswith("/smi-larb") or
+            props.get((p, "status"), b"okay\0") not in (b"okay\0", b"ok\0") for p in routes):
+        raise ValueError("invalid or disabled SMI larb")
+    return routes
+
+
+if check_mmqos(old) != check_mmqos(board):
+    raise ValueError("MMQoS SMI routes changed")
+for name, value in [
+    ("interconnect-names", b"icc-hrt-bw\0icc-bw\0"),
+    ("interconnects", bytes(32)),
+    ("mediatek,larbs-supply", board["/interconnect", "mediatek,larbs-supply"][:4] * 21),
+    ("mmqos-state", bytes(4)),
+]:
+    try:
+        check_mmqos({**board, ("/interconnect", name): value})
+    except ValueError:
+        continue
+    raise AssertionError(f"invalid MMQoS property accepted: {name}")
+print("MMQoS: verified both DVFSRC paths, 21 SMI larbs, clock and state on both boards")
