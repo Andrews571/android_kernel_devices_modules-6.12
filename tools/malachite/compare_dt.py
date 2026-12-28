@@ -613,3 +613,47 @@ for tree in (old, board):
     if any(active_nodes(tree, monitor_ids).values()):
         raise ValueError("active multimedia monitor requires a platform backend")
 print("MT6878: no enabled MMMC devices on either board")
+
+
+def validate_xm_power(reference, candidate):
+    cp, charger = "/pd_cp_manager", "/charger"
+    nodes = {"pd_cp_manager": [cp], "mediatek,charger": [charger]}
+    for tree in (reference, candidate):
+        if active_nodes(tree, nodes) != nodes:
+            raise ValueError("unexpected Xiaomi PD or charger node")
+    fields = """fv_ffc fv max_fcc max_vbus max_ibus fcc_low_hyst fcc_high_hyst
+        low_tbat high_tbat high_vbat high_soc low_fcc cv_vbat cv_vbat_ffc cv_ibat
+        switch1_1_enter switch1_1_exit switch2_1_enter switch2_1_exit pdm_ibus_gap
+        min_pdo_vbus max_pdo_vbus""".split()
+    sizes = {(cp, name): 4 for name in fields}
+    for cycle in [1, *range(100, 1201, 100)]:
+        for suffix in ("", "_gl", "_normal"):
+            sizes[charger, f"step_chg_cfg_{cycle}_cycle{suffix}"] = 4 * 3 * 4
+        for pack in range(4):
+            for band in ("", "_little_warm", "_warm", "_hot"):
+                sizes[charger, f"iterm_ffc{band}_{cycle}_cycle_{pack}"] = 4
+    for name, width in (("fcc_cfg_cn", 5), ("fcc_cfg_gl", 5), ("fv_cfg", 3)):
+        sizes[charger, "jeita_" + name] = 6 * width * 4
+    for key, size in sizes.items():
+        expected = reference.get(key, b"")
+        if len(expected) != size or candidate.get(key) != expected:
+            raise ValueError(f"missing, resized or changed charging property {key}")
+    for key in ("support_4_1_mode", "mt6375_control_gpio"):
+        if (cp, key) in candidate or (cp, key) in reference:
+            raise ValueError(f"review optional PD control {key} before enabling")
+    return len(sizes)
+
+
+checked = validate_xm_power(old, board)
+for key in [("/pd_cp_manager", "fv"), ("/charger", "step_chg_cfg_1_cycle_gl"),
+            ("/charger", "iterm_ffc_hot_1200_cycle_3"), ("/charger", "jeita_fv_cfg"),
+            ("/pd_cp_manager", "support_4_1_mode")]:
+    bad = dict(board)
+    value = board.get(key, b"")
+    bad[key] = bytes([value[0] ^ 1]) + value[1:] if value else b""
+    try:
+        validate_xm_power(old, bad)
+    except ValueError:
+        continue
+    raise AssertionError(f"changed power data accepted: {key}")
+print("Verified", checked, "Xiaomi power properties and 5 rejection tests")

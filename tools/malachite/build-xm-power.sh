@@ -19,9 +19,13 @@ ln -s "$m/typec" "$work/drivers/misc/mediatek/typec"
 mkdir "$b/xm-lbat"
 cp "$work"/drivers/misc/mediatek/power_throttling/mtk_low_battery_throttling{.c,.h,_trace.h} "$b/xm-lbat/"
 cp "$m"/power_throttling/{pmic_lbat_service.h,pmic_lvsys_notify.h} "$b/xm-lbat/"
+# define_trace.h includes this file again. Resolve both passes to the same copy.
+trace="$b/xm-lbat/mtk_low_battery_throttling_trace.h"
+sed -i 's|^#define TRACE_INCLUDE_PATH .*|#define TRACE_INCLUDE_PATH .|' "$trace"
+grep -Fx '#define TRACE_INCLUDE_PATH .' "$trace"
 python3 tools/malachite/test-xm-power.py "$b/pd_single_cp_manager.c"
 cat > "$b/Kbuild" <<EOF
-LINUXINCLUDE := -I$work/include -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
+LINUXINCLUDE := -I$b/xm-lbat -I$work/include -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$tc -I$tc/inc -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$b
 ccflags-y += -I$kernel/drivers/scsi -I$PWD/drivers/mfd -I$m/usb/usb20
 ccflags-y += -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_AEE_IPANIC_MODULE=1
