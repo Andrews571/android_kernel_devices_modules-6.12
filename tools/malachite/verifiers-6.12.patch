@@ -1,0 +1,46 @@
+--- a/drivers/power/supply/battery_secrete/slg.c
++++ b/drivers/power/supply/battery_secrete/slg.c
+@@ -1430,9 +1430,8 @@
+ 	return 0;
+ }
+ 
+-static int slg_remove(struct platform_device *pdev)
++static void slg_remove(struct platform_device *pdev)
+ {
+-	return 0;
+ }
+ 
+ static const struct of_device_id slg_of_ids[] = {
+--- a/drivers/power/supply/battery_secrete/stick.c
++++ b/drivers/power/supply/battery_secrete/stick.c
+@@ -1724,7 +1724,7 @@
+ 	return ret;
+ }
+ 
+-static int stick_platform_remove(struct platform_device *pdev)
++static void stick_platform_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct stick_device *sd;
+@@ -1741,7 +1741,6 @@
+ 	devm_kfree(dev, sd);
+ 	dev_set_drvdata(dev, NULL);
+ 
+-	return 0;
+ }
+ 
+ static const struct of_device_id stick_dev_of_match[] = {
+--- a/drivers/power/supply/battery_secrete/ds28e30.c
++++ b/drivers/power/supply/battery_secrete/ds28e30.c
+@@ -2624,10 +2624,9 @@
+ 	return 0;
+ }
+ 
+-static int ds28e30_remove(struct platform_device *pdev)
++static void ds28e30_remove(struct platform_device *pdev)
+ {
+ 	mutex_destroy(&ds_cmd_lock);
+-	return 0;
+ }
+ 
+ 
