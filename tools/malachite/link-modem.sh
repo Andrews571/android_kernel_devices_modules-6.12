@@ -17,6 +17,7 @@ ccflags-y += -I$m/pbm -I$m/mdpm -I$m/slbc -I$m/sda -I$m/pmic -I$PWD/drivers/clk/
 ccflags-y += -I$PWD/drivers/memory/mediatek -I$PWD/include/soc/mediatek -I$PWD/drivers/gpu/drm/mediatek/mediatek_v2
 ccflags-y += -I$PWD/drivers/soc/mediatek/devapc -I$PWD/drivers/ufs -I$PWD/drivers/spmi
 obj-m := ${mods[*]/%/.o}
+CFLAGS_scp/rv/scp_excep.o += -I$m/aee/aed
 ccflags-y += -I$m/scp/include -I$m/scp/rv -I$PWD/sound/soc/mediatek/common -I$PWD/drivers/pinctrl/mediatek
 ccflags-y += -I$m/conn_scp -I$m/conn_scp/aolserv -I$m/conn_scp/conap_scp -I$m/connectivity/common -I$kernel
 scp-y := scp/rv/scp_helper.o scp/rv/scp_excep.o scp/rv/scp_wrapper_ipi.o scp/rv/scp_irq.o scp/rv/scp_logger.o scp/rv/scp_l1c.o scp/rv/scp_scpctl.o scp/rv/scp_chre_manager.o scp/rv/scp_feature_table.o scp/rv/scp_awake.o scp/rv/scp_dvfs.o scp/rv/scp_hwvoter_dbg.o scp/rv/scp_low_pwr_dbg.o scp/rv/scp_mbrain_dbg.o scp/rv/scp_tmon_dbg.o scp/rv/sap.o
