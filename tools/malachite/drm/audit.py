@@ -125,7 +125,10 @@ if __name__ == "__main__":
             vcp_status mtk_mmdebug_vcp_stub mtk_mmdvfs_v3 mmqos_common mmqos_mt6878""".split())
         if first_stage - mods.keys():
             raise ValueError(f"missing first-stage candidates: {sorted(first_stage - mods.keys())}")
-        if len(mods) != 270 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        clients = set("""mtk_jpeg mtk_vow mtk_scp_ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk_vmm_notifier mtk_perf_ioctl_magt mtk_btcvsd""".split())
+        if clients - mods.keys():
+            raise ValueError(f"missing vendor clients: {sorted(clients - mods.keys())}")
+        if len(mods) != 282 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
