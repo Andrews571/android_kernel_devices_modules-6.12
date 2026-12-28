@@ -112,7 +112,7 @@ if __name__ == "__main__":
             zsmalloc zram reboot_mode syscon_reboot_mode reset_ti_syscon arm_dsu_pmu 8250_mtk mtk_uart_apdma mtk_icc_core""".split())
         if first_stage - mods.keys():
             raise ValueError(f"missing first-stage candidates: {sorted(first_stage - mods.keys())}")
-        if len(mods) != 183 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 184 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
