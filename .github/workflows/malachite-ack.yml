@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/malachite-ack.yml
       - drivers/misc/mediatek/vmm_spm/mtk-vmm-spm.c
+      - tools/malachite/test-boot.sh
 permissions:
   contents: read
 concurrency:
@@ -66,6 +67,8 @@ jobs:
           modinfo /tmp/vmm/mtk-vmm-spm.ko
           llvm-readelf -SW /tmp/vmm/mtk-vmm-spm.ko | grep __versions
           strings /tmp/vmm/mtk-vmm-spm.ko | grep -F 'mediatek,vmm_spm_mt6878'
+      - name: Validate unsigned GKI boot image in temporary storage
+        run: bash tools/malachite/test-boot.sh /tmp/k
       - name: Retain build metadata only
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
