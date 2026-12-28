@@ -950,3 +950,7 @@ if pwm_and_clock_buffer(old) != pwm_and_clock_buffer(board):
     raise ValueError("review PWM clocks or clock-buffer providers")
 print("Verified IR PWM channel, polarity, supply name and clock-buffer providers")
 subprocess.run([sys.executable, pathlib.Path(__file__).with_name("test-power-ir.py")], check=True)
+
+
+from check_panels import verify as verify_panels
+verify_panels(old, board, pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else None, active_nodes)
