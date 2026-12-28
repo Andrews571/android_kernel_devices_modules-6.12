@@ -32,11 +32,14 @@ charger_cooling.ko
 backlight_cooling.ko
 connadp.ko
 wifi_cooling.ko
+scp.ko
 ccci_util_lib.ko
 ccci_auxadc.ko
 ccci_md_all.ko
 ccci_ccif.ko
 ccci_dpmaif.ko
+ccci_fsm_scp.ko
+connscp.ko
 mtk-dvfsrc-start.ko
 clk-disable-unused.ko
 mtk-pm-domain-disable-unused.ko

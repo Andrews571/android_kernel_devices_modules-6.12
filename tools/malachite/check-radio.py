@@ -70,6 +70,9 @@ def chain(graph, available, targets):
 
 # Direct edges from the audited 6.12 modinfo, not the 6.1 reference graph.
 MODEM = {
+    "scp": "clk_common mtk_tinysys_ipi mtk_afe_external mtk_mbox aee_aed pinctrl_mtk_common_v2_debug".split(),
+    "connscp": "connadp scp mtk_tinysys_ipi".split(),
+    "ccci_fsm_scp": "ccci_util_lib ccci_md_all scp mtk_tinysys_ipi".split(),
     "wifi_cooling": "connadp thermal_interface".split(),
     "connadp": "mtk_low_battery_throttling".split(),
     "rps_perf": "".split(),
@@ -111,7 +114,7 @@ def test_order(early, late):
                 rejected += 1
             else:
                 raise AssertionError(name)
-    print("Verified nine vendor modules and rejected", rejected, "invalid orders")
+    print("Verified", len(MODEM), "vendor modules and rejected", rejected, "invalid orders")
 
 
 def main(root, ack):

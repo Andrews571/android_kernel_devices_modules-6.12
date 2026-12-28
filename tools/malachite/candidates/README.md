@@ -1,12 +1,12 @@
 # Malachite 6.12 module candidates
 
-These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52365285935) for revision f854554e4b68f2f59ab100baa98579a0f6afc333. Use them for comparison only. They are incomplete and must not replace production lists.
+These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52370502123) for revision 8a4f45627120dc878c2782a4e02528520897cd1a. Use them for comparison only. They are incomplete and must not replace production lists.
 
 | Context | Standard | ISE |
 | --- | ---: | ---: |
 | vendor_ramdisk | [186](standard/modules.load.vendor_ramdisk) | [188](ISE/modules.load.vendor_ramdisk) |
 | recovery | [188](standard/modules.load.recovery) | [190](ISE/modules.load.recovery) |
-| vendor | [42](standard/modules.load.vendor) | [42](ISE/modules.load.vendor) |
+| vendor | [45](standard/modules.load.vendor) | [45](ISE/modules.load.vendor) |
 
 The union covers every compiled generic module except the intentionally excluded mtk_battery_manager. Each profile has a separate boot and recovery sequence. The vendor sequence assumes normal boot providers are already present. Both profiles share the [system list](../modules.load.system.6.12) from the independent full ACK build. Do not combine ISE and standard storage modules or substitute the separate Xiaomi power variant.
 
@@ -18,7 +18,7 @@ The union covers every compiled generic module except the intentionally excluded
 | --- | ---: | ---: | ---: |
 | Vendor ramdisk | 34 | 12 | 22 |
 | Recovery | 32 | 12 | 20 |
-| Vendor | 163 | 0 | 163 |
+| Vendor | 160 | 0 | 160 |
 
 The 12 names are shared by the first two lists. The [test](../check_panels.py) validates five O16U routes including the virtual fallback, reciprocal DSI endpoints, reset GPIO 90, DVDD GPIO 184, and the VCI and VIO18 supply references. It checks both storage profiles and rejects 25 intentionally changed inputs. Device-tree support alone cannot identify the installed screen. No panel was powered on.
 
@@ -98,7 +98,7 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - simtray
 - uarthub_drv
 
-### vendor (163)
+### vendor (160)
 
 - apu_top
 - apusys
@@ -114,13 +114,11 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - camera_af_media
 - camera_dpe_isp7sp
 - camera_eeprom_v4l2
-- ccci_fsm_scp
 - ccd_rpmsg
 - cfg80211
 - cmdq_sec_drv
 - connfem
 - conninfra
-- connscp
 - cpudvfs
 - cpufreq_sugov_ext
 - cpumaxfreq
@@ -233,7 +231,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - powerhal_cpu_ctrl
 - sapu
 - scheduler
-- scp
 - sec
 - sensorhub
 - si_haptic
