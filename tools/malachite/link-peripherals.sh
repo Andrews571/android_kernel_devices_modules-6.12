@@ -10,7 +10,8 @@ cp drivers/mailbox/mtk-mbox-mailbox.c "$m"/{typec/mux/mux_switch,slbc/slbc,swpm/
 cp "$m"/usb/usb_boost/usb_boost_{common,plat}.c "$out/"
 cp "$m"/usb/usb_logger/u_logger{,_test_helper,_trace}.c "$out/"
 cp drivers/memory/mediatek/{smpu,smpu-hook-v1}.c "$out/"
-mods=(smpu smpu-hook-v1 mtk-mbox-mailbox mux_switch mtk-swpm-perf-arm-pmu mtk_slbc mtk-mminfra-imax usb_boost usb_logger)
+cp sound/soc/mediatek/common/mtk-afe-external.{c,h} "$out/"
+mods=(mtk-afe-external smpu smpu-hook-v1 mtk-mbox-mailbox mux_switch mtk-swpm-perf-arm-pmu mtk_slbc mtk-mminfra-imax usb_boost usb_logger)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$m/include -I$m/include/mt-plat -I$m/typec/mux -I$m/typec/tcpc/inc -I$kernel/drivers/usb/typec
@@ -39,6 +40,12 @@ for name in "${mods[@]}"; do
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
     echo "$name.ko depends on $(modinfo -F depends "$ko")"
 done
+# The reference SCP imports these AFE semaphore notifications.
+modprobe --show-exports "$out/mtk-afe-external.ko" > "$out/afe.exports"
+for symbol in register_3way_semaphore_notifier unregister_3way_semaphore_notifier; do
+    grep -w "$symbol" "$out/afe.exports"
+done
+modinfo -F softdep "$out/mtk-afe-external.ko" | grep -Fx 'post: mediatek-drm'
 modinfo -F depends "$out/smpu.ko" | tr ',' '\n' | tr '-' '_' | sort > "$out/smpu.deps"
 grep -Fx emi_mpu "$out/smpu.deps"
 grep -Fx aee_aed "$out/smpu.deps"
