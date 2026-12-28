@@ -46,6 +46,7 @@ on:
       - 'drivers/usb/mtu3/**'
       - 'drivers/misc/mediatek/extcon/**'
       - drivers/phy/mediatek/phy-mtk-xsphy.c
+      - 'drivers/misc/mediatek/connectivity/**'
       - tools/malachite/link-thermal.sh
       - tools/malachite/link-battery.sh
       - tools/malachite/build-xm-power.sh

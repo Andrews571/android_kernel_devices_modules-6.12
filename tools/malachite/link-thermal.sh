@@ -7,8 +7,13 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 th=$PWD/drivers/thermal/mediatek
 m=$PWD/drivers/misc/mediatek
-mods=(thermal_interface soc_temp_lvts vtskin_temp backlight_cooling)
+mods=(thermal_interface soc_temp_lvts vtskin_temp backlight_cooling wifi_cooling)
 for mod in "${mods[@]}"; do cp "$th/$mod.c" "$out/"; done
+conn=$m/connectivity
+cp "$conn"/common/{connectivity_build_in_adapter,wmt_build_in_adapter}.c "$out/"
+cp "$conn"/power_throttling/{adapter,core}.c "$out/"
+mods+=(connadp)
+grep -qx CONFIG_MTK_LOW_BATTERY_POWER_THROTTLING=m arch/arm64/configs/mgk_64_k612_defconfig
 # Consumers of the completed DRM and AEE providers. Only the staging
 # directory is modified. No system services or drivers are started here.
 cp drivers/thermal/thermal-generic-adc.c "$out/"
@@ -40,6 +45,15 @@ print("MT6878 LVTS uses no separate GPU power controller")
 PY
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
+connadp-y := connectivity_build_in_adapter.o wmt_build_in_adapter.o adapter.o core.o
+conn_flags := -I$kernel -I$kernel/drivers/mmc/core -I$m/base/power/include -I$m/clkbuf/src -I$m/eccci
+conn_flags += -I$PWD/drivers/clk/mediatek -I$PWD/drivers/pinctrl/mediatek -I$conn/common -I$conn/power_throttling
+conn_flags += -DCONFIG_MTK_LOW_BATTERY_POWER_THROTTLING_MODULE=1
+CFLAGS_connectivity_build_in_adapter.o += \$(conn_flags)
+CFLAGS_wmt_build_in_adapter.o += \$(conn_flags)
+CFLAGS_adapter.o += \$(conn_flags)
+CFLAGS_core.o += \$(conn_flags)
+CFLAGS_wifi_cooling.o += -I$conn/power_throttling
 ccflags-y += -I$th -I$kernel/drivers/thermal -I$m/include -I$m/include/mt-plat -I$PWD/drivers/leds
 ccflags-y += -I$PWD/drivers/gpu/mediatek/gpufreq/v2/include -I$PWD/drivers/gpu/mediatek/gpueb/include
 ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_DRM_MEDIATEK_V2=1
@@ -73,7 +87,9 @@ for mod in "${mods[@]}"; do
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
     echo "$mod.ko depends on $(modinfo -F depends "$ko")"
 done
-for binding in thermal-generic-adc:generic-adc-thermal nvmem-mt635x-efuse:mediatek,mt6363-efuse \
+modprobe --show-modversions "$out/connadp.ko" | grep -w register_low_battery_notify
+modprobe --show-modversions "$out/wifi_cooling.ko" | grep -w conn_pwr_set_thermal_level
+for binding in wifi_cooling:mediatek,wifi-level-cooler thermal-generic-adc:generic-adc-thermal nvmem-mt635x-efuse:mediatek,mt6363-efuse \
     mtk_low_battery_throttling:mediatek,low_battery_throttling mtk_bp_thl:mediatek,mtk-bp-thl \
     mtk-pm-domain-disable-unused:mediatek,scpsys-disable-unused; do
     strings "$out/${binding%:*}.ko" | grep -Fx "${binding#*:}"
