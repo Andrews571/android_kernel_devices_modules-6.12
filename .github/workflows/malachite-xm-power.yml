@@ -6,6 +6,7 @@ on:
       - .github/workflows/malachite-xm-power.yml
       - tools/malachite/build-xm-power.sh
       - tools/malachite/xiaomi-power.patch
+      - tools/malachite/test-xm-power.py
 permissions:
   actions: read
   contents: read

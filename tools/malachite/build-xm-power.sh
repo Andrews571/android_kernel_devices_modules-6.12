@@ -10,17 +10,20 @@ git init -q "$work"
 git -C "$work" remote add origin https://github.com/mt6878-devs/android_kernel_device_modules.git
 git -C "$work" fetch -q --depth=1 --filter=blob:none origin "$rev"
 git -C "$work" checkout -q "$rev" -- drivers/power/supply \
-    include/linux/hardware_info.h drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_notifier.h
+    drivers/misc/mediatek/power_throttling include/linux/hardware_info.h drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_notifier.h
 git -C "$work" apply --whitespace=error "$PWD/tools/malachite/xiaomi-power.patch"
 b="$work/drivers/power/supply"
 m="$PWD/drivers/misc/mediatek"
 tc="$m/typec/tcpc"
-mkdir -p "$work/drivers/misc"
-ln -s "$m" "$work/drivers/misc/mediatek"
+ln -s "$m/typec" "$work/drivers/misc/mediatek/typec"
+ln -s "$work/drivers/misc/mediatek/power_throttling" "$b/xm-lbat"
+python3 tools/malachite/test-xm-power.py "$b/pd_single_cp_manager.c"
 cat > "$b/Kbuild" <<EOF
 LINUXINCLUDE := -I$work/include -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$tc -I$tc/inc -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$b
 ccflags-y += -I$kernel/drivers/scsi -I$PWD/drivers/mfd -I$m/usb/usb20
+ccflags-y += -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_AEE_IPANIC_MODULE=1
+CFLAGS_mtk_battery.o += -Dexec_throttle=xm_exec_throttle -Dexec_throttle_level_get=xm_exec_throttle_level_get
 ccflags-y += -DCONFIG_MTK_CHARGER_MODULE=1 -DCONFIG_GAUGE_MT6375_MODULE=1
 ccflags-y += -DCONFIG_TCPC_CLASS_MODULE=1 -DCONFIG_USB_POWER_DELIVERY_MODULE=1 -DCONFIG_XM_SINGLE_PD_MANAGER_MODULE=1
 obj-m := pd_single_cp_manager.o charger_class.o adapter_class.o mtk_charger_algorithm_class.o

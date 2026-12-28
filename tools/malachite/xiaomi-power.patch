@@ -1,6 +1,84 @@
 --- a/drivers/power/supply/adapter_class.c
 +++ b/drivers/power/supply/adapter_class.c
-@@ -704,7 +704,7 @@
+@@ -357,53 +357,34 @@
+ 	pr_info("%s: adapter_svid is %04x\n", __func__, adapter_dev->adapter_svid);
+ 	return snprintf(buf, PAGE_SIZE, "%04x\n", adapter_dev->adapter_svid);
+ }
+-static int StringToHex(char *str, unsigned char *out, unsigned int *outlen)
++static ssize_t request_vdm_cmd_store(struct device *dev, struct device_attribute *attr,
++				     const char *buf, size_t size)
+ {
+-	char *p = str;
+-	char high = 0, low = 0;
+-	int tmplen = strlen(p), cnt = 0;
+-	tmplen = strlen(p);
+-	while (cnt < (tmplen / 2)) {
+-		high = ((*p > '9') && ((*p <= 'F') || (*p <= 'f'))) ? *p - 48 - 7 : *p - 48;
+-		low = (*(++p) > '9' && ((*p <= 'F') || (*p <= 'f'))) ? *(p) - 48 - 7 : *(p) - 48;
+-		out[cnt] = ((high & 0x0f) << 4 | (low & 0x0f));
+-		p++;
+-		cnt++;
+-	}
+-	if (tmplen % 2 != 0)
+-		out[cnt] = ((*p > '9') && ((*p <= 'F') || (*p <= 'f'))) ? *p - 48 - 7 : *p - 48;
+-	if (outlen != NULL)
+-		*outlen = tmplen / 2 + tmplen % 2;
+-	return tmplen / 2 + tmplen % 2;
+-}
+-static ssize_t request_vdm_cmd_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t size)
+-{
+-	struct adapter_device *adapter_dev = to_adapter_device(dev);
++	struct adapter_device *adapter = to_adapter_device(dev);
++	const char *sep = memchr(buf, ',', size);
++	char number[12];
++	unsigned char data[40] = {};
++	size_t len;
+ 	int cmd, ret;
+-	unsigned char buffer[64];
+-	unsigned char *data;
+-	unsigned int count;
+-	int i;
+-	if (in_interrupt()) {
+-		data = kmalloc(40, GFP_ATOMIC);
+-		pr_info("%s: kmalloc atomic ok.\n", __func__);
+-	} else {
+-		data = kmalloc(40, GFP_KERNEL);
+-		pr_info("%s: kmalloc kernel ok.\n", __func__);
+-	}
+-	memset(data, 0, 40);
+-	ret = sscanf(buf, "%d,%s\n", &cmd, buffer);
+-	pr_info("%s:cmd:%d, buffer:%s\n", __func__, cmd, buffer);
+-	StringToHex(buffer, data, &count);
+-	pr_info("%s:count = %d\n", __func__, count);
+-	for (i = 0; i < count; i++)
+-		pr_info("%02x", data[i]);
+-	if (adapter_dev != NULL && adapter_dev->ops != NULL && adapter_dev->ops->request_vdm_cmd) {
+-		adapter_dev->ops->request_vdm_cmd(adapter_dev, cmd, data, count);
+-	}
+-	kfree(data);
++
++	if (!sep || sep == buf || sep - buf >= sizeof(number))
++		return -EINVAL;
++	memcpy(number, buf, sep - buf);
++	number[sep - buf] = 0;
++	if (kstrtoint(number, 10, &cmd))
++		return -EINVAL;
++	len = size - (sep + 1 - buf);
++	if (len && buf[size - 1] == '\n')
++		len--;
++	if (len > 2 * sizeof(data) || len % 2 || hex2bin(data, sep + 1, len / 2))
++		return -EINVAL;
++	ret = adapter_dev_request_vdm_cmd(adapter, cmd, data, len / 2);
++	memzero_explicit(data, sizeof(data));
++	if (ret < 0)
++		return ret;
+ 	return size;
+ }
++
+ static ssize_t request_vdm_cmd_show(struct device *dev, struct device_attribute *attr, char *buf)
+ {
+ 	struct adapter_device *adapter_dev = to_adapter_device(dev);
+@@ -704,7 +685,7 @@
  
  static int __init adapter_class_init(void)
  {
@@ -56,9 +134,185 @@
  }
  
  static void mt6375_gauge_shutdown(struct platform_device *pdev)
+--- a/drivers/power/supply/mtk_battery.c
++++ b/drivers/power/supply/mtk_battery.c
+@@ -32,7 +32,7 @@
+ #include "mtk_battery.h"
+ #include "mtk_battery_table.h"
+ #include "mtk_charger.h"
+-#include "../../misc/mediatek/power_throttling/mtk_low_battery_throttling.h"
++#include "xm-lbat/mtk_low_battery_throttling.h"
+ 
+ struct tag_bootmode {
+ 	u32 size;
+--- a/drivers/power/supply/mtk_battery_daemon.c
++++ b/drivers/power/supply/mtk_battery_daemon.c
+@@ -12,6 +12,7 @@
+ #include <linux/reboot.h>	/*kernel_power_off*/
+ #include <linux/skbuff.h>	/* netlink */
+ #include <linux/socket.h>	/* netlink */
++#include <linux/vmalloc.h>
+ #include <net/sock.h>		/* netlink */
+ #include "mtk_battery.h"
+ #include "mtk_battery_daemon.h"
 --- a/drivers/power/supply/mtk_charger.c
 +++ b/drivers/power/supply/mtk_charger.c
-@@ -6099,10 +6099,9 @@
+@@ -110,7 +110,7 @@
+ #ifdef MODULE
+ static char __chg_cmdline[COMMAND_LINE_SIZE];
+ static char *chg_cmdline = __chg_cmdline;
+-static void usbpd_mi_vdm_received_cb(struct mtk_charger *info, struct tcp_ny_uvdm uvdm);
++static void usbpd_mi_vdm_received_cb(struct mtk_charger *info, struct tcp_ny_cvdm uvdm);
+ 
+ const char *chg_get_cmd(void)
+ {
+@@ -4070,14 +4070,13 @@
+ 	}
+ }
+ 
+-static const enum power_supply_usb_type charger_psy_usb_types[] = {
+-	POWER_SUPPLY_USB_TYPE_UNKNOWN,
+-	POWER_SUPPLY_USB_TYPE_SDP,
+-	POWER_SUPPLY_USB_TYPE_DCP,
+-	POWER_SUPPLY_USB_TYPE_CDP,
+-	POWER_SUPPLY_USB_TYPE_PD,
+-	POWER_SUPPLY_USB_TYPE_PD_PPS,
+-};
++static const u32 charger_psy_usb_types =
++	BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN) |
++	BIT(POWER_SUPPLY_USB_TYPE_SDP) |
++	BIT(POWER_SUPPLY_USB_TYPE_DCP) |
++	BIT(POWER_SUPPLY_USB_TYPE_CDP) |
++	BIT(POWER_SUPPLY_USB_TYPE_PD) |
++	BIT(POWER_SUPPLY_USB_TYPE_PD_PPS);
+ 
+ static const enum power_supply_property charger_psy_properties[] = {
+ 	POWER_SUPPLY_PROP_ONLINE,
+@@ -5554,44 +5553,52 @@
+ 			&usb_sysfs_attr_group);
+ }
+ 
+-static void usbpd_mi_vdm_received_cb(struct mtk_charger *pinfo, struct tcp_ny_uvdm uvdm)
++static void usbpd_mi_vdm_received_cb(struct mtk_charger *pinfo, struct tcp_ny_cvdm uvdm)
+ {
+ 	int i, cmd;
+ 
+-	if (uvdm.uvdm_svid != USB_PD_MI_SVID && uvdm.uvdm_svid != 0x2B01)
++	u16 svid;
++
++	if (!pinfo->pd_adapter || !uvdm.ack || uvdm.cable ||
++	    !uvdm.cnt || uvdm.cnt > ARRAY_SIZE(uvdm.data))
++		return;
++	svid = PD_VDO_VID(uvdm.data[0]);
++	if (svid != USB_PD_MI_SVID && svid != 0x2B01)
++		return;
++	cmd = UVDM_HDR_CMD(uvdm.data[0]);
++	if ((cmd == USBPD_UVDM_SESSION_SEED || cmd == USBPD_UVDM_AUTHENTICATION) &&
++	    uvdm.cnt < 1 + USBPD_UVDM_SS_LEN)
++		return;
++	if ((cmd == USBPD_UVDM_CHARGER_VERSION || cmd == USBPD_UVDM_CHARGER_TEMP ||
++	     cmd == USBPD_UVDM_CHARGER_VOLTAGE || cmd == USBPD_UVDM_REVERSE_AUTHEN) &&
++	    uvdm.cnt < 2)
+ 		return;
+-	cmd = UVDM_HDR_CMD(uvdm.uvdm_data[0]);
+-	chr_err("cmd = %d\n", cmd);
+-	chr_err("uvdm.ack: %d, uvdm.uvdm_cnt: %d, uvdm.uvdm_svid: 0x%04x\n",
+-			uvdm.ack, uvdm.uvdm_cnt, uvdm.uvdm_svid);
+ 	switch (cmd) {
+ 	case USBPD_UVDM_CHARGER_VERSION:
+-		pinfo->pd_adapter->vdm_data.ta_version = uvdm.uvdm_data[1];
++		pinfo->pd_adapter->vdm_data.ta_version = uvdm.data[1];
+ 		chr_err("ta_version:%x\n", pinfo->pd_adapter->vdm_data.ta_version);
+ 		break;
+ 	case USBPD_UVDM_CHARGER_TEMP:
+-		pinfo->pd_adapter->vdm_data.ta_temp = (uvdm.uvdm_data[1] & 0xFFFF) * 10;
++		pinfo->pd_adapter->vdm_data.ta_temp = (uvdm.data[1] & 0xFFFF) * 10;
+ 		chr_err("pinfo->pd_adapter->vdm_data.ta_temp:%d\n", pinfo->pd_adapter->vdm_data.ta_temp);
+ 		break;
+ 	case USBPD_UVDM_CHARGER_VOLTAGE:
+-		pinfo->pd_adapter->vdm_data.ta_voltage = (uvdm.uvdm_data[1] & 0xFFFF) * 10;
++		pinfo->pd_adapter->vdm_data.ta_voltage = (uvdm.data[1] & 0xFFFF) * 10;
+ 		pinfo->pd_adapter->vdm_data.ta_voltage *= 1000;
+ 		chr_err("ta_voltage:%d\n", pinfo->pd_adapter->vdm_data.ta_voltage);
+ 		break;
+ 	case USBPD_UVDM_SESSION_SEED:
+ 		for (i = 0; i < USBPD_UVDM_SS_LEN; i++) {
+-			pinfo->pd_adapter->vdm_data.s_secert[i] = uvdm.uvdm_data[i+1];
+-			chr_err("usbpd s_secert uvdm.uvdm_data[%d]=0x%x", i+1, uvdm.uvdm_data[i+1]);
++			pinfo->pd_adapter->vdm_data.s_secert[i] = uvdm.data[i+1];
+ 		}
+ 		break;
+ 	case USBPD_UVDM_AUTHENTICATION:
+ 		for (i = 0; i < USBPD_UVDM_SS_LEN; i++) {
+-			pinfo->pd_adapter->vdm_data.digest[i] = uvdm.uvdm_data[i+1];
+-			chr_err("usbpd digest[%d]=0x%x", i+1, uvdm.uvdm_data[i+1]);
++			pinfo->pd_adapter->vdm_data.digest[i] = uvdm.data[i+1];
+ 		}
+ 		break;
+ 	case USBPD_UVDM_REVERSE_AUTHEN:
+-		pinfo->pd_adapter->vdm_data.reauth = (uvdm.uvdm_data[1] & 0xFFFF);
++		pinfo->pd_adapter->vdm_data.reauth = (uvdm.data[1] & 0xFFFF);
+ 		break;
+ 	default:
+ 		break;
+@@ -5709,7 +5716,7 @@
+ 		break;
+ 	case MTK_PD_UVDM:
+ 		mutex_lock(&pinfo->pd_lock);
+-		usbpd_mi_vdm_received_cb(pinfo, *(struct tcp_ny_uvdm *)val);
++		usbpd_mi_vdm_received_cb(pinfo, *(struct tcp_ny_cvdm *)val);
+ 		mutex_unlock(&pinfo->pd_lock);
+ 		break;
+ 	}
+@@ -5880,7 +5887,6 @@
+ 	info->psy_desc1.name = "mtk-master-charger";
+ 	info->psy_desc1.type = POWER_SUPPLY_TYPE_UNKNOWN;
+ 	info->psy_desc1.usb_types = charger_psy_usb_types;
+-	info->psy_desc1.num_usb_types = ARRAY_SIZE(charger_psy_usb_types);
+ 	info->psy_desc1.properties = charger_psy_properties;
+ 	info->psy_desc1.num_properties = ARRAY_SIZE(charger_psy_properties);
+ 	info->psy_desc1.get_property = psy_charger_get_property;
+@@ -5915,7 +5921,6 @@
+ 	info->psy_desc2.name = "mtk-slave-charger";
+ 	info->psy_desc2.type = POWER_SUPPLY_TYPE_UNKNOWN;
+ 	info->psy_desc2.usb_types = charger_psy_usb_types;
+-	info->psy_desc2.num_usb_types = ARRAY_SIZE(charger_psy_usb_types);
+ 	info->psy_desc2.properties = charger_psy_properties;
+ 	info->psy_desc2.num_properties = ARRAY_SIZE(charger_psy_properties);
+ 	info->psy_desc2.get_property = psy_charger_get_property;
+@@ -5933,7 +5938,6 @@
+ 	info->psy_dvchg_desc1.name = "mtk-mst-div-chg";
+ 	info->psy_dvchg_desc1.type = POWER_SUPPLY_TYPE_UNKNOWN;
+ 	info->psy_dvchg_desc1.usb_types = charger_psy_usb_types;
+-	info->psy_dvchg_desc1.num_usb_types = ARRAY_SIZE(charger_psy_usb_types);
+ 	info->psy_dvchg_desc1.properties = charger_psy_properties;
+ 	info->psy_dvchg_desc1.num_properties =
+ 		ARRAY_SIZE(charger_psy_properties);
+@@ -5952,7 +5956,6 @@
+ 	info->psy_dvchg_desc2.name = "mtk-slv-div-chg";
+ 	info->psy_dvchg_desc2.type = POWER_SUPPLY_TYPE_UNKNOWN;
+ 	info->psy_dvchg_desc2.usb_types = charger_psy_usb_types;
+-	info->psy_dvchg_desc2.num_usb_types = ARRAY_SIZE(charger_psy_usb_types);
+ 	info->psy_dvchg_desc2.properties = charger_psy_properties;
+ 	info->psy_dvchg_desc2.num_properties =
+ 		ARRAY_SIZE(charger_psy_properties);
+@@ -5971,7 +5974,6 @@
+ 	info->psy_hvdvchg_desc1.name = "mtk-mst-hvdiv-chg";
+ 	info->psy_hvdvchg_desc1.type = POWER_SUPPLY_TYPE_UNKNOWN;
+ 	info->psy_hvdvchg_desc1.usb_types = charger_psy_usb_types;
+-	info->psy_hvdvchg_desc1.num_usb_types = ARRAY_SIZE(charger_psy_usb_types);
+ 	info->psy_hvdvchg_desc1.properties = charger_psy_properties;
+ 	info->psy_hvdvchg_desc1.num_properties =
+ 					     ARRAY_SIZE(charger_psy_properties);
+@@ -5990,7 +5992,6 @@
+ 	info->psy_hvdvchg_desc2.name = "mtk-slv-hvdiv-chg";
+ 	info->psy_hvdvchg_desc2.type = POWER_SUPPLY_TYPE_UNKNOWN;
+ 	info->psy_hvdvchg_desc2.usb_types = charger_psy_usb_types;
+-	info->psy_hvdvchg_desc2.num_usb_types = ARRAY_SIZE(charger_psy_usb_types);
+ 	info->psy_hvdvchg_desc2.properties = charger_psy_properties;
+ 	info->psy_hvdvchg_desc2.num_properties =
+ 					     ARRAY_SIZE(charger_psy_properties);
+@@ -6099,10 +6100,9 @@
  	return 0;
  }
  
@@ -72,6 +326,15 @@
  static void mtk_charger_shutdown(struct platform_device *dev)
 --- a/drivers/power/supply/mtk_charger_algorithm_class.c
 +++ b/drivers/power/supply/mtk_charger_algorithm_class.c
+@@ -176,7 +176,7 @@
+ }
+ EXPORT_SYMBOL(chg_alg_state_to_str);
+ 
+-extern const char *const
++extern const char *
+ chg_alg_notify_evt_tostring(enum chg_alg_notifier_events evt)
+ {
+ 	if ((int)evt >= (int)EVT_MAX || (int)evt < 0) {
 @@ -310,7 +310,7 @@
  static int __init charger_algorithm_class_init(void)
  {
@@ -81,9 +344,164 @@
  	if (IS_ERR(charger_algorithm_class)) {
  		pr_notice("Unable to create charger algorithm class; errno = %ld\n",
  			PTR_ERR(charger_algorithm_class));
+--- a/drivers/power/supply/mtk_charger_algorithm_class.h
++++ b/drivers/power/supply/mtk_charger_algorithm_class.h
+@@ -199,7 +199,7 @@
+ extern int chg_alg_notifier_call(struct chg_alg_device *alg_dev,
+ 	struct chg_alg_notify *notify);
+ extern char *chg_alg_state_to_str(int state);
+-extern const char *const
++extern const char *
+ chg_alg_notify_evt_tostring(enum chg_alg_notifier_events evt);
+ #endif /* __MTK_CHARGER_ALGORITHM_CLASS_H__ */
+ 
 --- a/drivers/power/supply/mtk_pd_adapter.c
 +++ b/drivers/power/supply/mtk_pd_adapter.c
-@@ -1216,12 +1216,11 @@
+@@ -49,6 +49,7 @@
+ #include <linux/preempt.h>
+ 
+ #include <tcpm.h>
++#include <tcpci.h>
+ #include "adapter_class.h"
+ #include "mtk_charger.h"
+ 
+@@ -249,10 +250,10 @@
+ 		srcu_notifier_call_chain(&adapter->evt_nh, MTK_TYPEC_WD_STATUS,
+ 					 &noti->wd_status.water_detected);
+ 		break;
+-	case TCP_NOTIFY_UVDM:
++	case TCP_NOTIFY_CVDM:
+         pr_info("%s: tcpc received uvdm message.\n", __func__);
+         ret = srcu_notifier_call_chain(&adapter->evt_nh,
+-                MTK_PD_UVDM, &noti->uvdm_msg);
++                MTK_PD_UVDM, &noti->cvdm_msg);
+         break;
+ 	case TCP_NOTIFY_CC_HI:
+ 		srcu_notifier_call_chain(&adapter->evt_nh,
+@@ -417,36 +418,10 @@
+ 		array[i] = BSWAP_32(array[i]);
+ }
+ 
+-static void charToint(char *str, int input_len, unsigned int *out, unsigned int *outlen)
+-{
+-	int i;
+-
+-	if (outlen != NULL)
+-		*outlen = 0;
+-	for (i = 0; i < (input_len / 4 + 1); i++) {
+-		out[i] = ((str[i*4 + 3] * 0x1000000) |
+-				(str[i*4 + 2] * 0x10000) |
+-				(str[i*4 + 1] * 0x100) |
+-				str[i*4]);
+-		*outlen = *outlen + 1;
+-	}
+-
+-	pr_info("%s: outlen = %d\n", __func__, *outlen);
+-	for (i = 0; i < *outlen; i++)
+-		pr_info("%s: out[%d] = %08x\n", __func__, i, out[i]);
+-	pr_info("%s: char to int done.\n", __func__);
+-}
+-
+ static int tcp_dpm_event_cb_uvdm(struct tcpc_device *tcpc, int ret,
+ 				 struct tcp_dpm_event *event)
+ {
+-	int i;
+-	struct tcp_dpm_custom_vdm_data vdm_data = event->tcp_dpm_data.vdm_data;
+-
+-	pr_info("%s: vdm_data.cnt = %d\n", __func__, vdm_data.cnt);
+-	for (i = 0; i < vdm_data.cnt; i++)
+-		pr_info("%s vdm_data.vdos[%d] = 0x%08x", __func__, i,
+-			vdm_data.vdos[i]);
++	/* The response is consumed by the TCPC notifier. */
+ 	return 0;
+ }
+ 
+@@ -461,25 +436,16 @@
+ {
+ 	u32 vdm_hdr = 0;
+ 	int rc = 0;
+-	struct tcp_dpm_custom_vdm_data *vdm_data;
++	struct tcp_dpm_custom_vdm_data payload = {}, *vdm_data = &payload;
+ 	struct mtk_pd_adapter_info *info;
+-	unsigned int *int_data;
+-	unsigned int outlen;
++	u32 int_data[10] = {};
+ 	int i;
+ 	int active_idx = 0;
+ 
+-	if (in_interrupt()) {
+-		int_data = kmalloc(40, GFP_ATOMIC);
+-		vdm_data = kmalloc(sizeof(*vdm_data), GFP_ATOMIC);
+-		pr_info("%s: kmalloc atomic ok.\n", __func__);
+-	} else {
+-		int_data = kmalloc(40, GFP_KERNEL);
+-		vdm_data = kmalloc(sizeof(*vdm_data), GFP_KERNEL);
+-		pr_info("%s: kmalloc kernel ok.\n", __func__);
+-	}
+-	memset(int_data, 0, 40);
+-
+-	charToint(data, data_len, int_data, &outlen);
++	if (data_len > sizeof(int_data) || (data_len && !data))
++		return -EINVAL;
++	if (data_len)
++		memcpy(int_data, data, data_len);
+ 
+ 	info = (struct mtk_pd_adapter_info *)adapter_dev_get_drvdata(dev);
+ 	if (info == NULL || info->tcpc == NULL) {
+@@ -494,7 +460,7 @@
+ 
+ 	vdm_hdr = VDM_HDR(info->adapter->adapter_svid, USBPD_VDM_REQUEST, cmd);
+ 	vdm_data->wait_resp = true;
+-	vdm_data->vdos[0] = vdm_hdr;
++	vdm_data->data[0] = vdm_hdr;
+ 
+ 	switch (cmd) {
+ 	case USBPD_UVDM_CHARGER_VERSION:
+@@ -512,8 +478,7 @@
+ 		vdm_data->cnt = 1 + USBPD_UVDM_VERIFIED_LEN;
+ 
+ 		for (i = 0; i < USBPD_UVDM_VERIFIED_LEN; i++)
+-			vdm_data->vdos[i + 1] = int_data[i];
+-		pr_info("verify-0: %08x\n", vdm_data->vdos[1]);
++			vdm_data->data[i + 1] = int_data[i];
+ 
+ 		rc = tcpm_dpm_send_custom_vdm(info->tcpc[active_idx], vdm_data, &cb_data);//&tcp_dpm_evt_cb_null
+ 		if (rc < 0) {
+@@ -527,10 +492,7 @@
+ 		usbpd_sha256_bitswap32(int_data, USBPD_UVDM_SS_LEN);
+ 		vdm_data->cnt = 1 + USBPD_UVDM_SS_LEN;
+ 		for (i = 0; i < USBPD_UVDM_SS_LEN; i++)
+-			vdm_data->vdos[i + 1] = int_data[i];
+-
+-		for (i = 0; i < USBPD_UVDM_SS_LEN; i++)
+-			pr_info("%08x\n", vdm_data->vdos[i+1]);
++			vdm_data->data[i + 1] = int_data[i];
+ 
+ 		rc = tcpm_dpm_send_custom_vdm(info->tcpc[active_idx], vdm_data, &cb_data);//&tcp_dpm_evt_cb_null
+ 		if (rc < 0) {
+@@ -544,10 +506,8 @@
+ 	}
+ 
+ done:
+-	if (int_data != NULL)
+-		kfree(int_data);
+-	if (vdm_data != NULL)
+-		kfree(vdm_data);
++	memzero_explicit(int_data, sizeof(int_data));
++	memzero_explicit(&payload, sizeof(payload));
+ 	return rc;
+ }
+ 
+@@ -582,7 +542,7 @@
+ 	active_idx = info->active_idx;
+ 	mutex_unlock(&info->idx_lock);
+ 
+-	info->adapter->current_state = tcpm_inquire_pd_state_curr(info->tcpc[active_idx]);
++	info->adapter->current_state = READ_ONCE(info->tcpc[active_idx]->pd_port.pe_state_curr);
+ 	chr_err("[%s] current state is %d\n", __func__, info->adapter->current_state);
+ 	return MTK_ADAPTER_OK;
+ }
+@@ -1216,12 +1176,11 @@
  	return ret;
  }
  
@@ -99,7 +517,180 @@
  static const struct of_device_id mtk_pd_adapter_of_match[] = {
 --- a/drivers/power/supply/pd_single_cp_manager.c
 +++ b/drivers/power/supply/pd_single_cp_manager.c
-@@ -1449,6 +1449,13 @@
+@@ -68,6 +68,7 @@
+ };
+ 
+ struct usbpd_pm {
++	struct mtk_charger *pinfo;
+ 	struct device *dev;
+ 	struct charger_device *master_dev;
+ 	struct charger_device *charger_dev;
+@@ -173,7 +174,7 @@
+ 	"PD_PM_STATE_EXIT",
+ };
+ 
+-static struct mtk_charger *pinfo = NULL;
++
+ static int log_level = 1;
+ 
+ #define pdm_err(fmt, ...)						\
+@@ -232,7 +233,9 @@
+ 		pdm_err("failed to get usb_psy\n");
+ 		return false;
+ 	} else {
+-        pinfo = (struct mtk_charger *)power_supply_get_drvdata(pdpm->usb_psy);
++		pdpm->pinfo = power_supply_get_drvdata(pdpm->usb_psy);
++		if (!pdpm->pinfo || !pdpm->pinfo->pd_adapter)
++			return false;
+ 	}
+ 
+ 	if (!pdpm->batt_psy)
+@@ -285,7 +288,7 @@
+ 	pdpm->apdo_max_ibus = 0;
+ 	pdpm->apdo_max_watt = 0;
+ 
+-	ret = adapter_dev_get_cap(pinfo->pd_adapter, MTK_PD, &pdpm->cap);
++	ret = adapter_dev_get_cap(pdpm->pinfo->pd_adapter, MTK_PD, &pdpm->cap);
+ 	//usb_get_property(USB_PROP_ADAPTER_ID, &temp);
+ 	pdpm->adapter_id = temp;
+ 
+@@ -354,7 +357,7 @@
+ 				continue;
+ 
+ 			if (pdpm->cap.max_mv[i] == PD2_VBUS && !pdpm->charge_full) {
+-				ret = adapter_dev_set_cap(pinfo->pd_adapter, MTK_PD_APDO, pdpm->cap.max_mv[i], pdpm->cap.ma[i]);
++				ret = adapter_dev_set_cap(pdpm->pinfo->pd_adapter, MTK_PD_APDO, pdpm->cap.max_mv[i], pdpm->cap.ma[i]);
+ 				pdm_info("MAX_fixed_PDO = [%d %d %d], charge_full:%d\n", pdpm->cap.max_mv[i], pdpm->cap.ma[i], pdpm->cap.maxwatt[i] / 1000000, pdpm->charge_full);
+ 			}
+ 		}
+@@ -703,7 +706,7 @@
+ 		request_voltage = min(pdpm->request_voltage + pdpm->final_step * STEP_MV, vbus_limit);
+ 		request_current = ibus_limit;
+ 		pdm_err("tune PDO vbus=%d, ibus=%d\n", request_voltage, request_current);
+-		ret = adapter_dev_set_cap_xm(pinfo->pd_adapter, MTK_PD_APDO, request_voltage, request_current);
++		ret = adapter_dev_set_cap_xm(pdpm->pinfo->pd_adapter, MTK_PD_APDO, request_voltage, request_current);
+ 		if (!ret) {
+ 			msleep(PDM_SM_DELAY_200MS);
+ 			pdpm->request_voltage = request_voltage;
+@@ -872,7 +875,7 @@
+ 			pdpm->request_voltage = pdpm->entry_vbus;
+ 			pdpm->request_current = pdpm->entry_ibus;
+ 			if (pdpm->pd_type == MTK_PD_CONNECT_PE_READY_SNK_APDO)
+-				adapter_dev_set_cap_xm(pinfo->pd_adapter, MTK_PD_APDO_START, pdpm->request_voltage, pdpm->request_current);
++				adapter_dev_set_cap_xm(pdpm->pinfo->pd_adapter, MTK_PD_APDO_START, pdpm->request_voltage, pdpm->request_current);
+ 			pdm_info("request first PDO = [%d %d]\n", pdpm->request_voltage, pdpm->request_current);
+ 			break;
+ 		}
+@@ -905,7 +908,7 @@
+ 		pdpm->request_current = min(min(pdpm->target_fcc / res, pdpm->apdo_max_ibus), pdpm->dts_config.max_ibus);
+ 		pdm_info("init vbus request_voltage=%d reauest_current=%d ININ_VBUS time=%d\n", pdpm->request_voltage, pdpm->request_current, pdpm->tune_vbus_count);
+ 		if (pdpm->pd_type == MTK_PD_CONNECT_PE_READY_SNK_APDO)
+-			ret = adapter_dev_set_cap_xm(pinfo->pd_adapter, MTK_PD_APDO, pdpm->request_voltage, pdpm->request_current);
++			ret = adapter_dev_set_cap_xm(pdpm->pinfo->pd_adapter, MTK_PD_APDO, pdpm->request_voltage, pdpm->request_current);
+ 		if (ret == MTK_ADAPTER_REJECT) {
+ 			pdpm->adapter_adjust_count++;
+ 			pdm_err("failed to request PDO, try again\n");
+@@ -992,7 +995,7 @@
+ 				req_ibus = pdpm->apdo_max_ibus;
+ 			}
+ 			pdm_err("exit request vbus=%d ibus=%d\n", req_vbus, req_ibus);
+-			adapter_dev_set_cap_xm(pinfo->pd_adapter, MTK_PD_APDO, req_vbus, req_ibus);
++			adapter_dev_set_cap_xm(pdpm->pinfo->pd_adapter, MTK_PD_APDO, req_vbus, req_ibus);
+ 		}
+ 		msleep(500);
+ 		charger_dev_get_vbus(pdpm->charger_dev, &pdpm->mt6375_vbus);
+@@ -1003,9 +1006,9 @@
+ 		if (!pdpm->input_suspend && !pdpm->smart_soclmt_trig) {
+ 			charger_dev_enable_powerpath(pdpm->charger_dev, true);
+ 			if(pdpm->bms_i2c_error_count >= 3)
+-				vote(pinfo->icl_votable, ICL_VOTER, true, 500);
++				vote(pdpm->pinfo->icl_votable, ICL_VOTER, true, 500);
+ 			else
+-				vote(pinfo->icl_votable, ICL_VOTER, true, 3000);
++				vote(pdpm->pinfo->icl_votable, ICL_VOTER, true, 3000);
+ 		}
+ 		pdm_err("icl_effective_result = %d\n", get_effective_result(pdpm->icl_votable));
+ 		// msleep(2000);
+@@ -1384,32 +1387,76 @@
+ 	}
+ 
+ 	rc = of_property_read_u32(node, "fv_ffc", &pdpm->dts_config.fv_ffc);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "fv", &pdpm->dts_config.fv);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "max_fcc", &pdpm->dts_config.max_fcc);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "max_vbus", &pdpm->dts_config.max_vbus);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "max_ibus", &pdpm->dts_config.max_ibus);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "fcc_low_hyst", &pdpm->dts_config.fcc_low_hyst);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "fcc_high_hyst", &pdpm->dts_config.fcc_high_hyst);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "low_tbat", &pdpm->dts_config.low_tbat);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "high_tbat", &pdpm->dts_config.high_tbat);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "high_vbat", &pdpm->dts_config.high_vbat);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "high_soc", &pdpm->dts_config.high_soc);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "low_fcc", &pdpm->dts_config.low_fcc);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "cv_vbat", &pdpm->dts_config.cv_vbat);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "cv_vbat_ffc", &pdpm->dts_config.cv_vbat_ffc);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "cv_ibat", &pdpm->dts_config.cv_ibat);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "switch1_1_enter", &pdpm->dts_config.switch1_1_enter);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "switch1_1_exit", &pdpm->dts_config.switch1_1_exit);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "switch2_1_enter", &pdpm->dts_config.switch2_1_enter);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "switch2_1_exit", &pdpm->dts_config.switch2_1_exit);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "pdm_ibus_gap", &pdpm->dts_config.pdm_ibus_gap);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "min_pdo_vbus", &pdpm->dts_config.min_pdo_vbus);
++	if (rc)
++		return rc;
+ 	rc = of_property_read_u32(node, "max_pdo_vbus", &pdpm->dts_config.max_pdo_vbus);
++	if (rc)
++		return rc;
+ 	pdpm->support_4_1_mode = of_property_read_bool(node, "support_4_1_mode");
+ 
+ 	pdpm->vbus_control_gpio = of_get_named_gpio(node, "mt6375_control_gpio", 0);
+-	if (!gpio_is_valid(pdpm->vbus_control_gpio))
+-		pdm_err("failed to parse vbus_control_gpio\n");
++	if (pdpm->vbus_control_gpio < 0 && pdpm->vbus_control_gpio != -ENOENT)
++		return pdpm->vbus_control_gpio;
+ 	pdm_info("parse config, FV = %d, FV_FFC = %d, FCC = [%d %d %d], MAX_VBUS = %d, MAX_IBUS = %d, CV = [%d %d %d], ENTRY = [%d %d %d %d %d], PDO_GAP = [%d %d %d]\n",
+ 			pdpm->dts_config.fv, pdpm->dts_config.fv_ffc, pdpm->dts_config.max_fcc, pdpm->dts_config.fcc_low_hyst, pdpm->dts_config.fcc_high_hyst,
+ 			pdpm->dts_config.max_vbus, pdpm->dts_config.max_ibus, pdpm->dts_config.cv_vbat, pdpm->dts_config.cv_vbat_ffc, pdpm->dts_config.cv_ibat,
+@@ -1449,6 +1496,27 @@
  #endif
  MODULE_DEVICE_TABLE(of, pdm_of_match);
  
@@ -110,10 +701,24 @@
 +	cancel_delayed_work_sync(&pdpm->main_sm_work);
 +}
 +
++static void pdm_put_refs(void *arg)
++{
++	struct usbpd_pm *pdpm = arg;
++
++	if (pdpm->batt_psy)
++		power_supply_put(pdpm->batt_psy);
++	if (pdpm->usb_psy)
++		power_supply_put(pdpm->usb_psy);
++	if (pdpm->charger_dev)
++		put_device(&pdpm->charger_dev->dev);
++	if (pdpm->master_dev)
++		put_device(&pdpm->master_dev->dev);
++}
++
  static int pdm_probe(struct platform_device *pdev)
  {
  	int ret = 0;
-@@ -1457,8 +1464,10 @@
+@@ -1457,8 +1525,10 @@
  	const struct of_device_id *of_id;
  
  	of_id = of_match_device(pdm_of_match, &pdev->dev);
@@ -125,16 +730,51 @@
  	if (!pdpm)
  		return -ENOMEM;
  
-@@ -1498,12 +1507,15 @@
+@@ -1472,24 +1542,27 @@
+ 
+ 	ret = pd_policy_parse_dt(pdpm);
+ 	if (ret < 0) {
+-		pdm_err("success use pd_single_cp_manager\n");
+ 		pdm_err("failed to parse DTS\n");
+ 		return ret;
+ 	}
+ 
++	ret = devm_add_action_or_reset(dev, pdm_put_refs, pdpm);
++	if (ret)
++		return ret;
++
+ 	if (!pdm_check_cp_dev(pdpm)) {
+ 		pdm_err("failed to check charger device\n");
+-		return -ENODEV;
++		return -EPROBE_DEFER;
+ 	}
+ 
+ 	if (!pdm_check_psy(pdpm)) {
+ 		pdm_err("failed to check psy\n");
+-		return -ENODEV;
++		return -EPROBE_DEFER;
+ 	}
+ 
+-    if (!pdm_check_votable(pdpm)) {
++	if (!pdm_check_votable(pdpm)) {
+ 		pdm_err("failed to check votable\n");
+-		return -ENODEV;
++		return -EPROBE_DEFER;
+ 	}
+ 
+ 	if (gpio_is_valid(pdpm->vbus_control_gpio))
+@@ -1497,13 +1570,15 @@
+ 	INIT_WORK(&pdpm->psy_change_work, pdm_psy_change);
  	INIT_DELAYED_WORK(&pdpm->main_sm_work, pdm_main_sm);
  
- 	pdpm->nb.notifier_call = usbpdm_psy_notifier_cb;
+-	pdpm->nb.notifier_call = usbpdm_psy_notifier_cb;
 -	power_supply_reg_notifier(&pdpm->nb);
+-
+ 	pdpm->cp_work_mode = SC8561_FORWARD_2_1_CHARGER_MODE;
++	pdpm->nb.notifier_call = usbpdm_psy_notifier_cb;
 +	ret = power_supply_reg_notifier(&pdpm->nb);
 +	if (ret)
 +		return ret;
- 
- 	pdpm->cp_work_mode = SC8561_FORWARD_2_1_CHARGER_MODE;
  
  	ret = sysfs_create_group(&pdpm->dev->kobj, &pdm_attr_group);
  	if (ret) {
@@ -142,7 +782,7 @@
  		pdm_err("failed to register sysfs\n");
  		return ret;
  	}
-@@ -1512,15 +1524,12 @@
+@@ -1512,15 +1587,12 @@
  	return ret;
  }
  
