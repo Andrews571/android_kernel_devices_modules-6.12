@@ -1,0 +1,52 @@
+name: Malachite vendor compatibility
+on:
+  push:
+    branches: [malachite/6.12-integration]
+    paths:
+      - .github/workflows/malachite-vendor.yml
+      - tools/malachite/check-vendor.py
+      - tools/malachite/mali/ack-6.12.patch
+      - tools/malachite/mitee-6.12.patch
+      - tools/malachite/compare_dt.py
+permissions:
+  contents: read
+jobs:
+  vendor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Read pinned MiTEE userspace and Mali CSF without running vendor code
+        run: |
+          set -euo pipefail
+          dest=$(mktemp -d)
+          trap 'rm -rf "$dest"' EXIT
+          rev=8a89f6348aa2e2e19ac8cc8ac5ac562cbb51175a
+          repo=https://github.com/FMIUI/proprietary_vendor_xiaomi_malachite.git
+          git init -q "$dest"
+          git -C "$dest" remote add origin "$repo"
+          git -C "$dest" config remote.origin.promisor true
+          git -C "$dest" config remote.origin.partialclonefilter blob:none
+          git -C "$dest" fetch -q --depth=1 --filter=blob:none origin "$rev"
+          test "$(git -C "$dest" rev-parse FETCH_HEAD)" = "$rev"
+          files=(
+            proprietary/vendor/bin/hw/android.hardware.gatekeeper-service.mitee
+            proprietary/vendor/etc/init/android.hardware.gatekeeper-service.mitee.rc
+            proprietary/vendor/etc/vintf/manifest/android.hardware.gatekeeper-service.mitee.xml
+            proprietary/vendor/firmware/mali_csffw.bin
+            proprietary/vendor/bin/hw/android.hardware.identity-service.mitee@5.0
+            proprietary/vendor/bin/hw/android.hardware.security.keymint@3.0-service.mitee
+            proprietary/vendor/etc/init/android.hardware.identity@5.0-service.mitee.rc
+            proprietary/vendor/etc/init/android.hardware.security.keymint.mitee@3.0-service.rc
+            proprietary/vendor/etc/vintf/manifest/android.hardware.identity@5.0-service.mitee.xml
+            proprietary/vendor/etc/vintf/manifest/android.hardware.security.keymint-service.mitee.xml
+            proprietary/vendor/etc/vintf/manifest/android.hardware.security.secureclock-service.mitee.xml
+            proprietary/vendor/etc/vintf/manifest/android.hardware.security.sharedsecret-service.mitee.xml
+            proprietary/vendor/bin/tee-supplicant
+            proprietary/vendor/etc/init/tee-supplicant.rc
+            proprietary/vendor/lib64/libteecli.so
+          )
+          git -C "$dest" checkout -q "$rev" -- "${files[@]}"
+          python3 tools/malachite/check-vendor.py "$dest/proprietary/vendor"
