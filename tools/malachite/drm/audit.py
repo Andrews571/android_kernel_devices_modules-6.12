@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0
 """Collect link evidence from temporary builds. No driver is installed or loaded."""
+import shutil
 import json
 import os
 import subprocess
@@ -45,6 +46,9 @@ def collect(root, directories):
                 crc, sym, owner, *_ = line.split()
                 if canonical(Path(owner).name) == name:
                     exports[sym] = int(crc, 16)
+            stage = root.parent / "binaries"
+            stage.mkdir(exist_ok=True)
+            shutil.copyfile(ko, stage / ko.name)
             with (root / (name + ".json")).open("x") as fp:
                 json.dump(dict(deps=deps, imports=imports, exports=exports), fp)
 
@@ -109,10 +113,11 @@ if __name__ == "__main__":
             bootprof log_store usb_meta mtk_pep mtk_pep20 mtk_pep40 mtk_pep45
             leds_mtk_disp leds_mtk_pwm regulator_vibrator timer_mediatek mtk_vmm_spm pidmap mtk_printk_ctrl
             cache_parity bus_parity dbg_error_flag dbgtop_drm last_bus pmic_lvsys_notify mtk_battery_oc_throttling
-            zsmalloc zram reboot_mode syscon_reboot_mode reset_ti_syscon arm_dsu_pmu 8250_mtk mtk_uart_apdma mtk_icc_core""".split())
+            zsmalloc zram reboot_mode syscon_reboot_mode reset_ti_syscon arm_dsu_pmu 8250_mtk mtk_uart_apdma mtk_icc_core
+            vcp_status mtk_mm_monitor_controller mtk_mmdebug_vcp_stub mtk_mmdvfs_v3 mmqos_common mmqos_mt6878""".split())
         if first_stage - mods.keys():
             raise ValueError(f"missing first-stage candidates: {sorted(first_stage - mods.keys())}")
-        if len(mods) != 184 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 190 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:
@@ -160,6 +165,10 @@ if __name__ == "__main__":
             "mtk_dvfsrc_helper": {"mtk_dvfsrc", "mtk_dramc", "mtk_mmdvfs_debug"},
             "mtk_dvfsrc_regulator": {"mtk_dvfsrc"},
             "mtk_dvfsrc_devfreq": {"mtk_dvfsrc"},
+            "mmqos_mt6878": {"mmqos_common"},
+            "mmqos_common": {"mtk_icc_core", "vcp_status", "mtk_mm_monitor_controller",
+                             "emi", "mtk_dramc", "mtk_tinysys_ipi", "mtk_mmdvfs_debug",
+                             "mtk_mmdvfs_v3", "mtk_smi", "mtk_mmdvfs"},
             "mtk_emi": {"mtk_dvfsrc"},
             "pinctrl_mt6363": {"pinctrl_mtk_v2"},
             "mtk_iommu": {"iommu_secure", "mtk_smi_dbg", "iommu_debug"},

@@ -76,3 +76,5 @@ modinfo -F alias "$out/mt6375-auxadc.ko" | grep -F 'mediatek,mt6375-auxadc'
 modinfo -F alias "$out/mt6338-core.ko" | grep -F 'mediatek,mt6338_pmic'
 python3 tools/malachite/drm/audit.py collect "$out"
 cp "$out/Module.symvers" "$MALACHITE_EXPORTS/power.symvers"
+
+bash tools/malachite/mmqos.sh "$kernel" --link
