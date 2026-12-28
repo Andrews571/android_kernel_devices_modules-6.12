@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import runpy
 import shutil
+import subprocess
 import sys
 
 api = runpy.run_path(str(Path(__file__).with_name("stage-ramdisk.py")))
@@ -54,6 +55,42 @@ def test():
         raise AssertionError(bad)
 
 
+def verify_vendor(out, graph, orders):
+    version = api["RELEASE"]
+    tree = out / "vendor_dlkm"
+    folder = tree / "lib/modules"
+    base = out / "depmod"
+    modules = base / "lib/modules" / version
+    modules.mkdir(parents=True)
+    for ko in folder.glob("*.ko"):
+        os.link(ko, modules / ko.name)
+    shutil.copyfile(folder / "modules.load", modules / "modules.order")
+    (modules / "modules.builtin").touch()
+    (modules / "modules.builtin.modinfo").touch()
+    subprocess.run(["depmod","-b",base,version],check=True)
+    deps = {}
+    for line in (modules / "modules.dep").read_text().splitlines():
+        name, providers = line.split(":",1)
+        deps[key(name)] = {key(x) for x in providers.split()}
+    resident = set(orders["vendor_ramdisk"] + orders["system"])
+    if set(deps) != set(orders["vendor"]):
+        raise ValueError("vendor dependency inventory")
+    for name in orders["vendor"]:
+        if not graph[name] <= deps[name] | resident:
+            raise ValueError((name, graph[name] - deps[name] - resident))
+    for name in ("modules.dep","modules.alias","modules.softdep"):
+        shutil.copyfile(modules / name, folder / name)
+    image = out / "vendor_dlkm.img"
+    unpacked = out / "readback"
+    subprocess.run(["mkfs.erofs","-T","0",image,tree],check=True)
+    subprocess.run(["fsck.erofs","--extract="+str(unpacked),image],check=True)
+    def contents(path):
+        return {p.name:digest(p) for p in path.iterdir()}
+    if contents(folder) != contents(unpacked / "lib/modules"):
+        raise ValueError("vendor_dlkm EROFS readback failed")
+    print("Verified vendor_dlkm EROFS", len(deps), "modules", image.stat().st_size, "bytes")
+
+
 def build(root, profile, requests):
     files = api["inventory"](root)
     mods = api["evidence"](root)
@@ -94,13 +131,21 @@ def build(root, profile, requests):
         path.write_text("".join(files[n].name + "\n" for n in order))
         if read(path) != order or any(not (folder / files[n].name).is_file() for n in order):
             raise ValueError(path)
-    manifest = dict(profile=profile, load=orders, unresolved=missing, unassigned=held,
+    # The two-gauge manager registers "battery" independently. The board
+    # check rejects an active binding. Keep the module for build testing only.
+    if held != ["mtk_battery_manager"]:
+        raise ValueError(("review partition ownership", held))
+    for label in labels[:2]:
+        if "mediatek_cpufreq_hw" not in orders[label]:
+            raise ValueError("CPUFreq provider missing")
+    verify_vendor(out, graph, orders)
+    manifest = dict(profile=profile, load=orders, unresolved=missing, excluded=held,
                     sha256=copies, flashable=False)
     (out / "manifest.json").write_text(json.dumps(manifest, sort_keys=True, indent=2)+"\n")
     print("Verified partition plan", profile, len(graph), "modules", len(copies), "copies")
     for label in labels:
         print("Placement", profile, label, len(orders[label]), "unresolved", len(missing[label]))
-    print("Unassigned", profile, len(held), *held)
+    print("Build-only", profile, len(held), *held)
 
 
 if __name__ == "__main__":

@@ -837,3 +837,33 @@ for tree in (old, board):
         except ValueError:
             continue
         raise AssertionError(key)
+
+
+def check_cpu_domains(tree):
+    hw, hybrid = "mediatek,cpufreq-hw", "mediatek,cpufreq-hybrid"
+    nodes = active_nodes(tree, [hw, hybrid])
+    controller, = nodes[hw]
+    hvfs, = nodes[hybrid]
+    if hvfs.split("/")[-1].split("@")[0] != "cpuhvfs":
+        raise ValueError("missing cpuhvfs node lookup")
+    windows = list(struct.iter_unpack(">QQ", tree[controller, "reg"]))
+    regions = list(struct.iter_unpack(">QQ", tree[hvfs, "reg"]))
+    if windows != [(0x11bc10, 0x120), (0x11bd30, 0x120)]:
+        raise ValueError("unexpected CPU performance windows")
+    if regions[:2] != [(0x114400, 0xc00), (0x11bc00, 0x1400)]:
+        raise ValueError("unexpected USRAM/CSRAM aperture")
+    if tree[controller, "#performance-domain-cells"] != struct.pack(">I", 1):
+        raise ValueError("CPU performance cell count")
+    for cluster in range(2):
+        for core in range(4):
+            node = f"/cpus/cpu@{cluster * 256 + core:x}"
+            if tree[node, "performance-domains"] != tree[controller, "phandle"] + struct.pack(">I", cluster):
+                raise ValueError(f"CPU domain mismatch {node}")
+    print("Verified CPUFreq HW on eight cores, two domains and USRAM/CSRAM")
+
+
+for tree in (old, board):
+    check_cpu_domains(tree)
+
+    if active_nodes(tree, ["mediatek,battery manager"])["mediatek,battery manager"]:
+        raise ValueError("revisit dual-gauge manager exclusion")

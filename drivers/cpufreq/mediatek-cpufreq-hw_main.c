@@ -13,6 +13,7 @@
 #include <linux/module.h>
 #include <linux/notifier.h>
 #include <linux/of_address.h>
+#include <linux/of_device.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/panic_notifier.h>
@@ -727,10 +728,20 @@ static int mtk_cpufreq_hw_driver_probe(struct platform_device *pdev)
 		dev_info(&pdev->dev, "CPUFreq HW driver failed to register\n");
 		return ret;
 	}
-	register_die_notifier(&die_blk);
-	atomic_notifier_chain_register(&panic_notifier_list, &panic_blk);
+	ret = register_die_notifier(&die_blk);
+	if (ret)
+		goto unregister_driver;
+	ret = atomic_notifier_chain_register(&panic_notifier_list, &panic_blk);
+	if (ret) {
+		unregister_die_notifier(&die_blk);
+		goto unregister_driver;
+	}
 
 	return 0;
+
+unregister_driver:
+	cpufreq_unregister_driver(&cpufreq_mtk_hw_driver);
+	return ret;
 
 release_region:
 	release_mem_region(csram_res->start, resource_size(csram_res));
@@ -739,6 +750,8 @@ release_region:
 
 static void mtk_cpufreq_hw_driver_remove(struct platform_device *pdev)
 {
+	atomic_notifier_chain_unregister(&panic_notifier_list, &panic_blk);
+	unregister_die_notifier(&die_blk);
 	cpufreq_unregister_driver(&cpufreq_mtk_hw_driver);
 }
 

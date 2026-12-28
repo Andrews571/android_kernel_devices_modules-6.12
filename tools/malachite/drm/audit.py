@@ -117,11 +117,11 @@ if __name__ == "__main__":
             bootprof log_store usb_meta mtk_pep mtk_pep20 mtk_pep40 mtk_pep45
             leds_mtk_disp leds_mtk_pwm regulator_vibrator timer_mediatek mtk_vmm_spm pidmap mtk_printk_ctrl
             cache_parity bus_parity dbg_error_flag dbgtop_drm last_bus pmic_lvsys_notify mtk_battery_oc_throttling
-            zsmalloc zram reboot_mode syscon_reboot_mode reset_ti_syscon arm_dsu_pmu 8250_mtk mtk_uart_apdma mtk_icc_core
+            mediatek_cpufreq_hw zsmalloc zram reboot_mode syscon_reboot_mode reset_ti_syscon arm_dsu_pmu 8250_mtk mtk_uart_apdma mtk_icc_core
             vcp_status mtk_mmdebug_vcp_stub mtk_mmdvfs_v3 mmqos_common mmqos_mt6878""".split())
         if first_stage - mods.keys():
             raise ValueError(f"missing first-stage candidates: {sorted(first_stage - mods.keys())}")
-        if len(mods) != 192 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 193 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:

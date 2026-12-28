@@ -6,6 +6,8 @@ on:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/link-gpueb.sh
       - tools/malachite/link-early.sh
+      - tools/malachite/link-cpufreq.sh
+      - 'drivers/cpufreq/**'
       - tools/malachite/link-supply.sh
       - tools/malachite/link-power.sh
       - tools/malachite/link-verifiers.sh
@@ -130,7 +132,7 @@ jobs:
           ) &
           ack_pid=$!
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev libbpf-dev cmake pkg-config libzstd-dev lz4 kmod cpio zstd device-tree-compiler
+          sudo apt-get install -y -qq clang lld llvm flex bison bc libssl-dev libelf-dev libdw-dev libbpf-dev cmake pkg-config libzstd-dev lz4 kmod cpio zstd erofs-utils device-tree-compiler
           # Ubuntu 24.04's older encoder stops at 4096 per-CPU variables.
           git init -q /tmp/dwarves
           git -C /tmp/dwarves fetch -q --depth=1 https://github.com/acmel/dwarves 1cb4202ed2cbd591734f6b7fb1d2b8aa8eb5a1c3
@@ -156,6 +158,8 @@ jobs:
         run: bash tools/malachite/link-gpueb.sh /tmp/k
       - name: Link MT6878 clocks, pin control and external interrupts
         run: bash tools/malachite/link-early.sh /tmp/k
+      - name: Verify CPUFreq HW and fast DVFS provider
+        run: bash tools/malachite/link-cpufreq.sh /tmp/k
       - name: Link command queue, fence and notification providers
         if: ${{ !cancelled() && env.MALACHITE_EXPORTS != '' }}
         run: bash tools/malachite/link-cmdq.sh /tmp/k
