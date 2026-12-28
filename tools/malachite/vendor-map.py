@@ -128,6 +128,89 @@ def report(rows, base=HERE):
     return flat, ranking
 
 
+# Direct module imports reported by modinfo in the strict 6.12 vendor job.
+# Keep separate from the 6.1 graph used only for ranking missing names.
+VENDOR_CLIENTS = {
+    "atf_logger": [],
+    "c2k_usb": ["ccci_md_all"],
+    "c2k_usb_f_via_atc": ["c2k_usb"],
+    "c2k_usb_f_via_ets": ["c2k_usb"],
+    "c2k_usb_f_via_modem": ["c2k_usb"],
+    "camera_af_media": [],
+    "ccidvfs": ["cpufreq_sugov_ext"],
+    "cpudvfs": [],
+    "cpufreq_sugov_ext": ["thermal_interface"],
+    "cpuqos_v3": [],
+    "gz_ipc_mod": ["gz_trusty_mod"],
+    "gz_irq_mod": ["gz_trusty_mod"],
+    "gz_log_mod": ["gz_trusty_mod"],
+    "gz_trusty_mod": [],
+    "gz_tz_system": ["gz_ipc_mod", "gz_trusty_mod"],
+    "gz_virtio_mod": ["gz_trusty_mod"],
+    "hf_manager": [],
+    "load_track": [],
+    "main2_vcm": [],
+    "main3_vcm": [],
+    "main4_vcm": [],
+    "main_vcm": [],
+    "md_cooling_all": ["ccci_md_all", "thermal_trace"],
+    "mddp": ["ccci_md_all"],
+    "mtk_btcvsd": [],
+    "mtk_cg_peak_power_throttling": [],
+    "mtk_cm_ipi": ["tinysys_scmi"],
+    "mtk_cm_mgr": ["mtk_cm_ipi", "mtk_disp_notify"],
+    "mtk_cm_mgr_mt6878": ["mtk_cm_ipi", "mtk_cm_mgr", "mtk_dramc", "mtk_dvfsrc"],
+    "mtk_composite": [],
+    "mtk_core_ctl": ["cpufreq_sugov_ext", "mtk_cpu_power_throttling", "scheduler", "thermal_interface"],
+    "mtk_cpu_power_throttling": ["mtk_battery_oc_throttling", "mtk_bp_thl", "mtk_low_battery_throttling"],
+    "mtk_gpu_power_throttling": ["mtk_battery_oc_throttling", "mtk_bp_thl", "mtk_gpufreq_wrapper", "mtk_low_battery_throttling"],
+    "mtk_ioctl_powerhal": [],
+    "mtk_ioctl_touch_boost": [],
+    "mtk_jpeg": ["mtk_smi"],
+    "mtk_lpm": [],
+    "mtk_lpm_dbg_common_v2": ["mtk_lpm", "mtk_swpm"],
+    "mtk_lpm_plat_v1": ["mtk_lpm", "mtk_lpm_dbg_common_v2"],
+    "mtk_md_power_throttling": ["ccci_md_all", "mtk_battery_oc_throttling", "mtk_bp_thl", "mtk_low_battery_throttling", "pmic_lbat_service"],
+    "mtk_perf_common": ["blocktag", "cpufreq_sugov_ext", "mtk_qos", "thermal_interface"],
+    "mtk_perf_ioctl": [],
+    "mtk_perf_ioctl_magt": [],
+    "mtk_pmic_oc_debug": ["ccci_md_all"],
+    "mtk_scp_ultra": ["mtk_afe_external"],
+    "mtk_ssc": ["tinysys_scmi"],
+    "mtk_ssc_dbg_v2": ["mtk_ssc"],
+    "mtk_swpm": ["mtk_qos", "sspm_v3", "tinysys_scmi"],
+    "mtk_swpm_dbg_common_v1": ["ged", "mtk_gpu_hal", "mtk_swpm", "mtk_swpm_perf_arm_pmu"],
+    "mtk_u_ether": ["rps_perf"],
+    "mtk_usb_f_rndis": ["mtk_u_ether"],
+    "mtk_vmm_notifier": [],
+    "mtk_vow": ["mtk_tinysys_ipi", "scp"],
+    "powerhal_cpu_ctrl": ["ccidvfs", "mtk_ioctl_powerhal"],
+    "scheduler": ["cpufreq_sugov_ext", "cpuqos_v3", "powerhal_cpu_ctrl", "thermal_interface"],
+    "sub_vcm": [],
+    "task_turbo": ["cpufreq_sugov_ext", "scheduler"],
+    "thermal_trace": ["thermal_interface"],
+    "touch_boost": ["mtk_ioctl_touch_boost"],
+    "trace_mmstat": [],
+    "uload_ind": ["load_track"],
+}
+
+
+def verify_clients(vendor, ramdisk):
+    ordered = [key(name) for name in vendor]
+    resident = set(map(key, ramdisk))
+    seen = set()
+    for name in ordered:
+        if name in seen or name in resident:
+            raise ValueError(f"duplicate vendor module {name}")
+        missing = set(VENDOR_CLIENTS.get(name, ())) - seen - resident
+        if missing:
+            raise ValueError(f"{name}: unavailable providers {sorted(missing)}")
+        seen.add(name)
+    absent = VENDOR_CLIENTS.keys() - seen
+    if absent:
+        raise ValueError(f"missing vendor clients {sorted(absent)}")
+
+
 def matrix(rows, base=HERE):
     """Generate a deterministic reference-to-candidate table, never a load list."""
     flat, ranking = report(rows, base)
@@ -137,6 +220,7 @@ def matrix(rows, base=HERE):
         parts = {"ramdisk": folder / "modules.load.vendor_ramdisk",
                  "vendor": folder / "modules.load.vendor",
                  "system": base / "modules.load.system.6.12"}
+        verify_clients(read_list(parts["vendor"]), read_list(parts["ramdisk"]))
         mapping = {}
         for part, path in parts.items():
             for index, module in enumerate(read_list(path), 1):
