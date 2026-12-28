@@ -29,6 +29,13 @@ on:
       - 'sound/soc/mediatek/common/mtk-afe-external.*'
       - 'drivers/misc/mediatek/scp/**'
       - 'drivers/misc/mediatek/conn_scp/**'
+      - tools/malachite/link-vendor.sh
+      - 'drivers/misc/mediatek/cm_mgr/**'
+      - 'drivers/misc/mediatek/ssc/**'
+      - 'drivers/misc/mediatek/atf/**'
+      - 'drivers/misc/mediatek/performance/**'
+      - 'drivers/misc/mediatek/mddp/**'
+      - 'drivers/misc/mediatek/power_throttling/**'
       - tools/malachite/link-modem.sh
       - 'drivers/misc/mediatek/eccci/**'
       - 'drivers/misc/mediatek/ccci_util/**'
@@ -218,6 +225,8 @@ jobs:
         run: bash tools/malachite/link-thermal.sh /tmp/k
       - name: Link SCP, CCCI modem, CCIF, DPMAIF and connectivity interfaces
         run: bash tools/malachite/link-modem.sh /tmp/k
+      - name: Link vendor thermal, power, networking and performance clients
+        run: bash tools/malachite/link-vendor.sh /tmp/k
       - name: Check integrated module graph and all versioned imports
         run: python3 tools/malachite/drm/audit.py /tmp/k/Module.symvers
       - name: Link isolated Xiaomi charging variant against versioned providers

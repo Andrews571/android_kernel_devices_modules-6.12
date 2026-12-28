@@ -1,0 +1,55 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
+# Strict ARM64 build only. Never load these drivers or change device policy.
+set -euo pipefail
+kernel=$(realpath "$1")
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+m=$PWD/drivers/misc/mediatek
+th=$PWD/drivers/thermal/mediatek
+perf=$m/performance
+cp "$m"/power_throttling/mtk_{cpu,gpu,md}_power_throttling.c "$out/"
+cp "$th"/{thermal_trace,md_cooling,md_cooling_debugfs}.c "$out/"
+cp "$m"/cm_mgr/{mtk_cm_ipi,mtk_cm_mgr_common,mtk_cm_mgr_mt6878}.c "$out/"
+cp "$m"/ssc/ssc_module.c "$m"/atf/{tfa_debug,atf_log}.c "$out/"
+cp "$perf"/perf_ioctl/{ioctl_touch_boost,ioctl_powerhal,perf_ioctl}.c "$out/"
+cp "$perf"/{load_track/load_track,uload_ind/uload_ind}.c "$out/"
+cp -r "$m/mddp" "$out/"
+mods=(mtk_cpu_power_throttling mtk_gpu_power_throttling mtk_md_power_throttling thermal_trace md_cooling_all mtk_cm_ipi mtk_cm_mgr mtk_cm_mgr_mt6878 mtk-ssc mddp mtk_ioctl_touch_boost mtk_ioctl_powerhal mtk_perf_ioctl load_track uload_ind atf_logger)
+cat > "$out/Kbuild" <<EOF
+LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -I$th -I$kernel/drivers/thermal -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$m/sched/core_ctl
+ccflags-y += -I$PWD/drivers/gpu/mediatek/gpufreq/v2/include -I$PWD/drivers/gpu/drm/mediatek/mediatek_v2
+ccflags-y += -I$m/cm_mgr -I$m/tinysys_scmi -I$m/ssc/inc -I$m/ssc -I$m/atf -I$m/sspm -I$m/sspm/v3
+ccflags-y += -I$PWD/drivers/memory/mediatek -I$PWD/drivers/soc/mediatek -I$PWD/include/soc/mediatek
+ccflags-y += -I$perf -I$perf/include -I$perf/perf_ioctl -I$perf/fpsgo_v8/base/include -I$perf/uload_ind -I$perf/load_track
+ccflags-y += -I$m/mddp -I$m/mddp/include -I$m/mddp/ctrl -I$m/mddp/filter -I$m/mddp/usage
+ccflags-y += -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_MTK_TINYSYS_SSPM_V3=1
+obj-m := ${mods[*]/%/.o}
+md_cooling_all-y := md_cooling.o md_cooling_debugfs.o
+mtk_cm_mgr-y := mtk_cm_mgr_common.o
+mtk-ssc-y := ssc_module.o
+mtk_ioctl_touch_boost-y := ioctl_touch_boost.o
+mtk_ioctl_powerhal-y := ioctl_powerhal.o
+mtk_perf_ioctl-y := perf_ioctl.o
+atf_logger-y := tfa_debug.o atf_log.o
+mddp-y := mddp/ctrl/mddp_dev.o mddp/ctrl/mddp_if.o mddp/ctrl/mddp_ipc.o mddp/ctrl/mddp_sm.o mddp/ctrl/mddpwh_sm.o
+mddp-y += mddp/filter/mddp_f_dev.o mddp/filter/mddp_filter.o mddp/usage/mddp_usage.o
+EOF
+for key in MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
+    MTK_CPU_POWER_THROTTLING MTK_GPU_POWER_THROTTLING MTK_MD_POWER_THROTTLING MTK_MD_THERMAL MTK_THERMAL_INTERFACE \
+    MTK_THERMAL_TRACE MTK_CM_IPI MTK_CM_MGR MTK_CM_MGR_MT6878 MTK_DRAMC MTK_DVFSRC DEVICE_MODULES_DRM_MEDIATEK \
+    MTK_SSC_MODULE MTK_AEE_FEATURE MTK_MDDP_SUPPORT MTK_ECCCI_DRIVER MTK_ATF_LOGGER MTK_LOAD_TRACKER \
+    MTK_TINYSYS_SCMI MTK_TINYSYS_SSPM_SUPPORT MTK_FPSGO_V8 MTK_FPSGO_V3; do
+    grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
+    echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
+done
+providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,xm-tcpc,thermal,modem}.symvers)
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+for mod in "${mods[@]}"; do
+    ko="$out/$mod.ko"
+    llvm-readelf -h "$ko" | grep AArch64
+    test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+    echo "$mod.ko depends on $(modinfo -F depends "$ko")"
+done
+python3 tools/malachite/drm/audit.py collect "$out"

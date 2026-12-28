@@ -64,3 +64,4 @@ for pair in scp:mtk_tinysys_ipi scp:mtk_mbox scp:mtk_afe_external connscp:scp co
     grep -Fx "${pair#*:}" "$out/${pair%:*}.deps"
 done
 python3 tools/malachite/drm/audit.py collect "$out"
+cp "$out/Module.symvers" "$MALACHITE_EXPORTS/modem.symvers"

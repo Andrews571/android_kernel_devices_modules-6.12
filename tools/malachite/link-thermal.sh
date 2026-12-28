@@ -104,3 +104,4 @@ awk '$3 ~ /\/(pmic_lvsys_notify)$/ {print}' "$out/Module.symvers" > "$MALACHITE_
 python3 tools/malachite/drm/audit.py collect "$out"
 awk '$3 ~ /\/connadp$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/connadp.symvers"
 test -s "$MALACHITE_EXPORTS/connadp.symvers"
+cp "$out/Module.symvers" "$MALACHITE_EXPORTS/thermal.symvers"
