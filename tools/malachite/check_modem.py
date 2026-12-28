@@ -76,6 +76,7 @@ def inspect(tree, active_nodes, vin5):
 
 
 def verify(reference, candidate, active_nodes):
+    verify_scp(reference, candidate, active_nodes)
     inspect(reference, active_nodes, 0x17)
     checks = inspect(candidate, active_nodes, 0x1b)
     altered = candidate.copy()
@@ -90,3 +91,43 @@ def verify(reference, candidate, active_nodes):
         altered[key] = original
     print("Verified modem, CCIF, DPMAIF, supplies and AUXADC on both trees.",
           len(checks), "missing properties rejected individually.")
+
+
+def verify_scp(reference, candidate, active_nodes):
+    # Compare physical resources and firmware message layouts. Numeric phandles
+    # can differ across builds, so resolve the CCIF clock providers first.
+    groups = {
+        "scp": "reg reg-names interrupts interrupt-names core-0 core-nums twohart "
+               "scp-sram-size mbox-count send-table #recv-cells-mode recv-table "
+               "scp-feature-tbl scp-mem-tbl scp-protect scp-mem-key",
+        "scp-dvfs": "scp-core-online-mask dvfs-opp scp-dvfs-flag clock-names",
+        "ccci_md_scp": "reg clock-names",
+        "mt6897-conn_scp": "scp-shm-size scp-remap-offset scp-remap-size scp-remap-addr ipi-mbox-size",
+        "wifi-level-cooler": "#cooling-cells",
+    }
+
+    def resources(tree):
+        values = {}
+        handles = {v: p for (p, k), v in tree.items() if k == "phandle"}
+        for name, keys in groups.items():
+            compat = "mediatek," + name
+            path, = active_nodes(tree, [compat])[compat]
+            for key in keys.split():
+                values[name, key] = tree[path, key]
+            if name == "ccci_md_scp":
+                clocks = tree[path, "clocks"]
+                if len(clocks) != 16:
+                    raise ValueError("expected AP and MD CCIF2 clocks")
+                values[name, "clocks"] = tuple(
+                    (handles[clocks[i:i+4]], clocks[i+4:i+8]) for i in (0, 8))
+        return values
+
+    baseline = resources(reference)
+    actual = resources(candidate)
+    changes = [key for key in baseline if baseline[key] != actual[key]]
+    if changes:
+        raise ValueError(f"review SCP integration changes {changes}")
+    if actual["scp", "mbox-count"] != cells(4) or actual["scp", "scp-sram-size"] != cells(1 << 20):
+        raise ValueError("unexpected MT6878 SCP layout")
+    print("Verified SCP resources and message tables, CCIF2, connectivity and Wi-Fi cooling",
+          len(actual), "properties")
