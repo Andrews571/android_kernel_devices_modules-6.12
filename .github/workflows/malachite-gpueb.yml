@@ -47,6 +47,7 @@ on:
       - tools/malachite/link-mitee.sh
       - tools/malachite/test-mitee.py
       - tools/malachite/partition-plan.py
+      - tools/malachite/modules.load.system.6.12
       - tools/malachite/mitee-6.12.patch
       - tools/malachite/check-ffa.py
       - tools/malachite/reference-storage.sh

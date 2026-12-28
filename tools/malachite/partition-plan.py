@@ -135,9 +135,11 @@ def build(root, profile, requests):
     # check rejects an active binding. Keep the module for build testing only.
     if held != ["mtk_battery_manager"]:
         raise ValueError(("review partition ownership", held))
-    for label in labels[:2]:
-        if "mediatek_cpufreq_hw" not in orders[label]:
-            raise ValueError("CPUFreq provider missing")
+    # FMIUI requests CPUFreq in normal boot only. Follow recovery independently.
+    if "mediatek_cpufreq_hw" not in orders["vendor_ramdisk"]:
+        raise ValueError("normal boot lacks CPUFreq")
+    if "mediatek_cpufreq_hw" in orders["recovery"]:
+        raise ValueError("review new recovery CPUFreq dependency")
     verify_vendor(out, graph, orders)
     manifest = dict(profile=profile, load=orders, unresolved=missing, excluded=held,
                     sha256=copies, flashable=False)
@@ -146,6 +148,8 @@ def build(root, profile, requests):
     for label in labels:
         print("Placement", profile, label, len(orders[label]), "unresolved", len(missing[label]))
     print("Build-only", profile, len(held), *held)
+    for label in ("vendor_ramdisk", "recovery", "vendor"):
+        print("Candidate order", profile, label, *(files[n].name for n in orders[label]))
 
 
 if __name__ == "__main__":
@@ -154,5 +158,14 @@ if __name__ == "__main__":
     if not (root / "profiles-verified").is_file():
         raise ValueError("unverified builds")
     requests = {label: read(Path(arg)) for label,arg in zip(labels,sys.argv[1:],strict=True)}
+    # The independent ACK job owns the complete system image. This workflow
+    # rechecks its list and only duplicates the two early memory providers.
+    system = [key(line) for line in Path(__file__).with_name("modules.load.system.6.12").read_text().splitlines()]
+    reference = {"tipc_diag" if name == "diag" else name for name in requests["system"]}
+    if len(system) != 61 or set(system) != reference | {"pwrseq_core"}:
+        raise ValueError("system_dlkm list drift")
+    for dep, consumer in (("zsmalloc","zram"), ("pwrseq_core","hci_uart")):
+        if system.index(dep) >= system.index(consumer):
+            raise ValueError((dep,consumer))
     for profile in ("standard","ISE"):
         build(root, profile, requests)
