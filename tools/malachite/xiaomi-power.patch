@@ -979,7 +979,7 @@
  
  	total_length = of_property_count_elems_of_size(np, "jeita_fcc_cfg_gl", sizeof(u32));
 -	if (total_length < 0) {
-+	if (total_length != sizeof(info->jeita_fcc_cfg_gl) / sizeof(u32)) {
++	if (total_length < 0 || (size_t)total_length * sizeof(u32) != sizeof(info->jeita_fcc_cfg_gl)) {
  		chr_err("failed to read total_length of config\n");
  		return -EINVAL;
  	}
@@ -988,7 +988,7 @@
  
  	total_length = of_property_count_elems_of_size(np, "jeita_fcc_cfg_cn", sizeof(u32));
 -	if (total_length < 0) {
-+	if (total_length != sizeof(info->jeita_fcc_cfg_cn) / sizeof(u32)) {
++	if (total_length < 0 || (size_t)total_length * sizeof(u32) != sizeof(info->jeita_fcc_cfg_cn)) {
  		chr_err("failed to read total_length of config\n");
  		return -EINVAL;
  	}
@@ -997,7 +997,7 @@
  
  	total_length = of_property_count_elems_of_size(np, "jeita_fv_cfg", sizeof(u32));
 -	if (total_length < 0) {
-+	if (total_length != sizeof(info->jeita_fv_cfg) / sizeof(u32)) {
++	if (total_length < 0 || (size_t)total_length * sizeof(u32) != sizeof(info->jeita_fv_cfg)) {
  		chr_err("failed to read total_length of config\n");
  		return -EINVAL;
  	}

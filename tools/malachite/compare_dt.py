@@ -657,3 +657,150 @@ for key in [("/pd_cp_manager", "fv"), ("/charger", "step_chg_cfg_1_cycle_gl"),
         continue
     raise AssertionError(f"changed power data accepted: {key}")
 print("Verified", checked, "Xiaomi power properties and 5 rejection tests")
+
+
+def exercise_profiles(board, reference):
+    import re
+    import shutil
+    import tempfile
+
+    supply = pathlib.Path("drivers/power/supply")
+    source = reference / supply
+    header = (source / "mtk_charger.h").read_text()
+    battery = (source / "mtk_battery.h").read_text()
+    ids = "SWD_5500MAH = 0, NVT_5500MAH, SWD_5110MAH, NVT_5110MAH,"
+    if ids not in " ".join(battery.split()):
+        raise ValueError("review Xiaomi pack IDs")
+    macros = "\n".join(re.findall(r"^#define BATTERY_CYCLE_\w+\s+\d+$", header, re.M))
+
+    def rows(name, width, count):
+        data = board["/charger", name]
+        values = list(struct.iter_unpack(">" + "i" * width, data))
+        if len(values) != count or any(low > high for low, high, *_ in values):
+            raise ValueError(name)
+        if any(a[1]+1 != b[0] for a, b in zip(values, values[1:])):
+            raise ValueError("discontinuous ranges in " + name)
+        return values
+
+    temp = rows("jeita_fv_cfg", 3, 6)
+    for suffix in ("cn", "gl"):
+        current = rows("jeita_fcc_cfg_" + suffix, 5, 6)
+        if [a[:2] for a in current] != [a[:2] for a in temp]:
+            raise ValueError("inconsistent JEITA boundaries")
+    cases = []
+    for pack in range(4):
+        for cycle in [1, *range(100, 1201, 100)]:
+            key = f"step_chg_cfg_{cycle}_cycle" + ("_gl" if pack >= 2 else "")
+            levels = rows(key, 3, 4)
+            currents = [struct.unpack(">I", board["/charger", f"iterm_ffc{band}_{cycle}_cycle_{pack}"])[0]
+                        for band in ("", "_little_warm", "_warm", "_hot")]
+            numbers = [pack, cycle, *(n for row in levels for n in row), *currents]
+            cases.append("{" + ",".join(map(str, numbers)) + "}")
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = pathlib.Path(tmp) / supply
+        dest.mkdir(parents=True)
+        name = "step_jeita_charge.c"
+        shutil.copy(source / name, dest)
+        patch = pathlib.Path(__file__).resolve().with_name("xiaomi-power.patch")
+        subprocess.run(["git", "apply", "--include=" + str(supply / name), str(patch)],
+                       cwd=tmp, check=True)
+        src = (dest / name).read_text()
+
+        def extract(signature):
+            start = src.index(signature)
+            return src[start:src.index("\n}", start)+2] + "\n"
+
+        program = macros + "\n" + next(line for line in src.splitlines()
+                                        if line.startswith("#define XM_STEP_COUNT ")) + "\n"
+        program += "static unsigned data[52][18] = {" + ",".join(cases) + "};\n"
+        program += r"""
+#include <stdio.h>
+#include <errno.h>
+#include <stdbool.h>
+#include <assert.h>
+#include <string.h>
+typedef unsigned int u32;
+#define SWD_5110MAH 2
+#define NVT_5110MAH 3
+#define chr_err(...)
+#define is_between(a,b,x) ((a) <= (x) && (x) <= (b))
+#define POWER_SUPPLY_PROP_CYCLE_COUNT 1
+#define power_supply_get_by_name(x) NULL
+union power_supply_propval { int intval; };
+struct device_node { int dummy; };
+struct platform_device { struct { struct device_node *of_node; } dev; };
+struct step_jeita_cfg0 { int low_threshold, high_threshold, value; };
+struct mtk_charger {
+    struct platform_device *pdev;
+    struct step_jeita_cfg0 step_chg_cfg[4];
+    void *battery_psy;
+    int cycle_count, battery_cycle, batt_id, iterm_ffc, iterm_ffc_little_warm;
+    int iterm_ffc_warm, iterm_ffc_hot, step_fallback_hyst, step_forward_hyst;
+    int step_chg_index[2], vbat_now, step_chg_fcc;
+};
+static int debug_cycle_count, count, reads;
+static unsigned *sample;
+static int power_supply_get_property(void *p, int key, union power_supply_propval *v) {
+    v->intval = count;
+    return 0;
+}
+static int of_property_count_elems_of_size(struct device_node *np, char *name, int width) {
+    char key[64];
+    snprintf(key, sizeof(key), "step_chg_cfg_%u_cycle%s", sample[1], sample[0]>=2?"_gl":"");
+    assert(!strcmp(name,key) && width == 4);
+    return 12;
+}
+static int of_property_read_u32_array(struct device_node *np, char *name, u32 *out, int n) {
+    assert(n == 12);
+    memcpy(out, sample+2, n*sizeof(*out));
+    return 0;
+}
+static int of_property_read_u32(struct device_node *np, char *name, u32 *v) {
+    char key[64];
+    const char *band[] = {"","_little_warm","_warm","_hot"};
+    assert(reads < 4);
+    snprintf(key, sizeof(key), "iterm_ffc%s_%u_cycle_%u", band[reads], sample[1], sample[0]);
+    assert(!strcmp(key,name));
+    *v = sample[14+reads++];
+    return 0;
+}
+"""
+        for func in ("static void get_index(", "static void handle_step_charge(",
+                     "static int parse_battery_cycle_dts(", "static int parse_step_charge_config("):
+            program += extract(func)
+        program += r"""
+int main(void) {
+    struct platform_device p = {0};
+    for (int id=0; id<4; ++id) {
+        struct mtk_charger m = {.pdev=&p,.batt_id=id,.battery_psy=&p};
+        for (count=0; count<=1601; ++count) {
+            int bin = count<=100 ? 0 : count>1200 ? 12 : (count-1)/100;
+            sample = data[id*13+bin];
+            reads = 0;
+            int change = m.battery_cycle != sample[1];
+            assert(parse_step_charge_config(&m,false) == 0);
+            assert(reads == 4*change && m.battery_cycle == sample[1]);
+            assert(m.iterm_ffc == sample[14] && m.iterm_ffc_little_warm == sample[15]);
+            assert(m.iterm_ffc_warm == sample[16] && m.iterm_ffc_hot == sample[17]);
+            if (!change) continue;
+            for (int i=2; i<14; i+=3) {
+                for (m.vbat_now=sample[i]; m.vbat_now<=sample[i+1]; ++m.vbat_now) {
+                    handle_step_charge(&m);
+                    assert(m.step_chg_fcc == sample[i+2] && m.step_chg_index[0] == (i-2)/3);
+                }
+            }
+            handle_step_charge(&m);
+            assert(!m.step_chg_fcc);
+        }
+    }
+}
+"""
+        exe = pathlib.Path(tmp) / "profiles"
+        subprocess.run(["cc", "-std=c11", "-Wall", "-Werror", "-x", "c", "-", "-o", exe],
+                       input=program, text=True, check=True)
+        subprocess.run([exe], check=True)
+    print("Verified 52 merged charging profiles across 6408 cycle inputs and JEITA boundaries")
+
+
+if len(sys.argv) > 2:
+    exercise_profiles(board, pathlib.Path(sys.argv[2]))
