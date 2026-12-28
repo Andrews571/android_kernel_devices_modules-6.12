@@ -23,6 +23,9 @@ on:
       - 'drivers/cpufreq/**'
       - tools/malachite/link-supply.sh
       - tools/malachite/link-power.sh
+      - 'drivers/memory/mediatek/smpu*.c'
+      - drivers/memory/mediatek/mtk-emi-mpu.c
+      - include/soc/mediatek/smpu.h
       - tools/malachite/link-peripherals.sh
       - drivers/mailbox/mtk-mbox-mailbox.c
       - 'drivers/misc/mediatek/typec/mux/**'

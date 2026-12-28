@@ -9,7 +9,8 @@ m=$PWD/drivers/misc/mediatek
 cp drivers/mailbox/mtk-mbox-mailbox.c "$m"/{typec/mux/mux_switch,slbc/slbc,swpm/swpm_perf_arm_pmu,mminfra/mtk-mminfra-imax}.c "$out/"
 cp "$m"/usb/usb_boost/usb_boost_{common,plat}.c "$out/"
 cp "$m"/usb/usb_logger/u_logger{,_test_helper,_trace}.c "$out/"
-mods=(mtk-mbox-mailbox mux_switch mtk-swpm-perf-arm-pmu mtk_slbc mtk-mminfra-imax usb_boost usb_logger)
+cp drivers/memory/mediatek/{smpu,smpu-hook-v1}.c "$out/"
+mods=(smpu smpu-hook-v1 mtk-mbox-mailbox mux_switch mtk-swpm-perf-arm-pmu mtk_slbc mtk-mminfra-imax usb_boost usb_logger)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$m/include -I$m/include/mt-plat -I$m/typec/mux -I$m/typec/tcpc/inc -I$kernel/drivers/usb/typec
@@ -25,7 +26,7 @@ usb_boost-y := usb_boost_common.o usb_boost_plat.o
 usb_logger-y := u_logger.o u_logger_test_helper.o
 usb_logger-\$(CONFIG_TRACING) += u_logger_trace.o
 EOF
-for key in MTK_SLBC MTK_SWPM_PERF_ARMV8_PMU MTK_USB_TYPEC_MUX MTK_USB_BOOST MTK_USB_LOGGER \
+for key in MTK_AEE_FEATURE MTK_AEE_AED MTK_SLBC MTK_SWPM_PERF_ARMV8_PMU MTK_USB_TYPEC_MUX MTK_USB_BOOST MTK_USB_LOGGER \
     DEVICE_MODULES_USB_XHCI_MTK DEVICE_MODULES_USB_MTU3 MTK_DVFSRC MTK_DVFSRC_HELPER MTK_CMDQ_MBOX_EXT; do
     grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
@@ -38,7 +39,12 @@ for name in "${mods[@]}"; do
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
     echo "$name.ko depends on $(modinfo -F depends "$ko")"
 done
-for pair in mtk-mbox-mailbox:tinysys_mbox mux_switch:typec_mux_switch usb_logger:usb-logger usb_boost:usb-boost mtk-mminfra-imax:mminfra-imax; do
+modinfo -F depends "$out/smpu.ko" | tr ',' '\n' | tr '-' '_' | sort > "$out/smpu.deps"
+grep -Fx emi_mpu "$out/smpu.deps"
+grep -Fx aee_aed "$out/smpu.deps"
+test "$(modinfo -F depends "$out/smpu-hook-v1.ko")" = smpu
+modprobe --show-exports "$out/smpu.ko" | grep -w smpu_clear_md_violation
+for pair in smpu:smpu mtk-mbox-mailbox:tinysys_mbox mux_switch:typec_mux_switch usb_logger:usb-logger usb_boost:usb-boost mtk-mminfra-imax:mminfra-imax; do
     strings "$out/${pair%:*}.ko" | grep -Fx "mediatek,${pair#*:}"
 done
 for client in usb_boost usb_logger; do
