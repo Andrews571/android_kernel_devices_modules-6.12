@@ -19,7 +19,17 @@ gz=$m/geniezone
 cp "$gz"/gz-trusty/{trusty,smcnr-table,trusty-ipc,trusty-irq,gz-log,trusty-virtio,trusty-mem}.c "$out/"
 cp "$gz"/tz_system.c "$gz"/mtee-kree/{kree_mem,tz_mmap}.c "$out/"
 cp "$m"/ssc/debug/v2/ssc_dbg_v2.c "$m"/pmic_protect/mtk-pmic-oc-debug.c "$out/"
-mods=(gz_trusty_mod gz_ipc_mod gz_irq_mod gz_log_mod gz_virtio_mod gz_tz_system mtk-pmic-oc-debug mtk-ssc-dbg-v2 mtk_cpu_power_throttling mtk_gpu_power_throttling mtk_md_power_throttling thermal_trace md_cooling_all mtk_cm_ipi mtk_cm_mgr mtk_cm_mgr_mt6878 mtk-ssc mddp mtk_ioctl_touch_boost mtk_ioctl_powerhal mtk_perf_ioctl load_track uload_ind atf_logger)
+cp "$m"/sensor/2.0/core/hf_manager.c "$out/"
+cp "$m"/usb/c2k_usb/{f_rawbulk,rawbulk,rawbulk_transfer,f_via_atc,f_via_ets,f_via_modem}.c "$out/"
+# These two targets use different local headers with the same basename.
+mkdir -p "$out"/{af,flash}
+cp "$m"/lens/vcm/v4l2/media/mtk-composite.{c,h} "$out/af/"
+cp "$m"/flashlight/mtk-composite.{c,h} "$out/flash/"
+for lens in main_vcm main2_vcm main3_vcm main4_vcm sub_vcm; do
+    cp "$m/lens/vcm/v4l2/$lens/$lens.c" "$out/"
+done
+mods=(hf_manager camera_af_media mtk-composite main_vcm main2_vcm main3_vcm main4_vcm sub_vcm
+      c2k_usb c2k_usb_f_via_atc c2k_usb_f_via_ets c2k_usb_f_via_modem gz_trusty_mod gz_ipc_mod gz_irq_mod gz_log_mod gz_virtio_mod gz_tz_system mtk-pmic-oc-debug mtk-ssc-dbg-v2 mtk_cpu_power_throttling mtk_gpu_power_throttling mtk_md_power_throttling thermal_trace md_cooling_all mtk_cm_ipi mtk_cm_mgr mtk_cm_mgr_mt6878 mtk-ssc mddp mtk_ioctl_touch_boost mtk_ioctl_powerhal mtk_perf_ioctl load_track uload_ind atf_logger)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$th -I$kernel/drivers/thermal -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$m/sched/core_ctl
@@ -32,6 +42,13 @@ ccflags-y += -DCONFIG_MTK_GPUFREQ_V2=1 -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DC
 obj-m := ${mods[*]/%/.o}
 ccflags-y += -I$gz/public -I$gz/gz-trusty -I$gz/include -I$gz -I$gz/mtee-kree -I$m/ssc/debug/v2 -I$m/pmic_protect/include
 ccflags-y += -DCONFIG_MTK_GZ_KREE=1 -DCONFIG_HAVE_MTK_ENABLE_GENIEZONE=1 -DCONFIG_HAVE_MTK_GZ_LOG=1
+ccflags-y += -I$m/sensor/2.0/core -I$m/usb/c2k_usb -I$kernel/drivers/usb/gadget -I$m/lens
+camera_af_media-y := af/mtk-composite.o
+mtk-composite-y := flash/mtk-composite.o
+c2k_usb-y := f_rawbulk.o rawbulk.o rawbulk_transfer.o
+c2k_usb_f_via_atc-y := f_via_atc.o
+c2k_usb_f_via_ets-y := f_via_ets.o
+c2k_usb_f_via_modem-y := f_via_modem.o
 gz_trusty_mod-y := trusty.o smcnr-table.o
 gz_ipc_mod-y := trusty-ipc.o
 gz_irq_mod-y := trusty-irq.o
@@ -49,7 +66,7 @@ atf_logger-y := tfa_debug.o atf_log.o
 mddp-y := mddp/ctrl/mddp_dev.o mddp/ctrl/mddp_if.o mddp/ctrl/mddp_ipc.o mddp/ctrl/mddp_sm.o mddp/ctrl/mddpwh_sm.o
 mddp-y += mddp/filter/mddp_f_dev.o mddp/filter/mddp_filter.o mddp/usage/mddp_usage.o
 EOF
-for key in MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
+for key in MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
     MTK_PMIC_PROTECT MTK_SSC_DBG_V2 MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
     MTK_CPU_POWER_THROTTLING MTK_GPU_POWER_THROTTLING MTK_MD_POWER_THROTTLING MTK_MD_THERMAL MTK_THERMAL_INTERFACE \
     MTK_THERMAL_TRACE MTK_CM_IPI MTK_CM_MGR MTK_CM_MGR_MT6878 MTK_DRAMC MTK_DVFSRC DEVICE_MODULES_DRM_MEDIATEK \
@@ -66,7 +83,11 @@ for mod in "${mods[@]}"; do
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
     echo "$mod.ko depends on $(modinfo -F depends "$ko")"
 done
-for pair in gz_ipc_mod:gz_trusty_mod gz_irq_mod:gz_trusty_mod gz_log_mod:gz_trusty_mod \
+for pair in camera_af_media:mtk_composite_v4l2_2 mtk-composite:mtk_composite_v4l2_1; do
+    strings "$out/${pair%:*}.ko" | grep -Fx "mediatek,${pair#*:}"
+done
+for pair in c2k_usb:ccci_md_all c2k_usb_f_via_atc:c2k_usb c2k_usb_f_via_ets:c2k_usb c2k_usb_f_via_modem:c2k_usb \
+    gz_ipc_mod:gz_trusty_mod gz_irq_mod:gz_trusty_mod gz_log_mod:gz_trusty_mod \
     gz_virtio_mod:gz_trusty_mod gz_tz_system:gz_ipc_mod mtk-ssc-dbg-v2:mtk_ssc; do
     modinfo -F depends "$out/${pair%:*}.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "${pair#*:}"
 done

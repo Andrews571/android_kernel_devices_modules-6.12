@@ -31,6 +31,10 @@ on:
       - 'drivers/misc/mediatek/conn_scp/**'
       - 'drivers/misc/mediatek/geniezone/**'
       - 'drivers/misc/mediatek/pmic_protect/**'
+      - 'drivers/misc/mediatek/usb/c2k_usb/**'
+      - 'drivers/misc/mediatek/sensor/2.0/core/**'
+      - 'drivers/misc/mediatek/lens/vcm/v4l2/**'
+      - 'drivers/misc/mediatek/flashlight/mtk-composite.*'
       - tools/malachite/link-vendor.sh
       - 'drivers/misc/mediatek/cm_mgr/**'
       - 'drivers/misc/mediatek/ssc/**'
