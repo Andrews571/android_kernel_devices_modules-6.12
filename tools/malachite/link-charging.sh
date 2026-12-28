@@ -97,3 +97,5 @@ awk '$3 ~ /\/charger_class$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORT
 test -s "$MALACHITE_EXPORTS/charger-class.symvers"
 awk '$3 ~ /\/(tcpc_class|pmic_lbat_service)$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/xm-tcpc.symvers"
 python3 tools/malachite/drm/audit.py collect "$out"
+awk '$3 ~ /\/(xhci-mtk-hcd-v2|mtu3)$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/usb-host.symvers"
+test -s "$MALACHITE_EXPORTS/usb-host.symvers"

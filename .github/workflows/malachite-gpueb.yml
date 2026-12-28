@@ -23,6 +23,14 @@ on:
       - 'drivers/cpufreq/**'
       - tools/malachite/link-supply.sh
       - tools/malachite/link-power.sh
+      - tools/malachite/link-peripherals.sh
+      - drivers/mailbox/mtk-mbox-mailbox.c
+      - 'drivers/misc/mediatek/typec/mux/**'
+      - 'drivers/misc/mediatek/usb/usb_boost/**'
+      - 'drivers/misc/mediatek/usb/usb_logger/**'
+      - 'drivers/misc/mediatek/swpm/**'
+      - 'drivers/misc/mediatek/slbc/**'
+      - drivers/misc/mediatek/mminfra/mtk-mminfra-imax.c
       - tools/malachite/link-verifiers.sh
       - tools/malachite/verifiers-6.12.patch
       - tools/malachite/link-charging.sh
@@ -188,6 +196,8 @@ jobs:
         run: bash tools/malachite/link-charging.sh /tmp/k
       - name: Check DVFSRC post-load modules and MT6363 board drivers
         run: bash tools/malachite/link-power.sh /tmp/k
+      - name: Link peripheral modules against MT6878 providers
+        run: bash tools/malachite/link-peripherals.sh /tmp/k
       - name: Build pinned MiTEE on the MT6878 FF-A bus
         run: bash tools/malachite/link-mitee.sh /tmp/k
       - name: Link MT6878 panel extensions and touchscreen panel identity
