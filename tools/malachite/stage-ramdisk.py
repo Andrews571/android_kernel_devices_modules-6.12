@@ -149,15 +149,29 @@ def build(root, profile, requests, ack):
         (modules / ("modules.load" if label == "vendor_ramdisk" else "modules.load.recovery")).write_text(text)
         (work / ("missing." + label)).write_text("\n".join(missing) + "\n")
         print(profile, label, "staged", len(order), "unresolved requests", len(missing), *missing)
+    raw_size = 0
     for name in sorted(selected):
         src = files[name]
         dest = modules / src.name
         shutil.copyfile(src, dest)
         if digest(dest) != src.with_suffix(".ko.sha256").read_text().strip():
             raise ValueError(f"staged content mismatch: {name}")
+        raw_size += src.stat().st_size
+        with src.open("rb") as stream:
+            stream.seek(-28, os.SEEK_END)
+            signed = stream.read().endswith(b"~Module signature appended~\n")
+        # Keep signed inputs byte-identical. Separate only debug information
+        # from unsigned staging copies, preserving BTF and loadable sections.
+        if not signed:
+            subprocess.run(["llvm-strip", "--strip-debug", "--keep-section=.BTF",
+                            "--keep-section=.BTF.ext", dest], check=True)
         info, versions = preflight["inspect"](dest, RELEASE)
+        if (info, versions) != preflight["inspect"](src, RELEASE):
+            raise ValueError(f"metadata changed while removing debug sections: {name}")
         if versions != mods[name]["imports"] or info["name"] != name:
             raise ValueError(f"staged ABI or name mismatch: {src}")
+    print(profile, "module bytes before/after", raw_size,
+          sum(f.stat().st_size for f in modules.glob("*.ko")))
     # Exercise both copies of the memory pair without selecting a system load list.
     (work / "vendor_ramdisk").symlink_to(modules)
     (work / "system_dlkm").mkdir()

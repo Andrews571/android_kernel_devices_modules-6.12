@@ -46,3 +46,6 @@ fetch_reference modules.load.recovery "$dir/recovery"
 python3 tools/malachite/first-stage.py "$dir/list" "$dir/recovery"
 
 python3 tools/malachite/stage-ramdisk.py "$dir/list" "$dir/recovery" "${1:-/tmp/k}"
+
+fetch_reference dtbo.img "$dir/dtbo.img"
+bash tools/malachite/test-vendor-boot.sh "${1:-/tmp/k}" "$dir"
