@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0
 # Isolated MT6878 first-stage link check against the pinned ACK exports.
 set -euo pipefail
+python3 tools/malachite/test-clock-probes.py
 kernel=$(realpath "$1")
 test -s "$kernel/Module.symvers"
 out=$(mktemp -d)

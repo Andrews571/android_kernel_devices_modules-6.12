@@ -535,11 +535,12 @@ static int mt6878_get_fmeter_id(enum FMETER_ID fid)
 static void __iomem *get_base_from_comp(const char *comp)
 {
 	struct device_node *node;
-	static void __iomem *base;
+	void __iomem *base;
 
 	node = of_find_compatible_node(NULL, NULL, comp);
 	if (node) {
 		base = of_iomap(node, 0);
+		of_node_put(node);
 		if (!base) {
 			pr_err("%s() can't find iomem for %s\n",
 					__func__, comp);
@@ -570,18 +571,21 @@ static int clk_fmeter_mt6878_probe(struct platform_device *pdev)
 
 	for (i = 0; i < FM_SYS_NUM; i++) {
 		fm_base[i] = get_base_from_comp(comp_list[i]);
-		if (IS_ERR(fm_base[i]))
-			goto ERR;
+		if (IS_ERR(fm_base[i])) {
+			int ret = PTR_ERR(fm_base[i]);
 
+			fm_base[i] = NULL;
+			while (i) {
+				--i;
+				iounmap(fm_base[i]);
+				fm_base[i] = NULL;
+			}
+			return ret;
+		}
 	}
 
 	fmeter_set_ops(&fm_ops);
-
 	return 0;
-ERR:
-	pr_err("%s(%s) can't find base\n", __func__, comp_list[i]);
-
-	return -EINVAL;
 }
 
 static struct platform_driver clk_fmeter_mt6878_drv = {
@@ -592,20 +596,26 @@ static struct platform_driver clk_fmeter_mt6878_drv = {
 	},
 };
 
+static struct platform_device *clk_fmeter_dev;
+
 static int __init clk_fmeter_init(void)
 {
-	static struct platform_device *clk_fmeter_dev;
+	int ret;
 
 	clk_fmeter_dev = platform_device_register_simple("clk-fmeter-mt6878", -1, NULL, 0);
 	if (IS_ERR(clk_fmeter_dev))
-		pr_warn("unable to register clk-fmeter device");
+		return PTR_ERR(clk_fmeter_dev);
 
-	return platform_driver_register(&clk_fmeter_mt6878_drv);
+	ret = platform_driver_register(&clk_fmeter_mt6878_drv);
+	if (ret)
+		platform_device_unregister(clk_fmeter_dev);
+	return ret;
 }
 
 static void __exit clk_fmeter_exit(void)
 {
 	platform_driver_unregister(&clk_fmeter_mt6878_drv);
+	platform_device_unregister(clk_fmeter_dev);
 }
 
 subsys_initcall(clk_fmeter_init);

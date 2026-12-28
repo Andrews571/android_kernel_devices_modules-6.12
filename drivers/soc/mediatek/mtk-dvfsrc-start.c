@@ -61,6 +61,7 @@ static int mtk_dvfsrc_start_probe(struct platform_device *pdev)
 {
 	struct arm_smccc_res ares;
 	struct mtk_dvfsrc_start *dvfsrc;
+	int ret;
 
 	dvfsrc = devm_kzalloc(&pdev->dev, sizeof(*dvfsrc), GFP_KERNEL);
 	if (!dvfsrc)
@@ -70,14 +71,31 @@ static int mtk_dvfsrc_start_probe(struct platform_device *pdev)
 	dvfsrc_drv = dvfsrc;
 	arm_smccc_smc(MTK_SIP_VCOREFS_CONTROL, MTK_SIP_DVFSRC_START, 0, 0, 0,
 		0, 0, 0, &ares);
-	atomic_notifier_chain_register(&panic_notifier_list, &panic_blk);
-	register_die_notifier(&die_blk);
-
+	ret = atomic_notifier_chain_register(&panic_notifier_list, &panic_blk);
+	if (ret)
+		goto clear_driver;
+	ret = register_die_notifier(&die_blk);
+	if (ret) {
+		atomic_notifier_chain_unregister(&panic_notifier_list, &panic_blk);
+		goto clear_driver;
+	}
 	return 0;
+
+clear_driver:
+	dvfsrc_drv = NULL;
+	return ret;
+}
+
+static void mtk_dvfsrc_start_remove(struct platform_device *pdev)
+{
+	unregister_die_notifier(&die_blk);
+	atomic_notifier_chain_unregister(&panic_notifier_list, &panic_blk);
+	dvfsrc_drv = NULL;
 }
 
 static struct platform_driver mtk_dvfsrc_run_drv = {
 	.probe	= mtk_dvfsrc_start_probe,
+	.remove = mtk_dvfsrc_start_remove,
 	.driver = {
 		.name	= "mtk-dvfsrc-start",
 	},

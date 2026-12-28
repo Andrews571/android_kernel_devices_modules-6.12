@@ -867,3 +867,61 @@ for tree in (old, board):
 
     if active_nodes(tree, ["mediatek,battery manager"])["mediatek,battery manager"]:
         raise ValueError("revisit dual-gauge manager exclusion")
+
+
+def check_dcm(tree):
+    import re
+
+    directory = pathlib.Path("drivers/misc/mediatek/dcm")
+    src = (directory / "mt6878_dcm_internal.c").read_text()
+    header = (directory / "include/mt6878_dcm_autogen.h").read_text()
+    names = re.findall(r"DCM_BASE_INFO\(dcm_(\w+)_base\)", src)
+    bases = dict(re.findall(r"^#define\s+(\w+)_BASE\s+(0x[0-9a-fA-F]+)$", header, re.M))
+    registers = re.findall(r"\((\w+)_BASE \+ (0x[0-9a-fA-F]+)\)", header)
+    if len(names) != 5 or len(registers) != 21 or len(bases) != 5:
+        raise ValueError("review DCM register declarations")
+    compat = "mediatek,mt6878-dcm"
+    node, = active_nodes(tree, [compat])[compat]
+    regions = list(struct.iter_unpack(">QQ", tree[node, "reg"]))
+    order = tree[node, "reg-names"].rstrip(b"\0").decode().split("\0")
+    if order != names or len(regions) != len(names):
+        raise ValueError("DCM resource ordering")
+    sizes = {}
+    for name, (base, length) in zip(names, regions):
+        if base != int(bases[name.upper()], 16):
+            raise ValueError(name)
+        sizes[name.upper()] = length
+    for name, offset in registers:
+        if int(offset, 16) % 4 or int(offset, 16) + 4 > sizes[name]:
+            raise ValueError(f"DCM register exceeds {name} resource")
+    return node
+
+
+def clock_bindings(tree):
+    src = pathlib.Path("drivers/clk/mediatek/clk-fmeter-mt6878.c").read_text()
+    import re
+    sources = re.findall(r'\[FM_\w+\]\s*=\s*"(mediatek,mt6878-[^"]+)"', src)
+    if len(set(sources)) != 5:
+        raise ValueError("review frequency meter resources")
+    bindings = {}
+    for name, paths in active_nodes(tree, sources + ["mediatek,mt6878-clkchk", "mediatek,mt6878-pdchk"]).items():
+        path, = paths
+        if name in sources:
+            bindings[name] = tree[path, "reg"]
+    return bindings
+
+
+if clock_bindings(old) != clock_bindings(board):
+    raise ValueError("frequency meter register windows differ")
+for image in (old, board):
+    path = check_dcm(image)
+    reg = image[path, "reg"]
+    for index in range(5):
+        bad = bytearray(reg)
+        struct.pack_into(">Q", bad, 16*index+8, 4)
+        try:
+            check_dcm({**image, (path, "reg"): bad})
+        except ValueError:
+            continue
+        raise AssertionError(index)
+print("Verified five frequency meter sources, 21 DCM registers and ten truncated resources")

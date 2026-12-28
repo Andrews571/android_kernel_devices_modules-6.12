@@ -11,6 +11,11 @@ mods=(thermal_interface soc_temp_lvts vtskin_temp backlight_cooling)
 for mod in "${mods[@]}"; do cp "$th/$mod.c" "$out/"; done
 # Consumers of the completed DRM and AEE providers. Only the staging
 # directory is modified. No system services or drivers are started here.
+cp drivers/thermal/thermal-generic-adc.c "$out/"
+cp drivers/nvmem/mt635x-efuse.c "$out/nvmem-mt635x-efuse.c"
+cp drivers/soc/mediatek/{mtk-pm-domain-disable-unused,mtk-dvfsrc-start}.c "$out/"
+cp "$m"/power_throttling/{mtk_low_battery_throttling,mtk_bp_thl}.c "$out/"
+mods+=(thermal-generic-adc nvmem-mt635x-efuse mtk-pm-domain-disable-unused mtk-dvfsrc-start mtk_low_battery_throttling mtk_bp_thl)
 cp drivers/leds/{leds-mtk-disp,leds-mtk-pwm,regulator-vibrator}.c "$out/"
 cp drivers/clocksource/timer-mediatek.c "$m/vmm_spm/mtk-vmm-spm.c" "$out/"
 cp "$m"/{pidmap/pidmap,mtprintk/mtk_printk_ctrl}.c "$out/"
@@ -44,6 +49,9 @@ ccflags-y += -I$PWD/drivers/gpu/drm/mediatek/mediatek_v2 -I$m/mtprintk -I$m/pidm
 ccflags-y += -DCONFIG_MTK_SDA=1 -DCONFIG_MTK_PRINTK_UART_CONSOLE=1
 # Additional reference selection in this scratch Kbuild only.
 ccflags-y += -DCONFIG_PMIC_LVSYS_NOTIFY_MODULE=1
+CFLAGS_mtk_low_battery_throttling.o += -DCONFIG_MTK_LOW_BATTERY_POWER_THROTTLING_MODULE=1
+CFLAGS_mtk_bp_thl.o += -DCONFIG_MTK_BATTERY_PERCENT_THROTTLING_MODULE=1
+CFLAGS_mtk-dvfsrc-start.o += -DCONFIG_MTK_DVFSRC_MODULE=1
 obj-m := ${mods[*]/%/.o}
 EOF
 for key in MTK_SDA MTK_PRINTK_UART_CONSOLE; do
@@ -56,7 +64,7 @@ for key in LEDS_MTK_DISP LEDS_MTK_PWM LEDS_REGULATOR_VIBRATOR DEVICE_MODULES_MTK
     grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
-providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm}.symvers)
+providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,xm-tcpc}.symvers)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
 for mod in "${mods[@]}"; do
     ko="$out/$mod.ko"
@@ -65,6 +73,12 @@ for mod in "${mods[@]}"; do
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
     echo "$mod.ko depends on $(modinfo -F depends "$ko")"
 done
+for binding in thermal-generic-adc:generic-adc-thermal nvmem-mt635x-efuse:mediatek,mt6363-efuse \
+    mtk_low_battery_throttling:mediatek,low_battery_throttling mtk_bp_thl:mediatek,mtk-bp-thl \
+    mtk-pm-domain-disable-unused:mediatek,scpsys-disable-unused; do
+    strings "$out/${binding%:*}.ko" | grep -Fx "${binding#*:}"
+done
+modprobe --show-modversions "$out/mtk-dvfsrc-start.ko" | grep -w mtk_dvfsrc_send_request
 strings "$out/soc_temp_lvts.ko" | grep -Fx mediatek,mt6878-lvts
 strings "$out/vtskin_temp.ko" | grep -Fx mediatek,mt6878-virtual-tskin
 strings "$out/mtk-vmm-spm.ko" | grep -Fx mediatek,vmm_spm_mt6878
