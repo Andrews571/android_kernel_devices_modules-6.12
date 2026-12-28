@@ -10,34 +10,34 @@
 #include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
 
+static void scpsys_drop_reference(void *data)
+{
+	pm_runtime_put_sync(data);
+}
+
 static int pd_bring_up_probe(struct platform_device *pdev)
 {
-	pm_runtime_enable(&pdev->dev);
+	struct device *dev = &pdev->dev;
+	int ret;
 
-	/* always enabled in lifetime */
-	pm_runtime_get_sync(&pdev->dev);
-
-	return 0;
+	ret = devm_pm_runtime_enable(dev);
+	if (ret)
+		return ret;
+	ret = pm_runtime_resume_and_get(dev);
+	if (ret < 0)
+		return ret;
+	return devm_add_action_or_reset(dev, scpsys_drop_reference, dev);
 }
 
 static int pd_post_ao_probe(struct platform_device *pdev)
 {
-	struct device_node *node = pdev->dev.of_node;
 	u32 enabled;
 
-	of_property_read_u32(node, "mediatek,post_ao", &enabled);
+	if (of_property_read_u32(pdev->dev.of_node, "mediatek,post_ao", &enabled) ||
+	    enabled != 1)
+		return devm_pm_runtime_enable(&pdev->dev);
 
-	pm_runtime_enable(&pdev->dev);
-
-	if (enabled != 1) {
-		pr_notice("btypass_pd_post_ao\n");
-		return 0;
-	}
-
-	/* always enabled in lifetime */
-	pm_runtime_get_sync(&pdev->dev);
-
-	return 0;
+	return pd_bring_up_probe(pdev);
 }
 
 static const struct of_device_id scpsys_bring_up_id_table[] = {
@@ -73,14 +73,8 @@ static int scpsys_bring_up_probe(struct platform_device *pdev)
 	return r;
 }
 
-static void scpsys_bring_up_remove(struct platform_device *pdev)
-{
-	pm_runtime_put_sync(&pdev->dev);
-}
-
 static struct platform_driver scpsys_bring_up = {
 	.probe          = scpsys_bring_up_probe,
-	.remove         = scpsys_bring_up_remove,
 	.driver         = {
 		.name   = "scpsys_bring_up",
 		.owner  = THIS_MODULE,

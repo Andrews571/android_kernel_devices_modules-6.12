@@ -6,6 +6,10 @@ on:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/link-gpueb.sh
       - tools/malachite/link-early.sh
+      - drivers/soc/mediatek/mtk-scpsys-bringup.c
+      - 'drivers/misc/mediatek/clkbuf/**'
+      - 'drivers/misc/mediatek/pwm/**'
+      - 'drivers/misc/mediatek/irtx/**'
       - tools/malachite/test-clock-probes.py
       - drivers/soc/mediatek/mtk-dvfsrc-start.c
       - drivers/soc/mediatek/mtk-pm-domain-disable-unused.c

@@ -8,7 +8,12 @@ test -s "$kernel/Module.symvers"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 clocks=(clk-mt6878{,-adsp,-bus,-cam,-ccu,-img,-mdpsys,-mmsys,-peri,-vcodec,-vlp})
-extras=(clk-bringup clk-disable-unused clk-fmeter-mt6878 clk-chk-mt6878 pd-chk-mt6878 clk-dbg-mt6878 mtk_dcm mt6878_dcm mtk-socinfo)
+extras=(clk-bringup clk-disable-unused clk-fmeter-mt6878 clk-chk-mt6878 pd-chk-mt6878 clk-dbg-mt6878 mtk_dcm mt6878_dcm mtk-socinfo mtk-scpsys-bringup clkbuf mtk-pwm mtk_irtx_pwm)
+m=$PWD/drivers/misc/mediatek
+buffers=(clkbuf-ctrl clkbuf-pmic srclken clkbuf-pmif platform-hdlr clkbuf-debug dcxo-6357 dcxo-6358 dcxo-6358-tb dcxo-6359p dcxo-6366 dcxo-6366-tb dcxo-6685 dcxo-6685-tb dcxo-6687 pmif-data-v1 src-data-v1 src-data-v2 src-data-v3)
+for unit in "${buffers[@]}"; do cp "$m/clkbuf/src/$unit.c" "$out/"; done
+cp "$m"/{irtx/mtk_irtx_pwm,pwm/mtk_pwm,pwm/pwm_v2/mtk_pwm_hal}.c "$out/"
+cp drivers/soc/mediatek/mtk-scpsys-bringup.c "$out/"
 dcm=$PWD/drivers/misc/mediatek/dcm
 cp "$dcm"/{mtk_dcm,mt6878_dcm_internal,mt6878_dcm_autogen}.c "$out/"
 cp drivers/soc/mediatek/mtk-socinfo.c "$out/"
@@ -24,7 +29,10 @@ ccflags-y += -I$PWD/drivers/misc/mediatek/include -DCONFIG_DEVICE_MODULES_EINT_M
 ccflags-y += -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_V2_MODULE=1 -DCONFIG_DEVICE_MODULES_PINCTRL_MTK_PARIS_MODULE=1 -DCONFIG_DEVICE_MODULES_COMMON_CLK_MEDIATEK_MODULE=1
 obj-m := mtk-scpsys.o mtk-scpsys-mt6878.o pinctrl-mt6878.o pinctrl-mtk-v2.o pinctrl-mtk-common-v2_debug.o clk-common.o ${clocks[*]/%/.o}
 pinctrl-mtk-v2-y := mtk-eint.o pinctrl-mtk-common-v2.o pinctrl-paris.o
-ccflags-y += -I$dcm/include
+ccflags-y += -I$dcm/include -I$m/clkbuf/src -I$PWD/drivers/mfd -I$m/pwm/pwm_v2/include
+ccflags-y += -DMTK_PWM_TEST_ENABLED=0 -DMTK_IRTX_PWM_TEST_ENABLED=0
+clkbuf-y := ${buffers[*]/%/.o}
+mtk-pwm-y := mtk_pwm.o mtk_pwm_hal.o
 obj-m += ${extras[*]/%/.o}
 clk-chk-mt6878-y := clkchk-mt6878.o
 pd-chk-mt6878-y := mtk-pd-chk-mt6878.o
@@ -43,6 +51,10 @@ done
 check_dep() {
     modinfo -F depends "$out/$1.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "$2"
 }
+check_dep mtk_irtx_pwm mtk_pwm
+for pair in clkbuf:mt6878-clkbuf mtk-pwm:pwm mtk_irtx_pwm:irtx-pwm mtk-scpsys-bringup:scpsys-post-ao; do
+    strings "$out/${pair%:*}.ko" | grep -Fx "mediatek,${pair#*:}"
+done
 check_dep mt6878_dcm mtk_dcm
 check_dep clk-fmeter-mt6878 clk_common
 check_dep pd-chk-mt6878 clk_chk_mt6878

@@ -107,6 +107,10 @@ def build(root, profile, requests):
     for label in labels[:2]:
         if read(work / ("modules.load." + label)) != orders[label]:
             raise ValueError("ramdisk order changed")
+        for provider, client in (("mt6685_core","clkbuf"), ("mtk_dcm","mt6878_dcm"),
+                                 ("clk_chk_mt6878","pd_chk_mt6878")):
+            if orders[label].index(provider) >= orders[label].index(client):
+                raise ValueError((label, provider, client))
         for n in ("mitee", "mcDrvModule_ffa"):
             if orders[label].index("ffa_v11") >= orders[label].index(n):
                 raise ValueError("FF-A provider order")

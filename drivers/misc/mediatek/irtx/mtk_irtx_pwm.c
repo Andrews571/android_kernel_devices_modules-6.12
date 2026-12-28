@@ -54,7 +54,8 @@ static int mtk_pwm_ir_tx(struct rc_dev *rcdev, unsigned int *txbuf,
 	unsigned int *wave_vir;
 	int ret, i, h_l_period;
 	int buf_size = 0;
-	int total_time = 0;
+	u64 bits = 0;
+	u64 total_time = 0;
 	int len = 0;
 	int cur_bit = 0;
 	int regulator_enabled = 0;
@@ -76,20 +77,32 @@ static int mtk_pwm_ir_tx(struct rc_dev *rcdev, unsigned int *txbuf,
 	if (count == 0)
 		return 0;
 
+	if (!pwm_ir->cycle || !pwm_ir->carrier ||
+	    pwm_ir->carrier > IRTX_PWM_CLOCK / pwm_ir->cycle)
+		return -EINVAL;
+
 	// pwm_ir.cycle: whole cycle,  pwm_ir.duty_cycle: high period
 	h_l_period = (int)DIV_ROUND_CLOSEST_ULL(IRTX_PWM_CLOCK,
 			pwm_ir->carrier*pwm_ir->cycle);
 
+	if (h_l_period > U16_MAX + 1)
+		return -ERANGE;
 	for (i = 0; i < count; i++) {
-		buf_size +=
-		(int)(DIV_ROUND_CLOSEST_ULL((u64)(txbuf[i])*pwm_ir->carrier,
-		(u32)(NSEC_PER_SEC/1000))) * pwm_ir->cycle;
+		bits += DIV_ROUND_CLOSEST_ULL((u64)txbuf[i] * pwm_ir->carrier,
+					      USEC_PER_SEC) * pwm_ir->cycle;
+		if (bits > (u64)U16_MAX * 32)
+			return -EMSGSIZE;
 	}
+	if (!bits)
+		return -EINVAL;
+	buf_size = bits;
 
 	buf_size = ALIGN(buf_size, BITS_PER_BYTE * sizeof(unsigned int));
 	/* Calculate total time in us, buf_size is bit size here */
-	total_time = (int)(DIV_ROUND_UP_ULL((u64)(NSEC_PER_SEC/1000)*buf_size,
+	total_time = (DIV_ROUND_UP_ULL((u64)(NSEC_PER_SEC/1000)*buf_size,
 				pwm_ir->carrier*pwm_ir->cycle));
+	if (total_time > UINT_MAX - 100)
+		return -ERANGE;
 	buf_size = buf_size / BITS_PER_BYTE; /* byte size */
 
 	wave_vir = dma_alloc_coherent(&pwm_ir->pdev->dev, buf_size,
@@ -112,14 +125,14 @@ static int mtk_pwm_ir_tx(struct rc_dev *rcdev, unsigned int *txbuf,
 			cur_cycle = (j % pwm_ir->cycle)+1;
 			if (cur_cycle > pwm_ir->duty_cycle  || (i % 2)) {
 				if (pwm_ir->pwm_data_invert)
-					wave_vir[len] |= (1 << cur_bit);
+					wave_vir[len] |= (1U << cur_bit);
 				else
-					wave_vir[len] &= ~(1 << cur_bit);
+					wave_vir[len] &= ~(1U << cur_bit);
 			} else {
 				if (pwm_ir->pwm_data_invert)
-					wave_vir[len] &= ~(1 << cur_bit);
+					wave_vir[len] &= ~(1U << cur_bit);
 				else
-					wave_vir[len] |= (1 << cur_bit);
+					wave_vir[len] |= (1U << cur_bit);
 			}
 			cur_bit++;
 			if (cur_bit == 32) {
@@ -140,7 +153,7 @@ static int mtk_pwm_ir_tx(struct rc_dev *rcdev, unsigned int *txbuf,
 #ifdef IRTX_DEBUG
 	dbglog = logbuf;
 	pr_info("h_l_period = %d\n", h_l_period);
-	pr_info("irtx len = %d, buf_size = %d, total_time = %d\n",
+	pr_info("irtx len = %d, buf_size = %d, total_time = %llu\n",
 		len, buf_size, total_time);
 	for (i = 0; i < len; i++) {
 		if (i && (i % 16 == 0)) {
@@ -170,6 +183,8 @@ static int mtk_pwm_ir_tx(struct rc_dev *rcdev, unsigned int *txbuf,
 	ret = pwm_set_spec_config(&irtx_pwm_config);
 	if (ret < 0) {
 		pr_err("pwm_set_spec_config fail, ret: %d\n", ret);
+		if (regulator_enabled)
+			regulator_disable(pwm_ir->regulator);
 		goto exit_free;
 	}
 
@@ -199,9 +214,13 @@ static int mtk_pwm_ir_set_duty_cycle(struct rc_dev *dev, u32 duty_cycle)
 {
 	struct mtk_pwm_ir *pwm_ir = dev->priv;
 
+	if (!duty_cycle || duty_cycle > 100)
+		return -EINVAL;
 	if (duty_cycle < 40) {
 		pwm_ir->cycle = 3;
 		pwm_ir->duty_cycle = 1;
+	} else {
+		return -EOPNOTSUPP;
 	}
 
 	return 0;
@@ -226,12 +245,12 @@ static int mtk_pwm_ir_probe(struct platform_device *pdev)
 	int rc;
 	const char *pwm_str = NULL;
 
-	pwm_ir = devm_kmalloc(&pdev->dev, sizeof(*pwm_ir), GFP_KERNEL);
+	pwm_ir = devm_kzalloc(&pdev->dev, sizeof(*pwm_ir), GFP_KERNEL);
 	if (!pwm_ir)
 		return -ENOMEM;
 
-	of_property_read_u32(pdev->dev.of_node, "pwm-ch",
-		&pwm_ir->pwm_ch);
+	if (of_property_read_u32(pdev->dev.of_node, "pwm-ch", &pwm_ir->pwm_ch))
+		return -EINVAL;
 	of_property_read_u32(pdev->dev.of_node, "pwm-data-invert",
 		&pwm_ir->pwm_data_invert);
 	if (of_property_read_string(pdev->dev.of_node, "pwm-supply",
