@@ -167,10 +167,13 @@ mtk-swpm-perf-arm-pmu.ko
 pmic_lbat_service.ko
 pmic_lvsys_notify.ko
 reset-ti-syscon.ko
+mtk-afe-external.ko
 mediatek-cpufreq-hw.ko
 mtk_dcm.ko
 mt6878_dcm.ko
 emi-mpu.ko
+smpu.ko
+smpu-hook-v1.ko
 mtk-socinfo.ko
 usb_meta.ko
 usb_logger.ko
