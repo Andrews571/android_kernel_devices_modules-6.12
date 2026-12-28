@@ -1,12 +1,12 @@
 # Malachite 6.12 module candidates
 
-These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52285978686) for revision 458e3aca707bb8d30e059402af025bda3b8c6eda. Use them for comparison only. They are incomplete and must not replace production lists.
+These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52296393200) for revision 63b3126569a685f1c02a67e00e0296b4c8ff88d0. Use them for comparison only. They are incomplete and must not replace production lists.
 
 | Context | Standard | ISE |
 | --- | ---: | ---: |
-| vendor_ramdisk | [167](standard/modules.load.vendor_ramdisk) | [169](ISE/modules.load.vendor_ramdisk) |
-| recovery | [168](standard/modules.load.recovery) | [170](ISE/modules.load.recovery) |
-| vendor | [23](standard/modules.load.vendor) | [23](ISE/modules.load.vendor) |
+| vendor_ramdisk | [176](standard/modules.load.vendor_ramdisk) | [178](ISE/modules.load.vendor_ramdisk) |
+| recovery | [178](standard/modules.load.recovery) | [180](ISE/modules.load.recovery) |
+| vendor | [33](standard/modules.load.vendor) | [33](ISE/modules.load.vendor) |
 
 The union covers every compiled generic module except the intentionally excluded mtk_battery_manager. Each profile has a separate boot and recovery sequence. The vendor sequence assumes normal boot providers are already present. Both profiles share the [system list](../modules.load.system.6.12) from the independent full ACK build. Do not combine ISE and standard storage modules or substitute the separate Xiaomi power variant.
 
@@ -14,15 +14,11 @@ The union covers every compiled generic module except the intentionally excluded
 
 The following sets compare distinct normalized names from the pinned FMIUI lists with the audited device module graph. An absent name can mean a rename, built-in functionality, a device alternative or missing code. These counts overlap across lists. They are not a count of missing drivers. Review providers and board bindings before resolving any entry. For example ffa_v11 provides the checked FF-A registration imports while the reference still names ffa_v10.
 
-### vendor_ramdisk (54)
+### vendor_ramdisk (45)
 
 - adsp
 - aee_hangdet
 - aee_rs
-- clk_bringup
-- clk_chk_mt6878
-- clk_fmeter_mt6878
-- clkbuf
 - cmdq_helper_inf
 - cpq
 - et5904
@@ -35,17 +31,13 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mi_async_reclaim
 - mi_memory
 - mi_rmap_efficiency
-- mt6878_dcm
 - mtk_afe_external
 - mtk_cmdq_drv_ext
-- mtk_dcm
 - mtk_dpc
 - mtk_mbox_mailbox
 - mtk_mminfra_debug
 - mtk_mminfra_imax
-- mtk_scpsys_bringup
 - mtk_slbc
-- mtk_socinfo
 - mtk_swpm_perf_arm_pmu
 - mtk_wp
 - mux_switch
@@ -61,7 +53,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - panel_samsung_ana6705_cmd
 - panel_truly_nt35595_cmd
 - panel_truly_td4330_cmd
-- pd_chk_mt6878
 - pd_single_cp_manager
 - perf_helper
 - rt4831a_drv
@@ -71,14 +62,10 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - usb_boost
 - usb_logger
 
-### recovery (51)
+### recovery (41)
 
 - aee_hangdet
 - aee_rs
-- clk_bringup
-- clk_chk_mt6878
-- clk_fmeter_mt6878
-- clkbuf
 - cmdq_helper_inf
 - et5904
 - ffa_v10
@@ -88,18 +75,13 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mediatek_drm_gateic
 - mediatek_drm_panel_drv
 - mi_memory
-- mt6878_dcm
 - mtk_afe_external
 - mtk_cmdq_drv_ext
-- mtk_dcm
 - mtk_dpc
-- mtk_low_battery_throttling
 - mtk_mbox_mailbox
 - mtk_mmdvfs_v3_start
 - mtk_mminfra_debug
 - mtk_mminfra_imax
-- mtk_scpsys_bringup
-- mtk_socinfo
 - mtk_wp
 - mux_switch
 - panel_alpha_jdi_nt36672e_cphy_vdo
@@ -114,7 +96,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - panel_samsung_ana6705_cmd
 - panel_truly_nt35595_cmd
 - panel_truly_td4330_cmd
-- pd_chk_mt6878
 - pd_single_cp_manager
 - rt4831a_drv
 - sec
@@ -125,7 +106,7 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - usb_boost
 - usb_logger
 
-### vendor (182)
+### vendor (172)
 
 - apu_top
 - apusys
@@ -150,8 +131,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - ccd_rpmsg
 - ccmni
 - cfg80211
-- clk_dbg_mt6878
-- clk_disable_unused
 - cmdq_sec_drv
 - connadp
 - connfem
@@ -205,7 +184,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mt6878_mt6369
 - mtk_aie
 - mtk_aie_debug_7sp_2
-- mtk_bp_thl
 - mtk_btcvsd
 - mtk_c2ps
 - mtk_cam_isp7sp
@@ -219,7 +197,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mtk_core_ctl
 - mtk_cpu_power_throttling
 - mtk_disp_sec
-- mtk_dvfsrc_start
 - mtk_fpsgo
 - mtk_gpu_power_throttling
 - mtk_hcp
@@ -230,9 +207,7 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mtk_ioctl_powerhal
 - mtk_ioctl_touch_boost
 - mtk_ipesys_me
-- mtk_irtx_pwm
 - mtk_jpeg
-- mtk_low_battery_throttling
 - mtk_lpm
 - mtk_lpm_dbg_common_v2
 - mtk_lpm_dbg_mt6878
@@ -244,9 +219,7 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mtk_perf_common
 - mtk_perf_ioctl
 - mtk_perf_ioctl_magt
-- mtk_pm_domain_disable_unused
 - mtk_pmic_oc_debug
-- mtk_pwm
 - mtk_scp_audiocommon
 - mtk_scp_ultra
 - mtk_scp_vow
@@ -268,7 +241,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mtk_vmm_isp71_regulator
 - mtk_vmm_notifier
 - mtk_vow
-- nvmem_mt635x_efuse
 - nxp_i2c
 - p73
 - pda_drv_mt6878
@@ -294,7 +266,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - sub_vcm
 - t_base_tui
 - task_turbo
-- thermal_generic_adc
 - thermal_trace
 - tmem_ffa
 - tms_device_modules

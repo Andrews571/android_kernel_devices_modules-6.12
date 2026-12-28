@@ -41,8 +41,13 @@ mt6369-regulator.ko
 mtk-vmm-spm.ko
 mtk-scpsys.ko
 mtk-scpsys-mt6878.ko
+mtk-scpsys-bringup.ko
 mtk-dvfsrc.ko
 mtk-dvfsrc-regulator.ko
+clk-bringup.ko
+clk-chk-mt6878.ko
+pd-chk-mt6878.ko
+clk-fmeter-mt6878.ko
 mtk-emi.ko
 mtk_dramc.ko
 mtk-smi.ko
@@ -89,6 +94,7 @@ mtu3.ko
 mt6685-core.ko
 mt6685-audclk.ko
 mt6338-core.ko
+clkbuf.ko
 teeperf.ko
 ffa_v11.ko
 mitee.ko
@@ -154,7 +160,10 @@ tcpci_late_sync.ko
 pmic_lbat_service.ko
 pmic_lvsys_notify.ko
 reset-ti-syscon.ko
+mtk_dcm.ko
+mt6878_dcm.ko
 emi-mpu.ko
+mtk-socinfo.ko
 usb_meta.ko
 dbg_error_flag.ko
 bus-parity.ko
@@ -163,6 +172,7 @@ reboot-mode.ko
 syscon-reboot-mode.ko
 spmi-mtk-mpu.ko
 mtk_battery_oc_throttling.ko
+mtk_low_battery_throttling.ko
 mtk_dynamic_loading_throttling.ko
 mtk_mdpm.ko
 mtk_pbm.ko
