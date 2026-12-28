@@ -37,7 +37,10 @@ cp "$m"/cg_ppt/mtk_cg_peak_power_throttling_{core,def,table}.c "$out/"
 cp "$m"/vow/ver02/{vow,vow_scp}.c "$out/"
 cp sound/soc/mediatek/ultrasound/ultra_common/mtk-scp-ultra.c "$out/"
 cp drivers/media/platform/mtk-jpeg/mtk_jpeg_{core,dec_hw,dec_parse,enc_hw}.c "$out/"
-mods=(mtk_jpeg mtk-vow mtk-scp-ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk-vmm-notifier mtk_perf_ioctl_magt mtk-btcvsd hf_manager camera_af_media mtk-composite main_vcm main2_vcm main3_vcm main4_vcm sub_vcm
+cp -r "$m"/{cci_lite,cpufreq_lite,task_turbo} "$out/"
+cp "$perf"/{touch_boost/touch_boost,powerhal_cpu_ctrl/powerhal_cpu_ctrl}.c "$out/"
+cp "$m/sched/common.c" "$out/sched/scheduler_common.c"
+mods=(cpudvfs ccidvfs powerhal_cpu_ctrl scheduler mtk_core_ctl touch_boost task_turbo mtk_jpeg mtk-vow mtk-scp-ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk-vmm-notifier mtk_perf_ioctl_magt mtk-btcvsd hf_manager camera_af_media mtk-composite main_vcm main2_vcm main3_vcm main4_vcm sub_vcm
       c2k_usb c2k_usb_f_via_atc c2k_usb_f_via_ets c2k_usb_f_via_modem gz_trusty_mod gz_ipc_mod gz_irq_mod gz_log_mod gz_virtio_mod gz_tz_system mtk-pmic-oc-debug mtk-ssc-dbg-v2 mtk_cpu_power_throttling mtk_gpu_power_throttling mtk_md_power_throttling thermal_trace md_cooling_all mtk_cm_ipi mtk_cm_mgr mtk_cm_mgr_mt6878 mtk-ssc mddp mtk_ioctl_touch_boost mtk_ioctl_powerhal mtk_perf_ioctl load_track uload_ind atf_logger)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
@@ -61,6 +64,17 @@ ccflags-y += -I$PWD/drivers/media/platform/mtk-jpeg -I$PWD/drivers/dma-buf/heaps
 mtk-vow-y := vow.o vow_scp.o
 mtk_cg_peak_power_throttling-y := mtk_cg_peak_power_throttling_core.o mtk_cg_peak_power_throttling_def.o mtk_cg_peak_power_throttling_table.o
 mtk_jpeg-y := mtk_jpeg_core.o mtk_jpeg_dec_hw.o mtk_jpeg_dec_parse.o mtk_jpeg_enc_hw.o
+ccflags-y += -I$m/sched/eas -I$m/cci_lite -I$m/cpufreq_lite -I$PWD/include/linux/soc/mediatek -I$m/task_turbo -I$kernel
+ccflags-y += -I$perf/touch_boost -I$perf/powerhal_cpu_ctrl
+cpudvfs-y := cpufreq_lite/cpufreq-dbg-lite.o cpufreq_lite/mtk_freq_qos.o cpufreq_lite/pf_ctrl.o
+ccidvfs-y := $(cd "$out" && printf '%s ' cci_lite/*.c | sed 's/\.c /.o /g')
+scheduler-y := sched/eas/sched_main.o sched/eas/sched_sys_common.o sched/eas/eas_plus.o sched/eas/rt.o
+scheduler-y += sched/eas/shortcut/compress.o sched/eas/shortcut/gather.o sched/eas/balance.o sched/eas/topology.o
+scheduler-y += sched/eas/eas_adpf.o sched/util/tsk_util.o sched/scheduler_common.o sched/fair.o
+scheduler-y += sched/eas/core_pause.o sched/eas/rotate.o sched/eas/vip.o sched/eas/flt_init.o sched/eas/flt_api.o
+scheduler-y += sched/eas/flt_utility_v2.o sched/eas/flt_utility_v3.o sched/eas/flt_utility_v4.o sched/eas/flt_cal_build_utility.o sched/eas/group.o
+mtk_core_ctl-y := sched/core_ctl/core_ctl.o sched/core_ctl/sched_avg.o
+task_turbo-y := task_turbo/task_turbo.o
 cpuqos_v3-y := cpuqos_sys_common.o cpuqos_v3_proto.o
 cpufreq_sugov_ext-y := sched/mtk_energy_model/v3/static_power.o sched/sugov/cpufreq_sugov_main.o sched/sugov/nonlinear_opp_cap.o sched/sugov/dsu_interface.o sched/sugov/sched_version_ctrl.o sched/util/cpu_util.o sched/common.o
 mtk_u_ether-y := u_ether.o
@@ -92,11 +106,11 @@ EOF
 config=arch/arm64/configs/mgk_64_k612_defconfig
 grep -A4 '^config MAX_NR_CPUS$' "$m/sched/Kconfig" | grep -Eq '^[[:space:]]+default "8"$'
 if grep -q '^CONFIG_MAX_NR_CPUS=' "$config"; then grep -qx CONFIG_MAX_NR_CPUS=8 "$config"; fi
-for key in MTK_GEARLESS_SUPPORT MTK_OPP_CAP_INFO MTK_OPP_MIN NONLINEAR_FREQ_CTL MTK_EAS MTK_SCHED_FAST_LOAD_TRACKING; do
+for key in MTK_CORE_PAUSE MTK_SCHED_BIG_TASK_ROTATE MTK_SCHED_VIP_TASK MTK_SCHED_UPDOWN_MIGRATE MTK_NEWIDLE_BALANCE MTK_THERMAL_AWARE_SCHEDULING MTK_LEAKAGE_AWARE_TEMP MTK_GEARLESS_SUPPORT MTK_OPP_CAP_INFO MTK_OPP_MIN NONLINEAR_FREQ_CTL MTK_EAS MTK_SCHED_FAST_LOAD_TRACKING; do
     grep -qx "CONFIG_$key=y" "$config"
     echo "ccflags-y += -DCONFIG_${key}=1" >> "$out/Kbuild"
 done
-for key in MTK_SCHEDULER MTK_SCHED_GROUP_AWARE MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
+for key in MTK_TASK_TURBO MTK_CORE_CTL MEDIATEK_CCI_DEBUG_LITE MEDIATEK_CPUFREQ_DEBUG_LITE MTK_SCHEDULER MTK_SCHED_GROUP_AWARE MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
     MTK_PMIC_PROTECT MTK_SSC_DBG_V2 MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
     MTK_CPU_POWER_THROTTLING MTK_GPU_POWER_THROTTLING MTK_MD_POWER_THROTTLING MTK_MD_THERMAL MTK_THERMAL_INTERFACE \
     MTK_THERMAL_TRACE MTK_CM_IPI MTK_CM_MGR MTK_CM_MGR_MT6878 MTK_DRAMC MTK_DVFSRC DEVICE_MODULES_DRM_MEDIATEK \
