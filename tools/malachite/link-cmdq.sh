@@ -23,23 +23,26 @@ ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_MTK_CMDQ_MBOX_EXT
 CFLAGS_core.o += -I$m/mtk-interconnect -DCONFIG_INTERCONNECT_MTK=1 -DCONFIG_INTERCONNECT_MTK_EXTENSION_MODULE=1 -DCONFIG_INTERCONNECT_MTK_MMQOS_COMMON_MODULE=1
 obj-m += mtk-icc-core.o
 mtk-icc-core-y := core.o
-obj-m += iommu-debug.o irq-dbg.o mtk-mmdvfs.o mtk-smi.o mtk-smi-dbg.o leds-mtk.o cmdq-mailbox.o cmdq-platform-mt6878.o mmprofile.o mtk_sync.o mtk_disp_notify.o
-cmdq-mailbox-y := mtk-cmdq-mailbox-ext.o mtk-cmdq-helper-ext.o cmdq-util.o
+obj-m += iommu-debug.o irq-dbg.o mtk-mmdvfs.o mtk-smi.o mtk-smi-dbg.o leds-mtk.o mtk-cmdq-drv-ext.o cmdq-platform-mt6878.o mmprofile.o mtk_sync.o mtk_disp_notify.o
+mtk-cmdq-drv-ext-y := mtk-cmdq-mailbox-ext.o mtk-cmdq-helper-ext.o cmdq-util.o
 EOF
 symbols=("$MALACHITE_EXPORTS"/{gpu,early,ged}.symvers)
-make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" cmdq-mailbox.o cmdq-platform-mt6878.o mmprofile.o mtk_sync.o mtk_disp_notify.o
-llvm-nm -u -j "$out"/{cmdq-mailbox,cmdq-platform-mt6878}.o | sort -u > "$out/imports"
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" mtk-cmdq-drv-ext.o cmdq-platform-mt6878.o mmprofile.o mtk_sync.o mtk_disp_notify.o
+llvm-nm -u -j "$out"/{mtk-cmdq-drv-ext,cmdq-platform-mt6878}.o | sort -u > "$out/imports"
 awk '{print $2}' "$kernel/Module.symvers" "${symbols[@]}" | sort -u > "$out/providers"
 echo "CMDQ imports outside ACK and linked providers"
 comm -23 "$out/imports" "$out/providers"
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${symbols[*]}" modules
-for name in mtk-icc-core iommu-debug irq-dbg mtk-mmdvfs mtk-smi mtk-smi-dbg leds-mtk cmdq-mailbox cmdq-platform-mt6878 mmprofile mtk_sync mtk_disp_notify; do
+for name in mtk-icc-core iommu-debug irq-dbg mtk-mmdvfs mtk-smi mtk-smi-dbg leds-mtk mtk-cmdq-drv-ext cmdq-platform-mt6878 mmprofile mtk_sync mtk_disp_notify; do
     ko=$out/$name.ko
     llvm-readelf -h "$ko" | grep AArch64
     llvm-readelf -SW "$ko" | grep __versions
     test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
     echo "$name depends on $(modinfo -F depends "$ko")"
 done
+# Match the upstream device-module target and verify its actual consumer.
+grep -F 'name = "mtk-cmdq-drv-ext"' "$m/cmdq/mailbox/BUILD.bazel"
+modinfo -F depends "$out/cmdq-platform-mt6878.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx mtk_cmdq_drv_ext
 cp "$out/Module.symvers" "$MALACHITE_EXPORTS/cmdq.symvers"
 
 if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
