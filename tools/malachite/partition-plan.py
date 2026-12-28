@@ -55,6 +55,46 @@ def test():
         raise AssertionError(bad)
 
 
+def cross_check(out, graph, orders, files):
+    # Let depmod see just what a normal boot can use, including the modules
+    # extracted from EROFS. Never mask an absent provider with recovery files.
+    base = out / "normal"
+    version = api["RELEASE"]
+    flat = base / "lib/modules" / version
+    flat.mkdir(parents=True)
+    order = []
+    for label, part in (("vendor_ramdisk", "vendor_ramdisk"),
+                        ("system", "system_dlkm"), ("vendor", "readback")):
+        for n in orders[label]:
+            path = out / part / "lib/modules" / files[n].name
+            target = flat / path.name
+            if target.exists():
+                if digest(target) != digest(path):
+                    raise ValueError(f"conflicting normal boot copies: {n}")
+                continue
+            os.link(path, target)
+            order.append(n)
+    validate(order, graph)
+    (flat / "modules.order").write_text("".join(files[n].name+"\n" for n in order))
+    for name in ("modules.builtin", "modules.builtin.modinfo"):
+        (flat / name).touch()
+    subprocess.run(["depmod", "-b", base, version], check=True)
+    found = {}
+    for line in (flat / "modules.dep").read_text().splitlines():
+        path, deps = line.split(":", 1)
+        found[key(path)] = {key(dep) for dep in deps.split()}
+    if set(found) != set(order):
+        raise ValueError("normal boot inventory mismatch")
+    seen = set()
+    for n in order:
+        if not graph[n] <= found[n] <= seen:
+            raise ValueError((n, graph[n] - found[n], found[n] - seen))
+        seen.add(n)
+    early = set(orders["vendor_ramdisk"] + orders["system"])
+    edges = sum(len(graph[n] & early) for n in orders["vendor"])
+    print("Verified cross-partition dependencies", len(order), "modules", edges, "direct edges")
+
+
 def verify_vendor(out, graph, orders):
     version = api["RELEASE"]
     tree = out / "vendor_dlkm"
@@ -123,10 +163,15 @@ def build(root, profile, requests):
         for name in sorted(names):
             src = files[name]
             dst = folder / src.name
-            shutil.copyfile(src, dst)
+            if partition == "vendor_dlkm":
+                api["stage_module"](src, dst, mods[name])
+            else:
+                # Use the exact bytes already verified by the ramdisk job.
+                staged = work / ("vendor_ramdisk" if partition == "vendor_ramdisk" else "system_dlkm") / src.name
+                shutil.copyfile(staged, dst)
+                if digest(staged) != digest(dst):
+                    raise ValueError(dst)
             checksum = digest(dst)
-            if checksum != src.with_suffix(".ko.sha256").read_text().strip():
-                raise ValueError(dst)
             copies[str(dst.relative_to(out))] = checksum
     for label, order in orders.items():
         part = "vendor_ramdisk" if label in labels[:2] else label + "_dlkm"
@@ -144,7 +189,11 @@ def build(root, profile, requests):
         raise ValueError("normal boot lacks CPUFreq")
     if "mediatek_cpufreq_hw" in orders["recovery"]:
         raise ValueError("review new recovery CPUFreq dependency")
+    print(profile, "vendor module bytes before/after",
+          sum(files[n].stat().st_size for n in orders["vendor"]),
+          sum(p.stat().st_size for p in (out / "vendor_dlkm/lib/modules").glob("*.ko")))
     verify_vendor(out, graph, orders)
+    cross_check(out, graph, orders, files)
     manifest = dict(profile=profile, load=orders, unresolved=missing, excluded=held,
                     sha256=copies, flashable=False)
     (out / "manifest.json").write_text(json.dumps(manifest, sort_keys=True, indent=2)+"\n")

@@ -125,6 +125,30 @@ def fragment(work, modules):
           "bytes, SHA256", digest(archive), "module fragment only")
 
 
+def stage_module(src, dest, evidence):
+    name = key(src)
+    shutil.copyfile(src, dest)
+    if digest(dest) != src.with_suffix(".ko.sha256").read_text().strip():
+        raise ValueError(f"staged content mismatch: {name}")
+    with src.open("rb") as stream:
+        stream.seek(-28, os.SEEK_END)
+        signed = stream.read().endswith(b"~Module signature appended~\n")
+    # Keep signed inputs byte-identical. Separate only debug information
+    # from unsigned staging copies, preserving BTF and loadable sections.
+    if not signed:
+        subprocess.run(["llvm-strip", "--strip-debug", "--keep-section=.BTF",
+                        "--keep-section=.BTF.ext", dest], check=True)
+    info, versions = preflight["inspect"](dest, RELEASE)
+    if (info, versions) != preflight["inspect"](src, RELEASE):
+        raise ValueError(f"metadata changed while removing debug sections: {name}")
+    if versions != evidence["imports"] or info["name"] != name:
+        raise ValueError(f"staged ABI or name mismatch: {src}")
+    if digest(src) != src.with_suffix(".ko.sha256").read_text().strip():
+        raise ValueError(f"source changed during staging: {src}")
+    if signed and digest(src) != digest(dest):
+        raise ValueError(f"signed module changed: {src}")
+
+
 def build(root, profile, requests, ack):
     work = root / ("test-" + profile)
     mods = evidence(root)
@@ -153,23 +177,8 @@ def build(root, profile, requests, ack):
     for name in sorted(selected):
         src = files[name]
         dest = modules / src.name
-        shutil.copyfile(src, dest)
-        if digest(dest) != src.with_suffix(".ko.sha256").read_text().strip():
-            raise ValueError(f"staged content mismatch: {name}")
         raw_size += src.stat().st_size
-        with src.open("rb") as stream:
-            stream.seek(-28, os.SEEK_END)
-            signed = stream.read().endswith(b"~Module signature appended~\n")
-        # Keep signed inputs byte-identical. Separate only debug information
-        # from unsigned staging copies, preserving BTF and loadable sections.
-        if not signed:
-            subprocess.run(["llvm-strip", "--strip-debug", "--keep-section=.BTF",
-                            "--keep-section=.BTF.ext", dest], check=True)
-        info, versions = preflight["inspect"](dest, RELEASE)
-        if (info, versions) != preflight["inspect"](src, RELEASE):
-            raise ValueError(f"metadata changed while removing debug sections: {name}")
-        if versions != mods[name]["imports"] or info["name"] != name:
-            raise ValueError(f"staged ABI or name mismatch: {src}")
+        stage_module(src, dest, mods[name])
     print(profile, "module bytes before/after", raw_size,
           sum(f.stat().st_size for f in modules.glob("*.ko")))
     # Exercise both copies of the memory pair without selecting a system load list.
