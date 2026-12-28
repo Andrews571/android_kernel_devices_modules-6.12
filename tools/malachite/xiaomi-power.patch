@@ -1,0 +1,163 @@
+--- a/drivers/power/supply/adapter_class.c
++++ b/drivers/power/supply/adapter_class.c
+@@ -704,7 +704,7 @@
+ 
+ static int __init adapter_class_init(void)
+ {
+-	adapter_class = class_create(THIS_MODULE, "Charging_Adapter");
++	adapter_class = class_create("Charging_Adapter");
+ 	if (IS_ERR(adapter_class)) {
+ 		pr_notice("Unable to create Charging Adapter class; errno = %ld\n",
+ 			PTR_ERR(adapter_class));
+--- a/drivers/power/supply/charger_class.c
++++ b/drivers/power/supply/charger_class.c
+@@ -1261,7 +1261,7 @@
+ 
+ static int __init charger_class_init(void)
+ {
+-	charger_class = class_create(THIS_MODULE, "switching_charger");
++	charger_class = class_create("switching_charger");
+ 	if (IS_ERR(charger_class)) {
+ 		pr_notice("Unable to create charger class; errno = %ld\n",
+ 			PTR_ERR(charger_class));
+--- a/drivers/power/supply/charger_partition.c
++++ b/drivers/power/supply/charger_partition.c
+@@ -20,7 +20,7 @@
+ #include <scsi/scsi_cmnd.h>
+ #include <scsi/scsi_host.h>
+ #include <linux/completion.h>
+-#include <../../../../kernel-6.1/drivers/scsi/sd.h>
++#include <sd.h>
+ #include "charger_partition.h"
+ 
+ // extern struct completion ufs_xiaomi_comp;
+--- a/drivers/power/supply/mt6375-gauge.c
++++ b/drivers/power/supply/mt6375-gauge.c
+@@ -3754,7 +3754,7 @@
+ 		bm_err("adc_cali Error: cdev_add\n");
+ 
+ 	bat_cali_major = MAJOR(bat_cali_devno);
+-	bat_cali_class = class_create(THIS_MODULE, BAT_CALI_DEVNAME);
++	bat_cali_class = class_create(BAT_CALI_DEVNAME);
+ 	class_dev = (struct class_device *)device_create(bat_cali_class,
+ 		NULL,
+ 		bat_cali_devno,
+@@ -4096,12 +4096,11 @@
+ 	return ret;
+ }
+ 
+-static int mt6375_gauge_remove(struct platform_device *pdev)
++static void mt6375_gauge_remove(struct platform_device *pdev)
+ {
+ 	struct mt6375_priv *priv = platform_get_drvdata(pdev);
+ 
+ 	gauge_del_irq_chip(priv);
+-	return 0;
+ }
+ 
+ static void mt6375_gauge_shutdown(struct platform_device *pdev)
+--- a/drivers/power/supply/mtk_charger.c
++++ b/drivers/power/supply/mtk_charger.c
+@@ -6099,10 +6099,9 @@
+ 	return 0;
+ }
+ 
+-static int mtk_charger_remove(struct platform_device *dev)
++static void mtk_charger_remove(struct platform_device *dev)
+ {
+ 	charger_partition_exit();
+-	return 0;
+ }
+ 
+ static void mtk_charger_shutdown(struct platform_device *dev)
+--- a/drivers/power/supply/mtk_charger_algorithm_class.c
++++ b/drivers/power/supply/mtk_charger_algorithm_class.c
+@@ -310,7 +310,7 @@
+ static int __init charger_algorithm_class_init(void)
+ {
+ 	charger_algorithm_class =
+-		class_create(THIS_MODULE, "Charger Algorithm");
++		class_create("Charger Algorithm");
+ 	if (IS_ERR(charger_algorithm_class)) {
+ 		pr_notice("Unable to create charger algorithm class; errno = %ld\n",
+ 			PTR_ERR(charger_algorithm_class));
+--- a/drivers/power/supply/mtk_pd_adapter.c
++++ b/drivers/power/supply/mtk_pd_adapter.c
+@@ -1216,12 +1216,11 @@
+ 	return ret;
+ }
+ 
+-static int mtk_pd_adapter_remove(struct platform_device *pdev)
++static void mtk_pd_adapter_remove(struct platform_device *pdev)
+ {
+ 	struct mtk_pd_adapter_info *info = platform_get_drvdata(pdev);
+ 
+ 	mtk_pd_adapter_remove_helper(info);
+-	return 0;
+ }
+ 
+ static const struct of_device_id mtk_pd_adapter_of_match[] = {
+--- a/drivers/power/supply/pd_single_cp_manager.c
++++ b/drivers/power/supply/pd_single_cp_manager.c
+@@ -1449,6 +1449,13 @@
+ #endif
+ MODULE_DEVICE_TABLE(of, pdm_of_match);
+ 
++static void pdm_stop_work(struct usbpd_pm *pdpm)
++{
++	power_supply_unreg_notifier(&pdpm->nb);
++	cancel_work_sync(&pdpm->psy_change_work);
++	cancel_delayed_work_sync(&pdpm->main_sm_work);
++}
++
+ static int pdm_probe(struct platform_device *pdev)
+ {
+ 	int ret = 0;
+@@ -1457,8 +1464,10 @@
+ 	const struct of_device_id *of_id;
+ 
+ 	of_id = of_match_device(pdm_of_match, &pdev->dev);
++	if (!of_id)
++		return -ENODEV;
+ 	pdev->id_entry = of_id->data;
+-	pdpm = kzalloc(sizeof(struct usbpd_pm), GFP_KERNEL);
++	pdpm = devm_kzalloc(dev, sizeof(*pdpm), GFP_KERNEL);
+ 	if (!pdpm)
+ 		return -ENOMEM;
+ 
+@@ -1498,12 +1507,15 @@
+ 	INIT_DELAYED_WORK(&pdpm->main_sm_work, pdm_main_sm);
+ 
+ 	pdpm->nb.notifier_call = usbpdm_psy_notifier_cb;
+-	power_supply_reg_notifier(&pdpm->nb);
++	ret = power_supply_reg_notifier(&pdpm->nb);
++	if (ret)
++		return ret;
+ 
+ 	pdpm->cp_work_mode = SC8561_FORWARD_2_1_CHARGER_MODE;
+ 
+ 	ret = sysfs_create_group(&pdpm->dev->kobj, &pdm_attr_group);
+ 	if (ret) {
++		pdm_stop_work(pdpm);
+ 		pdm_err("failed to register sysfs\n");
+ 		return ret;
+ 	}
+@@ -1512,15 +1524,12 @@
+ 	return ret;
+ }
+ 
+-static int pdm_remove(struct platform_device *pdev)
++static void pdm_remove(struct platform_device *pdev)
+ {
+ 	struct usbpd_pm *pdpm = platform_get_drvdata(pdev);
+ 
+-	power_supply_unreg_notifier(&pdpm->nb);
+-	cancel_delayed_work(&pdpm->main_sm_work);
+-	cancel_work_sync(&pdpm->psy_change_work);
+-
+-	return 0;
++	sysfs_remove_group(&pdpm->dev->kobj, &pdm_attr_group);
++	pdm_stop_work(pdpm);
+ }
+ 
+ static struct platform_driver pdm_driver = {

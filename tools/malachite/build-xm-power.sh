@@ -1,0 +1,46 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0
+# Isolated object checks only. Never load or mix these two charger class ABIs.
+set -euo pipefail
+kernel=$(realpath "$1")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+rev=034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+git init -q "$work"
+git -C "$work" remote add origin https://github.com/mt6878-devs/android_kernel_device_modules.git
+git -C "$work" fetch -q --depth=1 --filter=blob:none origin "$rev"
+git -C "$work" checkout -q "$rev" -- drivers/power/supply \
+    include/linux/hardware_info.h drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_notifier.h
+git -C "$work" apply --whitespace=error "$PWD/tools/malachite/xiaomi-power.patch"
+b="$work/drivers/power/supply"
+m="$PWD/drivers/misc/mediatek"
+tc="$m/typec/tcpc"
+mkdir -p "$work/drivers/misc"
+ln -s "$m" "$work/drivers/misc/mediatek"
+cat > "$b/Kbuild" <<EOF
+LINUXINCLUDE := -I$work/include -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -I$tc -I$tc/inc -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$b
+ccflags-y += -I$kernel/drivers/scsi -I$PWD/drivers/mfd -I$m/usb/usb20
+ccflags-y += -DCONFIG_MTK_CHARGER_MODULE=1 -DCONFIG_GAUGE_MT6375_MODULE=1
+ccflags-y += -DCONFIG_TCPC_CLASS_MODULE=1 -DCONFIG_USB_POWER_DELIVERY_MODULE=1 -DCONFIG_XM_SINGLE_PD_MANAGER_MODULE=1
+obj-m := pd_single_cp_manager.o charger_class.o adapter_class.o mtk_charger_algorithm_class.o
+obj-m += mtk_charger_framework.o mt6375-battery.o mtk_pd_adapter.o
+mtk_charger_framework-y := mtk_charger.o mtk_charger_intf.o mtk_basic_charger.o mtk_pulse_charger.o pmic_voter.o step_jeita_charge.o charger_partition.o
+mt6375-battery-y := mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_algo.o mt6375-gauge.o mtk_battery_daemon.o
+EOF
+objects=(pd_single_cp_manager.o charger_class.o adapter_class.o mtk_charger_algorithm_class.o mtk_charger_framework.o mt6375-battery.o mtk_pd_adapter.o)
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$b" "${objects[@]}"
+cd "$b"
+for obj in "${objects[@]}"; do
+    llvm-readelf -h "$obj" | grep AArch64
+done
+llvm-nm -j -u pd_single_cp_manager.o | sort -u > imports
+llvm-nm -j --defined-only adapter_class.o charger_class.o mtk_charger_framework.o | sort -u > providers
+for api in adapter_dev_set_cap_xm charger_dev_cp_set_en_fail_status night_charging_get_flag smart_soclmt_get_flag usb_get_property vote; do
+    grep -Fx "$api" imports
+    grep -Fx "$api" providers
+done
+echo "Xiaomi power providers outside ACK"
+llvm-nm -j -u "${objects[@]}" | sort -u > all-imports
+{ llvm-nm -j --defined-only "${objects[@]}"; awk '{ print $2 }' "$kernel/Module.symvers"; } | sort -u > all-providers
+comm -23 all-imports all-providers
