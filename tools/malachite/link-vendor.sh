@@ -55,6 +55,7 @@ ccflags-y += -I$m/sensor/2.0/core -I$m/usb/c2k_usb -I$kernel/drivers/usb/gadget 
 ccflags-y += -I$m/usb/usb_rndis -I$kernel/drivers/usb/gadget/udc -I$m/rps -I$m/mmstat -I$PWD/sound/soc/mediatek/common
 ccflags-y += -I$m/cache-auditor/cpuqos_v3 -I$m/cache-auditor -I$m/sched -I$m/sched/sugov -I$kernel/kernel -I$PWD/drivers/cpufreq -I$m/include/upower
 ccflags-y += -I$m -DCONFIG_MAX_NR_CPUS=8
+CFLAGS_mtk_jpeg_core.o += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1
 ccflags-y += -I$m/cg_ppt -I$m/vow/ver02 -I$m/vow -I$m/scp/include -I$m/scp/rv -I$PWD/sound/soc/mediatek/ultrasound/ultra_common
 ccflags-y += -I$PWD/drivers/media/platform/mtk-jpeg -I$PWD/drivers/dma-buf/heaps -I$PWD/drivers/iommu/arm/arm-smmu-v3 -I$m/mtk-interconnect
 mtk-vow-y := vow.o vow_scp.o
