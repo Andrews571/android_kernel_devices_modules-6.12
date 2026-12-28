@@ -33,6 +33,7 @@ ccflags-y += -I$b/xm-lbat -DCONFIG_MTK_LOW_BATTERY_POWER_THROTTLING_MODULE=1
 ccflags-y += -Dexec_throttle=xm_exec_throttle -Dexec_throttle_level_get=xm_exec_throttle_level_get
 ccflags-y += -DCONFIG_MTK_CHARGER_MODULE=1 -DCONFIG_GAUGE_MT6375_MODULE=1
 ccflags-y += -DCONFIG_TCPC_CLASS_MODULE=1 -DCONFIG_USB_POWER_DELIVERY_MODULE=1 -DCONFIG_XM_SINGLE_PD_MANAGER_MODULE=1
+obj-m += sc8541_charger.o bq25960_charger.o
 obj-m += xm-lbat-policy.o
 xm-lbat-policy-y := xm-lbat/mtk_low_battery_throttling.o
 obj-m += pd_single_cp_manager.o charger_class.o adapter_class.o mtk_charger_algorithm_class.o
@@ -40,7 +41,7 @@ obj-m += mtk_charger_framework.o mt6375-battery.o mtk_pd_adapter.o
 mtk_charger_framework-y := mtk_charger.o mtk_charger_intf.o mtk_basic_charger.o mtk_pulse_charger.o pmic_voter.o step_jeita_charge.o charger_partition.o
 mt6375-battery-y := mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_algo.o mt6375-gauge.o mtk_battery_daemon.o
 EOF
-objects=(xm-lbat-policy.o pd_single_cp_manager.o charger_class.o adapter_class.o mtk_charger_algorithm_class.o mtk_charger_framework.o mt6375-battery.o mtk_pd_adapter.o)
+objects=(sc8541_charger.o bq25960_charger.o xm-lbat-policy.o pd_single_cp_manager.o charger_class.o adapter_class.o mtk_charger_algorithm_class.o mtk_charger_framework.o mt6375-battery.o mtk_pd_adapter.o)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$b" "${objects[@]}"
 cd "$b"
 for obj in "${objects[@]}"; do
@@ -95,7 +96,10 @@ for ko in Path(".").glob("*.ko"):
             deps.add(owner)
         checked += 1
     graph[ko.stem.replace("-", "_")] = deps
-if len(graph) != 8:
+for client in ("pd_single_cp_manager", "sc8541_charger", "bq25960_charger"):
+    if "charger_class" not in graph[client]:
+        raise ValueError((client, graph[client]))
+if len(graph) != 10:
     raise ValueError(graph)
 print("Isolated Xiaomi dependency order", list(TopologicalSorter(graph).static_order()))
 print("Verified Xiaomi imports", checked)

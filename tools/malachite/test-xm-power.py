@@ -169,3 +169,55 @@ with tempfile.TemporaryDirectory() as tmp:
                    input=test, text=True, check=True)
     subprocess.run([exe], check=True)
 print("Verified 52 simulated pack/cycle selections, four charge rows and six temperature rows")
+
+src = pathlib.Path(sys.argv[1]).read_text()
+test = r"""
+#include <stdbool.h>
+#include <assert.h>
+#include <errno.h>
+#define pdm_err(...)
+enum { PDM_SM_EXIT=1, PD_PM_STATE_EXIT=2 };
+struct usbpd_pm { void *master_dev; int sm_status, state; };
+static int error, reports, dumps;
+static int charger_dev_cp_set_en_fail_status(void *dev, bool failed) {
+    assert(failed);
+    reports++;
+    return error;
+}
+static void charger_dev_cp_dump_register(void *dev) { dumps++; }
+static void pdm_move_sm(struct usbpd_pm *p, int state) { p->state = state; }
+""" + extract("static void pdm_enable_failed(") + r"""
+#define READ_ONCE(x) (x)
+#define IS_ERR_OR_NULL(x) (!(x))
+enum { MTK_PD_CONNECT_PE_READY_SNK=1, MTK_PD_CONNECT_PE_READY_SNK_PD30=2,
+       MTK_PD_CONNECT_PE_READY_SNK_APDO=3, PD_TYPE=4 };
+struct mtk_charger { int pd_type; int *pd_adapter; };
+static int adapter_dev_get_property(int *p, int key) { assert(key==PD_TYPE); return *p; }
+"""
+src = pathlib.Path(sys.argv[1]).with_name("mtk_basic_charger.c").read_text()
+test += extract("static bool xm_sdp_pd_ready(") + r"""
+int main(void) {
+    int errors[] = {0,-EOPNOTSUPP,-EIO};
+    for (int i=0; i<3; i++) {
+        struct usbpd_pm p = {0};
+        error = errors[i];
+        pdm_enable_failed(&p);
+        assert(p.sm_status == PDM_SM_EXIT && p.state == PD_PM_STATE_EXIT);
+        assert(reports == i+1 && dumps == i+1);
+    }
+    for (int state=0; state<=4; ++state) {
+        struct mtk_charger c = {.pd_type=state};
+        assert(!xm_sdp_pd_ready(&c));
+        for (int remote=-1; remote<=4; ++remote) {
+            c.pd_adapter = &remote;
+            assert(xm_sdp_pd_ready(&c) == (state>0 && state<4 && state==remote));
+        }
+    }
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    exe = pathlib.Path(tmp) / "pd-state"
+    subprocess.run(["cc", "-std=c11", "-Wall", "-Werror", "-x", "c", "-", "-o", exe],
+                   input=test, text=True, check=True)
+    subprocess.run([exe], check=True)
+print("Verified 35 SDP state combinations and 3 unconditional pump exits")

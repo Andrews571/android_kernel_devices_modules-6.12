@@ -87,6 +87,27 @@
  	if (IS_ERR(adapter_class)) {
  		pr_notice("Unable to create Charging Adapter class; errno = %ld\n",
  			PTR_ERR(adapter_class));
+--- a/drivers/power/supply/bq25960_charger.c
++++ b/drivers/power/supply/bq25960_charger.c
+@@ -961,7 +961,7 @@
+ {
+     int ret;
+     if (gpio_is_valid(bq->irq_gpio)) {
+-        ret = gpio_request_one(bq->irq_gpio, GPIOF_DIR_IN,"bq25960_irq");
++        ret = devm_gpio_request_one(bq->dev, bq->irq_gpio, GPIOF_IN,"bq25960_irq");
+         if (ret) {
+             dev_err(bq->dev,"failed to request bq25960_irq\n");
+             return -EINVAL;
+@@ -1604,8 +1604,7 @@
+ }
+ #endif
+ 
+-static int bq25960_charger_probe(struct i2c_client *client,
+-                    const struct i2c_device_id *id)
++static int bq25960_charger_probe(struct i2c_client *client)
+ {
+ 	struct bq25960 *bq;
+ 	const struct of_device_id *match;
 --- a/drivers/power/supply/charger_class.c
 +++ b/drivers/power/supply/charger_class.c
 @@ -1261,7 +1261,7 @@
@@ -628,7 +649,26 @@
  		if (!ret) {
  			msleep(PDM_SM_DELAY_200MS);
  			pdpm->request_voltage = request_voltage;
-@@ -872,7 +875,7 @@
+@@ -788,6 +791,18 @@
+ 	pdpm->no_delay = true;
+ }
+ 
++/* Fault reporting is optional. Failure to enable must always end the session. */
++static void pdm_enable_failed(struct usbpd_pm *pdpm)
++{
++	int ret = charger_dev_cp_set_en_fail_status(pdpm->master_dev, true);
++
++	if (ret)
++		pdm_err("charge pump failure status unavailable (%d)\n", ret);
++	charger_dev_cp_dump_register(pdpm->master_dev);
++	pdpm->sm_status = PDM_SM_EXIT;
++	pdm_move_sm(pdpm, PD_PM_STATE_EXIT);
++}
++
+ static bool pdm_handle_sm(struct usbpd_pm *pdpm)
+ {
+ 	int ret = 0, res = 0;
+@@ -872,7 +887,7 @@
  			pdpm->request_voltage = pdpm->entry_vbus;
  			pdpm->request_current = pdpm->entry_ibus;
  			if (pdpm->pd_type == MTK_PD_CONNECT_PE_READY_SNK_APDO)
@@ -637,7 +677,7 @@
  			pdm_info("request first PDO = [%d %d]\n", pdpm->request_voltage, pdpm->request_current);
  			break;
  		}
-@@ -905,7 +908,7 @@
+@@ -905,7 +920,7 @@
  		pdpm->request_current = min(min(pdpm->target_fcc / res, pdpm->apdo_max_ibus), pdpm->dts_config.max_ibus);
  		pdm_info("init vbus request_voltage=%d reauest_current=%d ININ_VBUS time=%d\n", pdpm->request_voltage, pdpm->request_current, pdpm->tune_vbus_count);
  		if (pdpm->pd_type == MTK_PD_CONNECT_PE_READY_SNK_APDO)
@@ -646,7 +686,19 @@
  		if (ret == MTK_ADAPTER_REJECT) {
  			pdpm->adapter_adjust_count++;
  			pdm_err("failed to request PDO, try again\n");
-@@ -992,7 +995,7 @@
+@@ -926,10 +941,7 @@
+ 		pdpm->enable_cp_count++;
+ 		if (pdpm->enable_cp_count >= MAX_ENABLE_CP_COUNT) {
+ 			pdm_err("failed to enable charge pump, exit PDM\n");
+-			charger_dev_cp_set_en_fail_status(pdpm->master_dev, true);
+-			charger_dev_cp_dump_register(pdpm->master_dev);
+-			pdpm->sm_status = PDM_SM_EXIT;
+-			pdm_move_sm(pdpm, PD_PM_STATE_EXIT);
++			pdm_enable_failed(pdpm);
+ 			break;
+ 		}
+ 		if (!pdpm->master_cp_enable) {
+@@ -992,7 +1004,7 @@
  				req_ibus = pdpm->apdo_max_ibus;
  			}
  			pdm_err("exit request vbus=%d ibus=%d\n", req_vbus, req_ibus);
@@ -655,7 +707,7 @@
  		}
  		msleep(500);
  		charger_dev_get_vbus(pdpm->charger_dev, &pdpm->mt6375_vbus);
-@@ -1003,9 +1006,9 @@
+@@ -1003,9 +1015,9 @@
  		if (!pdpm->input_suspend && !pdpm->smart_soclmt_trig) {
  			charger_dev_enable_powerpath(pdpm->charger_dev, true);
  			if(pdpm->bms_i2c_error_count >= 3)
@@ -667,7 +719,7 @@
  		}
  		pdm_err("icl_effective_result = %d\n", get_effective_result(pdpm->icl_votable));
  		// msleep(2000);
-@@ -1384,32 +1387,76 @@
+@@ -1384,32 +1396,76 @@
  	}
  
  	rc = of_property_read_u32(node, "fv_ffc", &pdpm->dts_config.fv_ffc);
@@ -746,7 +798,7 @@
  	pdm_info("parse config, FV = %d, FV_FFC = %d, FCC = [%d %d %d], MAX_VBUS = %d, MAX_IBUS = %d, CV = [%d %d %d], ENTRY = [%d %d %d %d %d], PDO_GAP = [%d %d %d]\n",
  			pdpm->dts_config.fv, pdpm->dts_config.fv_ffc, pdpm->dts_config.max_fcc, pdpm->dts_config.fcc_low_hyst, pdpm->dts_config.fcc_high_hyst,
  			pdpm->dts_config.max_vbus, pdpm->dts_config.max_ibus, pdpm->dts_config.cv_vbat, pdpm->dts_config.cv_vbat_ffc, pdpm->dts_config.cv_ibat,
-@@ -1449,6 +1496,27 @@
+@@ -1449,6 +1505,27 @@
  #endif
  MODULE_DEVICE_TABLE(of, pdm_of_match);
  
@@ -774,7 +826,7 @@
  static int pdm_probe(struct platform_device *pdev)
  {
  	int ret = 0;
-@@ -1457,8 +1525,10 @@
+@@ -1457,8 +1534,10 @@
  	const struct of_device_id *of_id;
  
  	of_id = of_match_device(pdm_of_match, &pdev->dev);
@@ -786,7 +838,7 @@
  	if (!pdpm)
  		return -ENOMEM;
  
-@@ -1472,24 +1542,27 @@
+@@ -1472,24 +1551,27 @@
  
  	ret = pd_policy_parse_dt(pdpm);
  	if (ret < 0) {
@@ -819,7 +871,7 @@
  	}
  
  	if (gpio_is_valid(pdpm->vbus_control_gpio))
-@@ -1497,13 +1570,15 @@
+@@ -1497,13 +1579,15 @@
  	INIT_WORK(&pdpm->psy_change_work, pdm_psy_change);
  	INIT_DELAYED_WORK(&pdpm->main_sm_work, pdm_main_sm);
  
@@ -838,7 +890,7 @@
  		pdm_err("failed to register sysfs\n");
  		return ret;
  	}
-@@ -1512,15 +1587,12 @@
+@@ -1512,15 +1596,12 @@
  	return ret;
  }
  
@@ -857,6 +909,27 @@
  }
  
  static struct platform_driver pdm_driver = {
+--- a/drivers/power/supply/sc8541_charger.c
++++ b/drivers/power/supply/sc8541_charger.c
+@@ -1228,7 +1228,7 @@
+ 	int ret;
+ 
+ 	if (gpio_is_valid(sc->irq_gpio)) {
+-		ret = gpio_request_one(sc->irq_gpio, GPIOF_DIR_IN,"sc8541_irq");
++		ret = devm_gpio_request_one(sc->dev, sc->irq_gpio, GPIOF_IN,"sc8541_irq");
+ 		if (ret) {
+ 			dev_err(sc->dev,"failed to request sc8541_irq\n");
+ 			return -EINVAL;
+@@ -1671,8 +1671,7 @@
+ 	{},
+ };
+ 
+-static int sc8541_charger_probe(struct i2c_client *client,
+-                    const struct i2c_device_id *id)
++static int sc8541_charger_probe(struct i2c_client *client)
+ {
+ 	struct sc8541_chip *sc;
+ 	const struct of_device_id *match;
 --- a/drivers/power/supply/step_jeita_charge.c
 +++ b/drivers/power/supply/step_jeita_charge.c
 @@ -68,7 +68,10 @@
