@@ -17,13 +17,21 @@ test "$(git -C "$legacy" rev-parse FETCH_HEAD)" = "$rev"
 git -C "$legacy" checkout -q FETCH_HEAD -- drivers/misc/mediatek/apusys/{power,include,debug}
 m=$PWD/drivers/misc/mediatek
 apu=$legacy/drivers/misc/mediatek/apusys
-cp -r "$apu/power" "$out/"
-cd "$out/power"
+cp -r "$apu" "$out/apusys"
+apu="$out/apusys"
+cd "$apu/power"
+sed -i -E '/^static int [a-z_]+_remove\(struct platform_device/,/^}/ {s/static int/static void/;s/return 0;/return;/;}' \
+    2.5/common/{apu-driver,apu-rpc}.c 2.5/devices/*.c
+sed -i 's/^const int _apu_rpc_engid/int _apu_rpc_engid/' 2.5/common/apu-rpc.c
+sed -i 's/^static const enum DVFS_USER _apupw_dbg_id2user/static enum DVFS_USER _apupw_dbg_id2user/' 2.5/common/apu-dbg.c
+sed -i '1i#include <linux/of_platform.h>' 2.5/common/apu-of.c
+sed -i '1i#include <linux/of_device.h>' 3.0/aputop_drv.c
+sed -i -E 's/__assign_str\(([a-z_]+), \1\)/__assign_str(\1)/g' 2.5/inc/events/apu_events.h
 sed -i -e '/^static int apu_top_remove(/,/^}/ {s/static int/static void/;s/return -ENODEV;/return;/;s/return 0;/return;/;}' \
     -e '/\.compatible = "mt[0-9]*,apu_top_3"/{ /mt6878,/!d; }' 3.0/aputop_drv.c
 grep -F '"mt6878,apu_top_3"' 3.0/aputop_drv.c
 # Select only the matching platform objects, preserving common 2.5 exports.
-sed '/^ifneq (.*wildcard/,$d' Makefile > Kbuild
+sed '/^ifneq (.*wildcard/,$d' Makefile | sed "s|\$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys|$apu|g" > Kbuild
 cat >> Kbuild <<EOF
 SRC += 3.0/platform/mt6878_aputop.o 3.0/platform/mt6878_ao.o 3.0/platform/mt6878_pwr_func.o apu_top_entry.o
 ccflags-y += -I$PWD/2.5/inc -I$PWD/3.0/inc -I$PWD -I$m/include -I$m/include/mt-plat -I$m/../../../include -I$m/../../../include/linux/soc/mediatek
