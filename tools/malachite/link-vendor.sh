@@ -121,6 +121,14 @@ change('si_haptic/haptic_misc.c', r' \|\n\t\tcalc_vm_flag_bits\(filp, MAP_SHARED
 change('nfc/nxp-i2c/i2c_drv.c', r'\t\.llseek = no_llseek,\n', '')
 change('nfc/p73-spi/p73.c', r'spi->chip_select, spi->master->bus_num', 'spi_get_chipselect(spi, 0), spi->controller->bus_num')
 change('pbm/mtk_peak_power_budget_trace.h', r'#define TRACE_INCLUDE_PATH ../../drivers/misc/mediatek/pbm', '#define TRACE_INCLUDE_PATH .')
+for src, header in [('pbm/mtk_peak_power_budget.c', 'platform_device.h'),
+                    ('aw_haptic/aw_haptic.c', 'pinctrl/consumer.h'),
+                    ('aw_haptic/aw8697.c', 'vmalloc.h'),
+                    ('nfc/p73-spi/p73.c', 'pinctrl/consumer.h')]:
+    path = base / src
+    data = path.read_text()
+    pos = data.index('#include')
+    path.write_text(data[:pos] + '#include <linux/' + header + '>\n' + data[pos:])
 def kicker(root):
     data = (root / 'pbm/mtk_peak_power_budget.h').read_text()
     return re.sub(r'\s+', '', re.search(r'enum ppb_kicker\s*\{[^}]+\}', data)[0])
@@ -186,10 +194,6 @@ mt6369-accdet-y := clients/codecs/mt6369-accdet.o
 snd-soc-mt6369-y := clients/codecs/mt6369.o
 mtk-vcodec-common-y := clients/mtk-vcodec/mtk_vcodec_util.o clients/mtk-vcodec/mtk_vcodec_intr.o clients/mtk-vcodec/mtk_vcodec_fence.o
 ccflags-y += -I$legacy/include -I$out/aw_haptic -I$out/si_haptic -I$m/flashlight -I$m/flashlight/v4l2
-CFLAGS_mtk_peak_power_budget.o += -include linux/platform_device.h
-CFLAGS_aw_haptic.o += -include linux/pinctrl/consumer.h
-CFLAGS_aw8697.o += -include linux/vmalloc.h
-CFLAGS_p73.o += -include linux/pinctrl/consumer.h
 LINUXINCLUDE := -I$out/pbm \$(LINUXINCLUDE)
 haptic-y := aw_haptic/aw_haptic.o aw_haptic/ringbuffer.o aw_haptic/aw8697.o aw_haptic/aw86927.o
 si_haptic-y := si_haptic/haptic.o si_haptic/sih688x_func_config.o si_haptic/haptic_mid.o si_haptic/sih688x.o si_haptic/sih688x_reg.o si_haptic/haptic_misc.o si_haptic/haptic_regmap.o si_haptic/ringbuffer.o
