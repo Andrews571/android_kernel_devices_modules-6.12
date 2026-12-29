@@ -125,10 +125,10 @@ if __name__ == "__main__":
             vcp_status mtk_mmdebug_vcp_stub mtk_mmdvfs_v3 mmqos_common mmqos_mt6878""".split())
         if first_stage - mods.keys():
             raise ValueError(f"missing first-stage candidates: {sorted(first_stage - mods.keys())}")
-        clients = set("""mtk_swpm mtk_swpm_dbg_common_v1 mtk_lpm mtk_lpm_dbg_common_v2 mtk_lpm_plat_v1 mtk_perf_common cpudvfs ccidvfs powerhal_cpu_ctrl scheduler mtk_core_ctl touch_boost task_turbo mtk_jpeg mtk_vow mtk_scp_ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk_vmm_notifier mtk_perf_ioctl_magt mtk_btcvsd""".split())
+        clients = set("""adsp mcupm vcp sensorhub audio_ipi mtk_scp_audiocommon snd_soc_audiodsp_common mtk_soc_offload_common snd_soc_mtk_common mtk_sp_spk_amp mtk_scp_vow snd_soc_mtk_scp_ultra mt6369_accdet snd_soc_mt6369 mtk_vcodec_common mtk_swpm mtk_swpm_dbg_common_v1 mtk_lpm mtk_lpm_dbg_common_v2 mtk_lpm_plat_v1 mtk_perf_common cpudvfs ccidvfs powerhal_cpu_ctrl scheduler mtk_core_ctl touch_boost task_turbo mtk_jpeg mtk_vow mtk_scp_ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk_vmm_notifier mtk_perf_ioctl_magt mtk_btcvsd""".split())
         if clients - mods.keys():
             raise ValueError(f"missing vendor clients: {sorted(clients - mods.keys())}")
-        if len(mods) != 295 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
+        if len(mods) != 310 or {"mtk_drm_arr", "mi_disp_notifier"} & mods.keys():
             raise ValueError(f"unexpected module set: {sorted(mods)}")
         graph = verify(mods, Path(sys.argv[1]).read_text())
         for consumer in ["gt9916r", "ged"] + [m for m in mods if m.startswith("panel_o16u_")]:

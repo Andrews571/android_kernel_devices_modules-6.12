@@ -50,7 +50,21 @@ objects() (
         for f in $pattern; do printf '%s.o ' "${f%.c}"; done
     done
 )
-mods=(mtk-swpm mtk-swpm-dbg-common-v1 mtk-lpm mtk-lpm-dbg-common-v2 mtk-lpm-plat-v1 mtk_perf_common cpudvfs ccidvfs powerhal_cpu_ctrl scheduler mtk_core_ctl touch_boost task_turbo mtk_jpeg mtk-vow mtk-scp-ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk-vmm-notifier mtk_perf_ioctl_magt mtk-btcvsd hf_manager camera_af_media mtk-composite main_vcm main2_vcm main3_vcm main4_vcm sub_vcm
+snd=$PWD/sound/soc/mediatek
+mkdir "$out/clients"
+cp -r "drivers/misc/mediatek/adsp" "$out/clients/adsp"
+cp -r "drivers/misc/mediatek/mcupm/v2" "$out/clients/v2"
+cp -r "drivers/misc/mediatek/vcp/rv" "$out/clients/rv"
+cp -r "drivers/misc/mediatek/sensor/2.0/sensorhub" "$out/clients/sensorhub"
+cp -r "drivers/misc/mediatek/audio_ipi" "$out/clients/audio_ipi"
+cp -r "sound/soc/mediatek/audio_scp" "$out/clients/audio_scp"
+cp -r "sound/soc/mediatek/audio_dsp" "$out/clients/audio_dsp"
+cp -r "sound/soc/mediatek/common" "$out/clients/common"
+cp -r "sound/soc/mediatek/vow" "$out/clients/vow"
+cp -r "sound/soc/mediatek/ultrasound/ultra_scp" "$out/clients/ultra_scp"
+cp -r "sound/soc/codecs" "$out/clients/codecs"
+cp -r "drivers/media/platform/mtk-vcodec" "$out/clients/mtk-vcodec"
+mods=(adsp mcupm vcp sensorhub audio_ipi mtk-scp-audiocommon snd-soc-audiodsp-common mtk-soc-offload-common snd-soc-mtk-common mtk-sp-spk-amp mtk-scp-vow snd-soc-mtk-scp-ultra mt6369-accdet snd-soc-mt6369 mtk-vcodec-common mtk-swpm mtk-swpm-dbg-common-v1 mtk-lpm mtk-lpm-dbg-common-v2 mtk-lpm-plat-v1 mtk_perf_common cpudvfs ccidvfs powerhal_cpu_ctrl scheduler mtk_core_ctl touch_boost task_turbo mtk_jpeg mtk-vow mtk-scp-ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk-vmm-notifier mtk_perf_ioctl_magt mtk-btcvsd hf_manager camera_af_media mtk-composite main_vcm main2_vcm main3_vcm main4_vcm sub_vcm
       c2k_usb c2k_usb_f_via_atc c2k_usb_f_via_ets c2k_usb_f_via_modem gz_trusty_mod gz_ipc_mod gz_irq_mod gz_log_mod gz_virtio_mod gz_tz_system mtk-pmic-oc-debug mtk-ssc-dbg-v2 mtk_cpu_power_throttling mtk_gpu_power_throttling mtk_md_power_throttling thermal_trace md_cooling_all mtk_cm_ipi mtk_cm_mgr mtk_cm_mgr_mt6878 mtk-ssc mddp mtk_ioctl_touch_boost mtk_ioctl_powerhal mtk_perf_ioctl load_track uload_ind atf_logger)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
@@ -87,6 +101,26 @@ mtk-lpm-y := lpm/lpm_call.o lpm/lpm_module.o lpm/lpm_registry.o $(objects 'lpm/l
 mtk-lpm-dbg-common-v2-y := $(objects 'lpm/modules/debug/v2/*.c' 'lpm/modules/debug/v2/cpc/*.c' 'lpm/modules/debug/sys_res/*.c')
 mtk-lpm-plat-v1-y := $(objects 'lpm/modules/platform/v1/*.c' 'lpm/modules/platform/v1/suspend/*.c')
 mtk_perf_common-y := $(objects 'perf_common/*.c')
+ccflags-y += -I$m/adsp/include -I$m/adsp -I$m/mcupm/v2 -I$m/mcupm/v2/include -I$m/vcp/include -I$m/vcp/rv
+ccflags-y += -I$m/sensor/2.0/sensorhub -I$m/audio_ipi/include -I$m/audio_ipi/common -I$m/audio_ipi/v4 -I$m/audio_scp -I$m/aee
+ccflags-y += -I$PWD/drivers/clk/mediatek -I$PWD/drivers/media/platform/mtk-vcodec -I$PWD/sound/soc/codecs
+ccflags-y += -I$snd/audio_dsp -I$snd/audio_scp -I$snd/vow -I$snd/ultrasound -I$snd/ultrasound/ultra_scp
+ccflags-y += -I$m/ccci_util -I$m/eccci -I$m/slbc -I$m/irq_monitor -I$m/emi -I$m/emi/inc
+adsp-y := clients/adsp/adsp_core.o clients/adsp/adsp_fs.o clients/adsp/adsp_semaphore.o clients/adsp/adsp_logger.o clients/adsp/adsp_feature_table.o clients/adsp/adsp_timesync.o clients/adsp/adsp_awake.o clients/adsp/adsp_reserved_mem.o clients/adsp/adsp_platform_wrap.o clients/adsp/adsp_mbox.o clients/adsp/adsp_platform_driver.o clients/adsp/adsp_excep.o clients/adsp/adsp_qos.o clients/adsp/adsp_bus_monitor.o clients/adsp/adsp_ipic.o clients/adsp/adsp_dbg_dump.o clients/adsp/adsp_dbg.o
+mcupm-y := clients/v2/mcupm_driver.o clients/v2/mcupm_logger.o clients/v2/mcupm_plt.o clients/v2/mcupm_timesync.o
+vcp-y := clients/rv/vcp_helper.o clients/rv/vcp_excep.o clients/rv/vcp_irq.o clients/rv/vcp_logger.o clients/rv/vcp_l1c.o clients/rv/vcp_vcpctl.o clients/rv/vcp_feature_table.o clients/rv/vcp_awake.o clients/rv/vcp_hwvoter_dbg.o
+sensorhub-y := clients/sensorhub/tiny_crc8.o clients/sensorhub/tiny_crc32.o clients/sensorhub/ready.o clients/sensorhub/ipi_comm.o clients/sensorhub/sensor_comm.o clients/sensorhub/sensor_list.o clients/sensorhub/transceiver.o clients/sensorhub/share_memory.o clients/sensorhub/timesync.o clients/sensorhub/debug.o clients/sensorhub/custom_cmd.o clients/sensorhub/sensor_freq.o clients/sensorhub/sap_custom_cmd.o
+audio_ipi-y := clients/audio_ipi/common/audio_ipi.o clients/audio_ipi/common/audio_task_manager.o clients/audio_ipi/common/audio_messenger_ipi.o clients/audio_ipi/common/audio_ipi_queue.o clients/audio_ipi/common/adsp_ipi_queue.o clients/audio_ipi/common/audio_ipi_dma.o clients/audio_ipi/common/audio_ringbuf.o clients/audio_ipi/common/audio_ipi_platform_common.o clients/audio_ipi/v4/audio_ipi_platform.o
+mtk-scp-audiocommon-y := clients/audio_scp/audio_mbox.o clients/audio_scp/scp_audio_ipi.o clients/audio_scp/scp_audio_fs.o
+snd-soc-audiodsp-common-y := clients/audio_dsp/audio_buf.o clients/audio_dsp/mtk-dsp-dai.o clients/audio_dsp/mtk-dsp-pcm.o clients/audio_dsp/mtk-dsp-common.o clients/audio_dsp/mtk-dsp-platform-driver.o clients/audio_dsp/mtk-dsp-mem-control.o
+mtk-soc-offload-common-y := clients/audio_dsp/mtk-soc-offload-common.o
+snd-soc-mtk-common-y := clients/common/mtk-afe-platform-driver.o clients/common/mtk-afe-fe-dai.o clients/common/mtk-mmap-ion.o clients/common/mtk-usb-offload-ops.o clients/common/mtk-sram-manager.o clients/common/mtk-sp-pcm-ops.o clients/common/mtk-afe-debug.o clients/common/mtk-usip.o
+mtk-sp-spk-amp-y := clients/common/mtk-sp-spk-amp.o
+mtk-scp-vow-y := clients/vow/mtk-scp-vow.o
+snd-soc-mtk-scp-ultra-y := clients/ultra_scp/mtk-scp-ultra-pcm.o clients/ultra_scp/mtk-scp-ultra-mem-control.o clients/ultra_scp/mtk-scp-ultra-platform-driver.o clients/ultra_scp/mtk-scp-ultra-common.o clients/ultra_scp/ultra_ipi.o
+mt6369-accdet-y := clients/codecs/mt6369-accdet.o
+snd-soc-mt6369-y := clients/codecs/mt6369.o
+mtk-vcodec-common-y := clients/mtk-vcodec/mtk_vcodec_util.o clients/mtk-vcodec/mtk_vcodec_intr.o clients/mtk-vcodec/mtk_vcodec_fence.o
 cpudvfs-y := cpufreq_lite/cpufreq-dbg-lite.o cpufreq_lite/mtk_freq_qos.o cpufreq_lite/pf_ctrl.o
 ccidvfs-y := $(cd "$out" && printf '%s ' cci_lite/*.c | sed 's/\.c /.o /g')
 scheduler-y := sched/eas/sched_main.o sched/eas/sched_sys_common.o sched/eas/eas_plus.o sched/eas/rt.o
@@ -131,7 +165,7 @@ for key in MTK_PERF_TRACKER MTK_CORE_PAUSE MTK_SCHED_BIG_TASK_ROTATE MTK_SCHED_V
     grep -qx "CONFIG_$key=y" "$config"
     echo "ccflags-y += -DCONFIG_${key}=1" >> "$out/Kbuild"
 done
-for key in MTK_LOW_POWER_MODULE MTK_SWPM_MODULE MTK_SWPM_PERF_ARMV8_PMU MTK_PERF_COMMON MTK_QOS_FRAMEWORK MTK_BLOCK_IO_TRACER MTK_TASK_TURBO MTK_CORE_CTL MEDIATEK_CCI_DEBUG_LITE MEDIATEK_CPUFREQ_DEBUG_LITE MTK_SCHEDULER MTK_SCHED_GROUP_AWARE MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
+for key in MTK_ADSP_V1 MTK_ADSP_V2 MTK_ADSP_V3 MTK_TINYSYS_MCUPM_SUPPORT MTK_TINYSYS_VCP_SUPPORT MTK_TINYSYS_VCP_V2_SUPPORT MTK_SENSORHUB MTK_AUDIO_IPI SND_SOC_MTK_AUDIO_DSP MTK_AUDIODSP_SUPPORT SND_SOC_MTK_OFFLOAD SND_SOC_MT6369_ACCDET DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC MTK_LOW_POWER_MODULE MTK_SWPM_MODULE MTK_SWPM_PERF_ARMV8_PMU MTK_PERF_COMMON MTK_QOS_FRAMEWORK MTK_BLOCK_IO_TRACER MTK_TASK_TURBO MTK_CORE_CTL MEDIATEK_CCI_DEBUG_LITE MEDIATEK_CPUFREQ_DEBUG_LITE MTK_SCHEDULER MTK_SCHED_GROUP_AWARE MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
     MTK_PMIC_PROTECT MTK_SSC_DBG_V2 MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
     MTK_CPU_POWER_THROTTLING MTK_GPU_POWER_THROTTLING MTK_MD_POWER_THROTTLING MTK_MD_THERMAL MTK_THERMAL_INTERFACE \
     MTK_THERMAL_TRACE MTK_CM_IPI MTK_CM_MGR MTK_CM_MGR_MT6878 MTK_DRAMC MTK_DVFSRC DEVICE_MODULES_DRM_MEDIATEK \
