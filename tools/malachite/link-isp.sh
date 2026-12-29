@@ -60,7 +60,7 @@ sed -i -e 's/my_fdget_pos(unsigned int fd)/my_fdget_pos(unsigned int fd, bool *l
 sed -i 's/^int mtk_imgsys_remove(/void mtk_imgsys_remove(/' "$out/imgsys/mtk_imgsys-probe.h"
 sed -i 's/unsigned char data\[0\];/unsigned char data[];/' "$out/connfem/connfem_cfg.c"
 sed -i 's/of_gpio_named_count(np, CFM_DT_PROP_GPIO)/of_count_phandle_with_args(np, CFM_DT_PROP_GPIO, "#gpio-cells")/' "$out/connfem/connfem_dt_parser.c"
-sed -i '/^#define pr_fmt/i #undef pr_fmt' "$out/fpsgo_v3/fbt/src/fbt_cpu_ctrl.c"
+sed -i '/^#define pr_fmt/i #undef pr_fmt' "$out/fpsgo_v3/fbt/src/fbt_cpu_ctrl.c" "$out/xiaomi_fp/fp_driver.h"
 mods=(mtk_hcp mtk_imgsys_cmdq mtk_imgsys_v4l2 mtk_imgsys_isp7sp mtk-ipesys-me mtk_disp_sec iommu_test sec mtk-mmdvfs-v3-start mtk_fpsgo frs mtk-swpm-dbg-v6878 mtk-swpm-cpu-dbg-v6878 mtk-lpm-dbg-mt6878 xiaomi_spi_tee mtk_c2ps c2ps_perf_ioctl hbt connfem gps_pwr gps_scp)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
@@ -114,7 +114,18 @@ for key in DEVICE_MODULES_SPI_MT65XX MTK_TINYSYS_SSPM_SUPPORT MTK_QOS_FRAMEWORK 
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
 providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,xm-auth,cpufreq,blocktag}.symvers)
-make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules || {
+    # Report every missing export even when modpost caps its diagnostics.
+    (
+        cd "$out"
+        llvm-nm -u ${mods[@]/%/.o} | awk '$1=="U" {print $2}' | sort -u > imports
+        { awk '{print $2}' "$kernel/Module.symvers" "${providers[@]}"
+          llvm-nm ${mods[@]/%/.o} | awk '$3 ~ /^__ksymtab_/ {sub(/^__ksymtab_/,"",$3);print $3}'
+        } | sort -u > exports
+        comm -23 imports exports | sed 's/^/Missing export: /'
+    )
+    exit 1
+}
 for mod in "${mods[@]}"; do
     ko="$out/$mod.ko"
     llvm-readelf -h "$ko" | grep AArch64
