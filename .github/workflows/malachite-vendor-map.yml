@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/malachite-vendor-map.yml
       - tools/malachite/vendor-map.py
+      - tools/malachite/source-index.py
       - tools/malachite/vendor-reference.json
       - 'tools/malachite/candidates/**'
       - tools/malachite/modules.load.system.6.12
@@ -36,3 +37,18 @@ jobs:
             jq -c . tools/malachite/vendor-reference.json | cmp /tmp/actual -
             python3 tools/malachite/vendor-map.py check
           fi
+      - name: Index literal build references in pinned MT6878 donor trees
+        run: |
+          set -euo pipefail
+          base=$(mktemp -d)
+          checkout_index() {
+            git init -q "$base/$1"
+            git -C "$base/$1" remote add origin "https://github.com/mt6878-devs/$2.git"
+            git -C "$base/$1" fetch -q --filter=blob:none --depth=1 origin "$3"
+            git -C "$base/$1" sparse-checkout init --no-cone
+            git -C "$base/$1" sparse-checkout set --no-cone 'Makefile' 'Kbuild' 'BUILD.bazel' '*.mk' '*.bzl'
+            git -C "$base/$1" checkout -q --detach --no-recurse-submodules FETCH_HEAD
+          }
+          checkout_index device android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          checkout_index vendor android_vendor_mediatek_kernel_modules ce0e09550e0952ede49a10b602aa0198f52d625f
+          python3 tools/malachite/source-index.py "$base/device" "$base/vendor"
