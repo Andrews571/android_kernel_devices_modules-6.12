@@ -57,10 +57,15 @@ sed -i -e 's/my_fdget_pos(unsigned int fd)/my_fdget_pos(unsigned int fd, bool *l
     -e '/^hbt_compat_getdents64(/,/^}/s/struct fd f;/struct fd f; bool locked = false;/' \
     -e '/^static long hbt_compat_lseek(/,/^}/s/struct fd f;/struct fd f; bool locked = false;/' \
     -e 's/f\.file/fd_file(f)/g;s/fd\.file/fd_file(fd)/g' "$out/hbt_driver/src/hbt.c"
+sed -i 's/^int mtk_imgsys_remove(/void mtk_imgsys_remove(/' "$out/imgsys/mtk_imgsys-probe.h"
+sed -i 's/unsigned char data\[0\];/unsigned char data[];/' "$out/connfem/connfem_cfg.c"
+sed -i 's/of_gpio_named_count(np, CFM_DT_PROP_GPIO)/of_count_phandle_with_args(np, CFM_DT_PROP_GPIO, "#gpio-cells")/' "$out/connfem/connfem_dt_parser.c"
+sed -i '/^#define pr_fmt/i #undef pr_fmt' "$out/fpsgo_v3/fbt/src/fbt_cpu_ctrl.c"
 mods=(mtk_hcp mtk_imgsys_cmdq mtk_imgsys_v4l2 mtk_imgsys_isp7sp mtk-ipesys-me mtk_disp_sec iommu_test sec mtk-mmdvfs-v3-start mtk_fpsgo frs mtk-swpm-dbg-v6878 mtk-swpm-cpu-dbg-v6878 mtk-lpm-dbg-mt6878 xiaomi_spi_tee mtk_c2ps c2ps_perf_ioctl hbt connfem gps_pwr gps_scp)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
-ccflags-y += -include linux/cdev.h -include linux/of_platform.h -include linux/vmalloc.h -include linux/pinctrl/consumer.h
+ccflags-y += -DCONFIG_MTK_GZ_KREE=1 -DCONFIG_HAVE_MTK_ENABLE_GENIEZONE=1 -DCONFIG_MTK_ENABLE_GENIEZONE_MODULE=1
+ccflags-y += -include linux/cdev.h -include linux/of_platform.h -include linux/vmalloc.h -include linux/pinctrl/consumer.h -include linux/of.h -include linux/platform_device.h
 ccflags-y += -I$drm/../dpc -I$drm/mi_disp -I$m/sspm -I$m/mmqos -I$m/mminfra -I$kernel/drivers/gpu/drm -I$kernel/drivers/gpu/drm/display
 ccflags-y += -DMTK_SWPM_KERNEL_MODULE -DCONFIG_MTK_TINYSYS_SSPM_V3=1 -DCONFIG_MTK_OPP_CAP_INFO=1 -DCONFIG_NONLINEAR_FREQ_CTL=1
 ccflags-y += -DCONFIG_MTK_GPU_COMMON_DVFS_SUPPORT=1 -DCONFIG_MTK_SCHED_VIP_TASK=1 -DCONFIG_MTK_SCHED_FAST_LOAD_TRACKING=1 -DCONFIG_MTK_GEARLESS_SUPPORT=1
