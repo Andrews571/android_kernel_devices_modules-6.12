@@ -38,7 +38,97 @@ root = Path(sys.argv[1])
 def remove(m):
     body = re.sub(r'return (?:0|ret|SUCCESS|-E\w+);', 'return;', m[2])
     return 'void ' + m[1] + body
-sources = """tmsdrv/guidev/guide_driver.c sound/soc/codecs/fs19xx/fsm_sysfs.c sound/soc/codecs/fs19xx/fsm_misc.c sound/soc/codecs/fs19xx/fsm_codec.c mtk-aie/mem/aie_videobuf2-memops.h tmsdrv/nfc/nfc_driver.h sound/soc/codecs/sia81xx/sipa_91xx.h sound/soc/codecs/aw882xx/aw882xx.c sound/soc/codecs/aw882xx/aw882xx_monitor.c sound/soc/codecs/aw882xx/aw882xx_init.c sound/soc/codecs/aw882xx/aw882xx_dsp.c sound/soc/codecs/aw882xx/aw882xx_device.c sound/soc/codecs/aw882xx/aw882xx_calib.c sound/soc/codecs/aw882xx/aw882xx_bin_parse.c sound/soc/codecs/aw882xx/aw882xx_spin.c sound/soc/codecs/fs19xx/fs18yn.c sound/soc/codecs/fs19xx/fs1958.c sound/soc/codecs/fs19xx/fsm_core.c sound/soc/codecs/fs19xx/fsm_i2c.c sound/soc/mediatek/mt6878/mt6878-afe-pcm.c sound/soc/mediatek/mt6878/mt6878-afe-clk.c sound/soc/mediatek/mt6878/mt6878-afe-gpio.c sound/soc/mediatek/mt6878/mt6878-dai-adda.c sound/soc/mediatek/mt6878/mt6878-afe-control.c sound/soc/mediatek/mt6878/mt6878-dai-i2s.c sound/soc/mediatek/mt6878/mt6878-dai-hw-gain.c sound/soc/mediatek/mt6878/mt6878-dai-src.c sound/soc/mediatek/mt6878/mt6878-dai-pcm.c sound/soc/mediatek/mt6878/mt6878-dai-hostless.c sound/soc/mediatek/mt6878/mt6878-misc-control.c sound/soc/mediatek/mt6878/mt6878-afe-cm.c sound/soc/codecs/et7480/et7480.c sound/soc/codecs/sia81xx/sipa.c sound/soc/codecs/sia81xx/sipa_regmap.c sound/soc/codecs/sia81xx/sipa_aux_dev_if.c sound/soc/codecs/sia81xx/sipa_91xx.c sound/soc/codecs/sia81xx/sipa_parameter.c sound/soc/codecs/sia81xx/sipa_tuning_misc.c sound/soc/codecs/sia81xx/sipa_tuning_if.c sound/soc/mediatek/mt6878/mt6878-mt6369.c tmsdrv/tms_common.c tmsdrv/tms_driver_init.c tmsdrv/nfc/nfc_common.c tmsdrv/nfc/nfc_driver.c tmsdrv/ese/ese_common.c tmsdrv/ese/ese_driver.c mbraink/mbraink_power.c mbraink/mbraink_video.c mbraink/mbraink_process.c mbraink/mbraink.c mbraink/mbraink_memory.c mbraink/mbraink_gpu.c mbraink/mbraink_audio.c mbraink/mbraink_cpufreq.c mbraink/mbraink_battery.c mbraink/mbraink_pmu.c ccusys/mtk_ccu_isp71.c ccusys/mtk_ccu_common.c ccusys/mtk_ccu_ipi.c camsys/rpmsg/mtk_ccd_rpmsg.c camsys/rpmsg/mtk_ccd_rpmsg_ipi.c camsys/remoteproc/mtk_ccd.c camsys/remoteproc/mtk_ccd_mem.c mtk-aie/mem/aie_videobuf2-dma-contig.c mtk-aie/mem/aie_videobuf2-memops.c mtk-aie/mem/aie_videobuf2-vmalloc.c mtk-aie/mtk_aie_53.c mtk-aie/mtk_aie-trace.c mtk-aie/mtk_aie_drv_isp7s.c mtk-aie/mtk_aie_drv_isp7sp.c mtk-aie/mtk_aie_debug_7sp_2.c mtk-dpe/isp_7sp/engine_request.c mtk-dpe/isp_7sp/camera_dpe.c mtk-dpe/isp_7sp/videobuf2-dma-contig.c imgsensor/src-v4l2/imgsensor-glue/imgsensor-glue.c cam_cal/src_v4l2/common/v2/eeprom_driver.c cam_cal/src_v4l2/common/v2/eeprom_i2c_common_driver.c cam_cal/src_v4l2/common/v2/eeprom_utils.c cam_cal/src_v4l2/custom/eeprom_i2c_custom_driver.c cam_cal/src_v4l2/custom/cam_cal_list.c cam_cal/src_v4l2/custom/xiaomi_cam_cal_config.c cam_cal/src_v4l2/custom/cam_cal_config.c flashlight/flashlights-led191.c dw9781c/dw9781c.c regulator/mtk-vmm-isp71-regulator.c TlcTui/main.c TlcTui/tlcTui.c TlcTui/trustedui.c TlcTui/tui-hal_mt.c""".split()
+sources = """
+tmsdrv/guidev/guide_driver.c
+sound/soc/codecs/fs19xx/fsm_sysfs.c
+sound/soc/codecs/fs19xx/fsm_misc.c
+sound/soc/codecs/fs19xx/fsm_codec.c
+mtk-aie/mem/aie_videobuf2-memops.h
+tmsdrv/nfc/nfc_driver.h
+sound/soc/codecs/sia81xx/sipa_91xx.h
+sound/soc/codecs/aw882xx/aw882xx.c
+sound/soc/codecs/aw882xx/aw882xx_monitor.c
+sound/soc/codecs/aw882xx/aw882xx_init.c
+sound/soc/codecs/aw882xx/aw882xx_dsp.c
+sound/soc/codecs/aw882xx/aw882xx_device.c
+sound/soc/codecs/aw882xx/aw882xx_calib.c
+sound/soc/codecs/aw882xx/aw882xx_bin_parse.c
+sound/soc/codecs/aw882xx/aw882xx_spin.c
+sound/soc/codecs/fs19xx/fs18yn.c
+sound/soc/codecs/fs19xx/fs1958.c
+sound/soc/codecs/fs19xx/fsm_core.c
+sound/soc/codecs/fs19xx/fsm_i2c.c
+sound/soc/mediatek/mt6878/mt6878-afe-pcm.c
+sound/soc/mediatek/mt6878/mt6878-afe-clk.c
+sound/soc/mediatek/mt6878/mt6878-afe-gpio.c
+sound/soc/mediatek/mt6878/mt6878-dai-adda.c
+sound/soc/mediatek/mt6878/mt6878-afe-control.c
+sound/soc/mediatek/mt6878/mt6878-dai-i2s.c
+sound/soc/mediatek/mt6878/mt6878-dai-hw-gain.c
+sound/soc/mediatek/mt6878/mt6878-dai-src.c
+sound/soc/mediatek/mt6878/mt6878-dai-pcm.c
+sound/soc/mediatek/mt6878/mt6878-dai-hostless.c
+sound/soc/mediatek/mt6878/mt6878-misc-control.c
+sound/soc/mediatek/mt6878/mt6878-afe-cm.c
+sound/soc/codecs/et7480/et7480.c
+sound/soc/codecs/sia81xx/sipa.c
+sound/soc/codecs/sia81xx/sipa_regmap.c
+sound/soc/codecs/sia81xx/sipa_aux_dev_if.c
+sound/soc/codecs/sia81xx/sipa_91xx.c
+sound/soc/codecs/sia81xx/sipa_parameter.c
+sound/soc/codecs/sia81xx/sipa_tuning_misc.c
+sound/soc/codecs/sia81xx/sipa_tuning_if.c
+sound/soc/mediatek/mt6878/mt6878-mt6369.c
+tmsdrv/tms_common.c
+tmsdrv/tms_driver_init.c
+tmsdrv/nfc/nfc_common.c
+tmsdrv/nfc/nfc_driver.c
+tmsdrv/ese/ese_common.c
+tmsdrv/ese/ese_driver.c
+mbraink/mbraink_power.c
+mbraink/mbraink_video.c
+mbraink/mbraink_process.c
+mbraink/mbraink.c
+mbraink/mbraink_memory.c
+mbraink/mbraink_gpu.c
+mbraink/mbraink_audio.c
+mbraink/mbraink_cpufreq.c
+mbraink/mbraink_battery.c
+mbraink/mbraink_pmu.c
+ccusys/mtk_ccu_isp71.c
+ccusys/mtk_ccu_common.c
+ccusys/mtk_ccu_ipi.c
+camsys/rpmsg/mtk_ccd_rpmsg.c
+camsys/rpmsg/mtk_ccd_rpmsg_ipi.c
+camsys/remoteproc/mtk_ccd.c
+camsys/remoteproc/mtk_ccd_mem.c
+mtk-aie/mem/aie_videobuf2-dma-contig.c
+mtk-aie/mem/aie_videobuf2-memops.c
+mtk-aie/mem/aie_videobuf2-vmalloc.c
+mtk-aie/mtk_aie_53.c
+mtk-aie/mtk_aie-trace.c
+mtk-aie/mtk_aie_drv_isp7s.c
+mtk-aie/mtk_aie_drv_isp7sp.c
+mtk-aie/mtk_aie_debug_7sp_2.c
+mtk-dpe/isp_7sp/engine_request.c
+mtk-dpe/isp_7sp/camera_dpe.c
+mtk-dpe/isp_7sp/videobuf2-dma-contig.c
+imgsensor/src-v4l2/imgsensor-glue/imgsensor-glue.c
+cam_cal/src_v4l2/common/v2/eeprom_driver.c
+cam_cal/src_v4l2/common/v2/eeprom_i2c_common_driver.c
+cam_cal/src_v4l2/common/v2/eeprom_utils.c
+cam_cal/src_v4l2/custom/eeprom_i2c_custom_driver.c
+cam_cal/src_v4l2/custom/cam_cal_list.c
+cam_cal/src_v4l2/custom/xiaomi_cam_cal_config.c
+cam_cal/src_v4l2/custom/cam_cal_config.c
+flashlight/flashlights-led191.c
+dw9781c/dw9781c.c
+regulator/mtk-vmm-isp71-regulator.c
+TlcTui/main.c
+TlcTui/tlcTui.c
+TlcTui/trustedui.c
+TlcTui/tui-hal_mt.c
+""".split()
 for name in sources:
     p = root / name
     s = p.read_text(encoding='latin1')
@@ -46,7 +136,9 @@ for name in sources:
     s = re.sub(r'(?:signed )?int ((?!exfsm_)\w+_remove\(struct (?:platform_device|i2c_client) \*\w+\))(\s*\{.*?\n\}|;)', remove, s, flags=re.S)
     s = re.sub(r'(int (?:aw882xx_i2c|fsm_i2c|et7480|sipa_i2c|nfc_device|guidev_dev|eeprom)_probe\(\s*struct i2c_client \*\w+),\s*const struct i2c_device_id \*id\)', r'\1)', s)
     s = s.replace('return fsm_i2c_probe(i2c, id);', 'return fsm_i2c_probe(i2c);')
-    s = re.sub(r'ret = (dma_set_max_seg_size\(.*?;)', r'\1 ret = 0;', s)
+    # dma_set_max_seg_size() is void on ACK. Remove only the legacy error paths.
+    s = re.sub(r'ret = (dma_set_max_seg_size\(.*?;)\s*if \(ret\)\s+(?:aie_)?dev_info\([^\n]+;', r'\1', s)
+    s = re.sub(r'ret = (dma_set_max_seg_size\(.*?;)\s*if \(ret\) \{\s*dev_dbg\([^\n]+;\s*goto EXIT;\s*\}', r'\1', s)
     s = s.replace('return dma_set_max_seg_size(dev, size);', '{ dma_set_max_seg_size(dev, size); return 0; }')
     s = s.replace('min_buffers_needed','min_queued_buffers')
     s = re.sub(r'__assign_str\((\w+),\s*\1\)',r'__assign_str(\1)',s)
@@ -93,7 +185,7 @@ static int tms_initial_level(struct device_node *np, const char *property)
     s = s.replace('vb2_create_framevec(vaddr, size)', 'vb2_create_framevec(vaddr, size, buf->dma_dir != DMA_TO_DEVICE)')
     s = s.replace('static void _mbraink_gen_pmu_count','static void __maybe_unused _mbraink_gen_pmu_count')
     s = s.replace('class_create_release(struct class *','class_create_release(const struct class *')
-    if name == 'mbraink/mbraink.c':
+    if name in ('mbraink/mbraink.c', 'mbraink/mbraink_power.c'):
         s = '#include <linux/vmalloc.h>\n'+s
     if name.endswith('aw882xx.c'):
         s = s.replace('GPIOF_DIR_IN,','GPIOF_IN,')
@@ -179,18 +271,7 @@ for key in MTK_TINYSYS_VCP_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_TINYSYS_SSPM_SUPP
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
 providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,xm-auth,cpufreq,blocktag}.symvers)
-make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules || {
-    # Report imports absent from ACK, earlier modules and this batch.
-    (
-        cd "$out"
-        llvm-nm -u ${mods[@]/%/.o} | awk '$1=="U" {print $2}' | sort -u > imports
-        { awk '{print $2}' "$kernel/Module.symvers" "${providers[@]}"
-          llvm-nm ${mods[@]/%/.o} | awk 'NF == 3 {print $3}'
-        } | sort -u > definitions
-        comm -23 imports definitions | sed 's/^/Unresolved import: /'
-    )
-    exit 1
-}
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
 for mod in "${mods[@]}"; do
     ko="$out/$mod.ko"
     llvm-readelf -h "$ko" | grep AArch64
