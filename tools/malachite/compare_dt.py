@@ -952,6 +952,48 @@ print("Verified IR PWM channel, polarity, supply name and clock-buffer providers
 subprocess.run([sys.executable, pathlib.Path(__file__).with_name("test-power-ir.py")], check=True)
 
 
+def apu_resources(tree):
+    names = ("mediatek,mt6878-apusys_rv", "mt6878,apu_top_3",
+             "mediatek,mt6878-apu-iommu0", "mediatek,rv-apummu-mt6878")
+    live = active_nodes(tree, names)
+    if any(len(live[n]) != 1 for n in names):
+        raise ValueError(f"missing or duplicated MT6878 APU nodes {live}")
+    rv, power, iommu, mmu = (live[n][0] for n in names)
+    for node, key, target in ((rv, "mediatek,apusys-power", power),
+                              (rv, "apu-iommu0", iommu),
+                              (iommu, "mediatek,apu-power", rv)):
+        if tree[node, key] != tree[target, "phandle"]:
+            raise ValueError(f"APU link {node} {key} must point to {target}")
+    if tree[iommu, "#iommu-cells"] != struct.pack(">I", 1):
+        raise ValueError("APU IOMMU cell count")
+    for node in (rv, mmu):
+        if tree[node, "iommus"] != tree[iommu, "phandle"] + struct.pack(">I", 0x120541):
+            raise ValueError(f"APU DMA route changed on {node}")
+    regions = []
+    for node, expected in (
+        (rv, "apu_mbox md32_sysctrl apu_wdt apu_sctrl_reviser md32_cache_dump "
+             "apu_ao_ctl md32_tcm md32_debug_apb"),
+        (power, "sys_vlp sys_spm apu_rcx apu_rcx_dla apu_are apu_vcore apu_md32_mbox "
+                "apu_rpc apu_pcu apu_ao_ctl apu_acc apu_pll apu_rpctop_mdla"),
+    ):
+        labels = expected.split()
+        if tree[node, "reg-names"] != b"".join(x.encode() + b"\0" for x in labels):
+            raise ValueError(f"APU register order on {node}")
+        reg = tree[node, "reg"]
+        if len(reg) != 16 * len(labels) or any(not size for _, size in struct.iter_unpack(">QQ", reg)):
+            raise ValueError(f"invalid APU register range on {node}")
+        regions.append(reg)
+    if (tree[rv, "interrupt-names"] != b"apu_wdt\0mbox0_irq\0mbox1_irq\0ce_exp_irq\0"
+            or len(tree[rv, "interrupts"]) != 64):
+        raise ValueError("APU IRQ layout")
+    return regions, tree[rv, "interrupts"], tree[iommu, "reg"]
+
+
+if apu_resources(old) != apu_resources(board):
+    raise ValueError("MT6878 APU register or interrupt mapping changed")
+print("Verified MT6878 APU power, IOMMU routes, 21 register ranges and four IRQs")
+
+
 from check_panels import verify as verify_panels
 verify_panels(old, board, pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else None, active_nodes)
 
