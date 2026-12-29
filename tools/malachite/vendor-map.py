@@ -132,6 +132,7 @@ def report(rows, base=HERE):
 # Keep separate from the 6.1 graph used only for ranking missing names.
 VENDOR_CLIENTS = {
     "atf_logger": [],
+    "audio_ipi": ["adsp"],
     "c2k_usb": ["ccci_md_all"],
     "c2k_usb_f_via_atc": ["c2k_usb"],
     "c2k_usb_f_via_ets": ["c2k_usb"],
@@ -141,20 +142,25 @@ VENDOR_CLIENTS = {
     "cpudvfs": [],
     "cpufreq_sugov_ext": ["thermal_interface"],
     "cpuqos_v3": [],
+    "flashlight": ["mtk_battery_oc_throttling", "mtk_bp_thl", "mtk_low_battery_throttling", "mtk_pbm", "mtk_peak_power_budget"],
     "gz_ipc_mod": ["gz_trusty_mod"],
     "gz_irq_mod": ["gz_trusty_mod"],
     "gz_log_mod": ["gz_trusty_mod"],
     "gz_trusty_mod": [],
     "gz_tz_system": ["gz_ipc_mod", "gz_trusty_mod"],
     "gz_virtio_mod": ["gz_trusty_mod"],
+    "haptic": ["hardware_info"],
     "hf_manager": [],
+    "lm3644": ["flashlight"],
     "load_track": [],
     "main2_vcm": [],
     "main3_vcm": [],
     "main4_vcm": [],
     "main_vcm": [],
+    "mcupm": ["mtk_mbox", "mtk_tinysys_ipi"],
     "md_cooling_all": ["ccci_md_all", "thermal_trace"],
     "mddp": ["ccci_md_all"],
+    "mt6369_accdet": [],
     "mtk_btcvsd": [],
     "mtk_cg_peak_power_throttling": [],
     "mtk_cm_ipi": ["tinysys_scmi"],
@@ -171,33 +177,55 @@ VENDOR_CLIENTS = {
     "mtk_lpm_dbg_common_v2": ["mtk_lpm", "mtk_swpm"],
     "mtk_lpm_plat_v1": ["mtk_lpm", "mtk_lpm_dbg_common_v2"],
     "mtk_md_power_throttling": ["ccci_md_all", "mtk_battery_oc_throttling", "mtk_bp_thl", "mtk_low_battery_throttling", "pmic_lbat_service"],
+    "mtk_peak_power_budget": ["mtk_battery_oc_throttling", "mtk_low_battery_throttling"],
     "mtk_perf_common": ["blocktag", "cpufreq_sugov_ext", "mtk_qos", "thermal_interface"],
     "mtk_perf_ioctl": [],
     "mtk_perf_ioctl_magt": [],
     "mtk_pmic_oc_debug": ["ccci_md_all"],
+    "mtk_scp_audiocommon": ["adsp", "mtk_mbox", "scp"],
     "mtk_scp_ultra": ["mtk_afe_external"],
+    "mtk_scp_vow": ["mtk_afe_external", "mtk_vow", "scp"],
+    "mtk_soc_offload_common": ["audio_ipi", "mtk_afe_external", "snd_soc_audiodsp_common"],
+    "mtk_sp_spk_amp": ["audio_ipi", "snd_soc_audiodsp_common"],
     "mtk_ssc": ["tinysys_scmi"],
     "mtk_ssc_dbg_v2": ["mtk_ssc"],
     "mtk_swpm": ["mtk_qos", "sspm_v3", "tinysys_scmi"],
     "mtk_swpm_dbg_common_v1": ["ged", "mtk_gpu_hal", "mtk_swpm", "mtk_swpm_perf_arm_pmu"],
     "mtk_u_ether": ["rps_perf"],
     "mtk_usb_f_rndis": ["mtk_u_ether"],
+    "mtk_vcodec_common": ["scheduler", "system_heap"],
     "mtk_vmm_notifier": [],
     "mtk_vow": ["mtk_tinysys_ipi", "scp"],
+    "nxp_i2c": [],
+    "p73": ["nxp_i2c", "spi_mt65xx"],
     "powerhal_cpu_ctrl": ["ccidvfs", "mtk_ioctl_powerhal"],
     "scheduler": ["cpufreq_sugov_ext", "cpuqos_v3", "powerhal_cpu_ctrl", "thermal_interface"],
+    "sensorhub": ["hf_manager", "mtk_tinysys_ipi", "scp"],
+    "si_haptic": ["hardware_info"],
+    "simtray": [],
+    "snd_soc_audiodsp_common": ["adsp", "audio_ipi", "mtk_afe_external"],
+    "snd_soc_mt6369": ["mt6369_accdet"],
+    "snd_soc_mtk_common": ["adsp", "audio_ipi", "ccci_md_all", "ccci_util_lib", "mtk_afe_external", "mtk_scp_ultra", "snd_soc_audiodsp_common"],
+    "snd_soc_mtk_scp_ultra": ["mtk_afe_external", "mtk_scp_ultra", "mtk_tinysys_ipi", "scp"],
     "sub_vcm": [],
     "task_turbo": ["cpufreq_sugov_ext", "scheduler"],
     "thermal_trace": ["thermal_interface"],
     "touch_boost": ["mtk_ioctl_touch_boost"],
     "trace_mmstat": [],
     "uload_ind": ["load_track"],
+    "vcp": ["clk_common", "irq_dbg", "mtk_mbox", "mtk_smi_dbg", "mtk_tinysys_ipi", "system_heap", "vcp_status"],
 }
 
 
 def verify_clients(vendor, ramdisk):
     ordered = [key(name) for name in vendor]
-    resident = set(map(key, ramdisk))
+    boot = [key(name) for name in ramdisk]
+    if boot.count("adsp") != 1 or boot.count("et5904") != 1:
+        raise ValueError("missing or duplicated early ADSP or ET5904")
+    for provider in ("mtk_mbox", "mtk_slbc", "aee_aed", "clk_common"):
+        if provider not in boot or boot.index(provider) >= boot.index("adsp"):
+            raise ValueError(f"adsp: unavailable provider {provider}")
+    resident = set(boot)
     seen = set()
     for name in ordered:
         if name in seen or name in resident:

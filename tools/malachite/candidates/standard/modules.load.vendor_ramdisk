@@ -126,6 +126,7 @@ mt6375.ko
 extdev_io_class.ko
 rt5133-regulator.ko
 rt6160-regulator.ko
+et5904.ko
 rtc-mt6685.ko
 kfifo_buf.ko
 industrialio-triggered-buffer.ko
@@ -167,6 +168,7 @@ mtk-swpm-perf-arm-pmu.ko
 pmic_lbat_service.ko
 pmic_lvsys_notify.ko
 reset-ti-syscon.ko
+adsp.ko
 mtk-afe-external.ko
 mediatek-cpufreq-hw.ko
 mtk_dcm.ko

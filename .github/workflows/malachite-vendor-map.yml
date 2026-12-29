@@ -51,4 +51,5 @@ jobs:
           }
           checkout_index device android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
           checkout_index vendor android_vendor_mediatek_kernel_modules ce0e09550e0952ede49a10b602aa0198f52d625f
-          python3 tools/malachite/source-index.py "$base/device" "$base/vendor"
+          python3 tools/malachite/source-index.py "$base/device" "$base/vendor" "$base/fontes.csv"
+          cmp "$base/fontes.csv" tools/malachite/candidates/fontes.csv
