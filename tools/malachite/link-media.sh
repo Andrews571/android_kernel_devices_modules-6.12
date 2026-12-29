@@ -39,7 +39,9 @@ ccflags-y += -DMTK_ADAPTED=1 -DCONFIG_ARM_FFA_TRANSPORT=1 -DMTEE_DEVICES_SUPPORT
 ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_MTK_MMPROFILE_SUPPORT=1 -DCMDQ_DCACHE_INVAL
 obj-m := ${mods[*]/%/.o}
 tmem_ffa-y := trusted_mem/dummy.o trusted_mem/alloc_api.o trusted_mem/dev_mgr.o trusted_mem/entry.o trusted_mem/peer_mgr.o trusted_mem/proc.o trusted_mem/region_mgr.o trusted_mem/ssheap_proc.o trusted_mem/ssheap/ssheap_lib.o trusted_mem/ssmr_mgr.o trusted_mem/ssmr/memory_ssmr.o trusted_mem/mtee_devices.o trusted_mem/mtee_impl/mtee_ops.o trusted_mem/mtee_impl/mtee_invoke.o trusted_mem/mtee_impl/tmem_ffa.o trusted_mem/tee_impl/tee_ops.o
-gz_main_mod-y := geniezone/dummy.o geniezone/gz_main.o geniezone/mtee_ut/gz_ut.o geniezone/mtee_ut/gz_shmem_ut.o geniezone/mtee_ut/gz_vreg_ut.o geniezone/mtee_ut/gz_chmem_ut.o geniezone/gz_ffa.o
+# Match gz_main_config in geniezone/config.bzl.
+ccflags-y += -DGZ_CHMEM_UT=0 -DGZ_SEC_STORAGE_UT=1
+gz_main_mod-y := geniezone/dummy.o geniezone/gz_main.o geniezone/mtee_ut/gz_ut.o geniezone/mtee_ut/gz_shmem_ut.o geniezone/mtee_ut/gz_vreg_ut.o geniezone/gz_ffa.o
 cmdq-sec-drv-y := mailbox/cmdq_sec_mtee.o mailbox/cmdq_sec_pkvm.o mailbox/cmdq-sec-mailbox.o mailbox/cmdq-sec-helper.o
 pda_drv_mt6878-y := pda/isp_7sp/camera_pda.o pda/isp_7sp/pda_mt6878.o
 mtk_sec_heap-y := heaps/mtk_sec_heap_main.o heaps/mtk_tmem_interop.o
@@ -50,6 +52,8 @@ widevine_driver-y := widevine_drm/widevine_driver.o
 sapu-y := sapu/sapu_driver.o sapu/sapu_init.o sapu/platform/sapu_plat.o sapu/platform/sapu_cb/sapu_cb_common.o sapu/platform/sapu_cb/power/sapu_cb_pwr_ctrl_v1.o sapu/platform/sapu_cb/power/sapu_cb_pwr_ctrl_v2.o
 fhctl-y := mediatek/clk-fhctl-ap.o mediatek/clk-fhctl-debug.o mediatek/clk-fhctl-pll.o mediatek/clk-fhctl-mcupm.o mediatek/clk-fhctl-gpueb.o mediatek/clk-fhctl.o
 EOF
+grep -Fq '"GZ_CHMEM_UT=0"' "$gz/config.bzl"
+grep -Fq '"GZ_SEC_STORAGE_UT=1"' "$gz/config.bzl"
 grep -qx CONFIG_ARM_FFA_TRANSPORT=m "$cfg"
 for key in MTK_GZ_KREE HAVE_MTK_ENABLE_GENIEZONE COMMON_CLK_MTK_FREQ_HOPPING_MCUPM COMMON_CLK_MTK_FREQ_HOPPING_GPUEB; do
     grep -qx "CONFIG_$key=y" "$cfg"
