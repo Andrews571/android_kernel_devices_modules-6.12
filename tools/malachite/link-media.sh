@@ -66,6 +66,8 @@ ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_MTK_MMPROFILE_SUP
 obj-m := ${mods[*]/%/.o}
 iommu_gz-y := iommu/iommu_gz_dummy.o iommu/iommu_pseudo.o iommu/iommu_gz_sec.o
 tmem_ffa-y := trusted_mem/dummy.o trusted_mem/alloc_api.o trusted_mem/dev_mgr.o trusted_mem/entry.o trusted_mem/peer_mgr.o trusted_mem/proc.o trusted_mem/region_mgr.o trusted_mem/ssheap_proc.o trusted_mem/ssheap/ssheap_lib.o trusted_mem/ssmr_mgr.o trusted_mem/ssmr/memory_ssmr.o trusted_mem/mtee_devices.o trusted_mem/mtee_impl/mtee_ops.o trusted_mem/mtee_impl/mtee_invoke.o trusted_mem/mtee_impl/tmem_ffa.o trusted_mem/tee_impl/tee_ops.o
+# tmem_tee_srcs selected by CONFIG_MTK_SECURE_MEM_SUPPORT.
+tmem_ffa-y += trusted_mem/tee_devices.o trusted_mem/tee_impl/tee_invoke.o
 # Match gz_main_config in geniezone/config.bzl.
 ccflags-y += -DGZ_CHMEM_UT=0 -DGZ_SEC_STORAGE_UT=1
 gz_main_mod-y := geniezone/dummy.o geniezone/gz_main.o geniezone/mtee_ut/gz_ut.o geniezone/mtee_ut/gz_shmem_ut.o geniezone/mtee_ut/gz_vreg_ut.o geniezone/gz_ffa.o
