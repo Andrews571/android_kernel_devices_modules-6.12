@@ -39,6 +39,9 @@ on:
       - tools/malachite/link-media.sh
       - tools/malachite/link-isp.sh
       - tools/malachite/link-clients.sh
+      - tools/malachite/link-radio.sh
+      - tools/malachite/radio-port.py
+      - 'tools/malachite/board-compat/**'
       - 'drivers/misc/mediatek/cm_mgr/**'
       - 'drivers/misc/mediatek/ssc/**'
       - 'drivers/misc/mediatek/atf/**'
@@ -149,7 +152,7 @@ permissions:
 jobs:
   transport:
     runs-on: ubuntu-24.04
-    timeout-minutes: 29
+    timeout-minutes: 48
     env:
       ARCH: arm64
       LLVM: "1"

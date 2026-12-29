@@ -154,7 +154,7 @@ def build(root, profile, requests):
         for n in ("mitee", "mcDrvModule_ffa"):
             if orders[label].index("ffa_v11") >= orders[label].index(n):
                 raise ValueError("FF-A provider order")
-    if parts["system_dlkm"] != {"zram", "zsmalloc"}:
+    if parts["system_dlkm"] != {"zram", "zsmalloc", "rfkill", "libarc4", "bluetooth"}:
         raise ValueError("review system module ownership")
     copies = {}
     for partition, names in parts.items():
@@ -163,7 +163,7 @@ def build(root, profile, requests):
         for name in sorted(names):
             src = files[name]
             dst = folder / src.name
-            if partition == "vendor_dlkm":
+            if partition == "vendor_dlkm" or name in {"rfkill", "libarc4", "bluetooth"}:
                 api["stage_module"](src, dst, mods[name])
             else:
                 # Use the exact bytes already verified by the ramdisk job.
@@ -212,7 +212,7 @@ if __name__ == "__main__":
         raise ValueError("unverified builds")
     requests = {label: read(Path(arg)) for label,arg in zip(labels,sys.argv[1:],strict=True)}
     # The independent ACK job owns the complete system image. This workflow
-    # rechecks its list and only duplicates the two early memory providers.
+    # rechecks the memory pair and the system providers used by radio clients.
     system = [key(line) for line in Path(__file__).with_name("modules.load.system.6.12").read_text().splitlines()]
     reference = {"tipc_diag" if name == "diag" else name for name in requests["system"]}
     if len(system) != 61 or set(system) != reference | {"pwrseq_core"}:

@@ -25,12 +25,16 @@ for path in root.rglob('*'):
     old = path.read_bytes().decode('latin1')
     src = re.sub(r'class_create\(\s*THIS_MODULE,\s*', 'class_create(', old)
     src = src.replace('asm/unaligned.h', 'linux/unaligned.h')
-    src = re.sub(r'\bint\s+((?:mtk_conninfra_remove|mtk_connv3_remove|gps_dl_remove|mt_fm_remove)\s*\([^)]*\)\s*(?:;|\{.*?^\}))',
+    src = re.sub(r'\b(?:signed\s+)?int\s+((?:mtk_conninfra_remove|mtk_connv3_remove|gps_dl_remove|btmtk_cif_remove|mt_fm_remove)\s*\([^)]*\)\s*(?:;|\{.*?^\}))',
                  remove_callback, src, flags=re.M | re.S)
     if path.name in ('connv3_hw_plat_data.c', 'connv3_pmic_mng.c', 'gps_dl_linux_clock_mng.c'):
         src = '#include <linux/of.h>\n' + src
-    if path.name in ('btmtk_beif.c', 'connsyslog.c', 'connsys_coredump.c'):
+    if path.name in ('btmtk_main.c', 'btmtk_btif_main.c', 'btmtk_mt66xx.c', 'btmtk_beif.c', 'connsyslog.c', 'connsys_coredump.c'):
         src = '#include <linux/vmalloc.h>\n' + src
+    if path.name == 'btmtk_main.c':
+        src = src.replace('hdev->dev_type = 0x00;', '/* Primary is implicit on 6.12. */')
+    if path.name == 'btmtk_btif_main.c':
+        src = src.replace('if (!cif_dev->coredump_handle)\n\t\tconnsys_coredump_deinit', 'if (cif_dev->coredump_handle)\n\t\tconnsys_coredump_deinit')
     if 'MTK_SIP_KERNEL_' in src:
         src = '#include <linux/arm-smccc.h>\n#include "malachite_sip.h"\n' + src
     if src != old:
