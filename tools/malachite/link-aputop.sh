@@ -6,6 +6,7 @@ set -euo pipefail
 kernel=$(realpath "$1")
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
+base=$PWD
 legacy=${2:-$out/donor}
 rev=034b70b1cbe1bb56f134bcb9d462daaec89aec7b
 if [[ $# == 1 ]]; then
@@ -25,7 +26,7 @@ sed -i -E '/^static int [a-z_]+_remove\(struct platform_device/,/^}/ {s/static i
 sed -i 's/^const int _apu_rpc_engid/int _apu_rpc_engid/' 2.5/common/apu-rpc.c
 sed -i 's/^static const enum DVFS_USER _apupw_dbg_id2user/static enum DVFS_USER _apupw_dbg_id2user/' 2.5/common/apu-dbg.c
 sed -i '1i#include <linux/of_platform.h>' 2.5/common/apu-of.c
-sed -i '1i#include <linux/of_device.h>' 3.0/aputop_drv.c
+sed -i -e '1i#include <linux/property.h>' -e 's/of_device_get_match_data/device_get_match_data/g' 3.0/aputop_drv.c
 sed -i -E 's/__assign_str\(([a-z_]+), \1\)/__assign_str(\1)/g' 2.5/inc/events/apu_events.h
 sed -i -e '/^static int apu_top_remove(/,/^}/ {s/static int/static void/;s/return -ENODEV;/return;/;s/return 0;/return;/;}' \
     -e '/\.compatible = "mt[0-9]*,apu_top_3"/{ /mt6878,/!d; }' 3.0/aputop_drv.c
@@ -39,4 +40,18 @@ ccflags-y += -DMT6878_PLAT_DATA -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_M
 obj-m := apu_top.o
 apu_top-y := \$(SRC)
 EOF
-make -C "$kernel" M="$PWD" ARCH=arm64 LLVM=1 -j4 -k DEVICE_MODULES_PATH="$legacy" apu_top.o
+args=(-C "$kernel" M="$PWD" ARCH=arm64 LLVM=1 -j4 -k DEVICE_MODULES_PATH="$legacy")
+if [[ $# == 1 ]]; then
+    make "${args[@]}" apu_top.o
+    llvm-nm -u apu_top.o | awk '{print $NF}' | sort > "$out/imports"
+    awk '{print $2}' "$kernel/Module.symvers" | sort > "$out/ack"
+    comm -23 "$out/imports" "$out/ack"
+    exit 0
+fi
+providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,clients,xm-auth,cpufreq,blocktag}.symvers)
+make "${args[@]}" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+llvm-readelf -h apu_top.ko | grep AArch64
+test "$(modinfo -F vermagic apu_top.ko | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+strings apu_top.ko | grep -F 'mt6878,apu_top_3'
+echo "apu_top.ko depends on $(modinfo -F depends apu_top.ko)"
+python3 "$base/tools/malachite/drm/audit.py" collect "$PWD"
