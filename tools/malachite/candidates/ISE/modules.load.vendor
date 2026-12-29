@@ -173,6 +173,7 @@ clk-disable-unused.ko
 mtk-pm-domain-disable-unused.ko
 hbt.ko
 apu_top.ko
+apusys.ko
 widevine_driver.ko
 task_turbo.ko
 mtk_perf_common.ko

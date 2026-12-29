@@ -131,6 +131,7 @@ def report(rows, base=HERE):
 # Direct module imports reported by modinfo in the strict 6.12 vendor job.
 # Keep separate from the 6.1 graph used only for ranking missing names.
 VENDOR_CLIENTS = {
+    "apusys": ["aee_aed", "apu_top", "irq_dbg", "mrdump", "mtk_peak_power_budget", "mtk_qos", "mtk_slbc", "system_heap", "tinysys_scmi"],
     "apu_top": ["aee_aed"],
     "bt_drv_6878": ["bluetooth", "connadp", "connfem", "conninfra", "mtk_disp_notify"],
     "cfg80211": ["rfkill"],
