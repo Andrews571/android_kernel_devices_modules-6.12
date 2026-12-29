@@ -187,6 +187,8 @@ mtk_low_battery_throttling.ko
 mtk_dynamic_loading_throttling.ko
 mtk_mdpm.ko
 mtk_pbm.ko
+mtk-mmdvfs-debug-v3.ko
+mtk-mmdvfs-v3-start.ko
 sec.ko
 simtray.ko
 xiaomi_touch_common.ko

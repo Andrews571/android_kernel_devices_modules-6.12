@@ -1,44 +1,21 @@
 Arquivo,DDK 6.12,Build 6.12,Dispositivo 6.1,Vendor 6.1,Próxima verificação
 cfg80211.ko,,menção kernel/kleaf/mgk_modules.bzl#29,menção kernel/kleaf/mgk_modules.bzl#19,,localizar implementação por trás da menção
 mac80211.ko,,menção kernel/kleaf/mgk_modules.bzl#30,menção kernel/kleaf/mgk_modules.bzl#20,,localizar implementação por trás da menção
-mtk_aie.ko,,,,menção mtkcam/mtk-aie/BUILD.bazel#9,localizar implementação por trás da menção
-mtk_aie_debug_7sp_2.ko,,,,alvo mtkcam/mtk-aie/Kbuild#47,revisar port do código 6.1
-camera_dpe_isp7sp.ko,,,,menção mtkcam/mtk-dpe/BUILD.bazel#10,localizar implementação por trás da menção
-mali_dmabuf_test_mt6878_r44.ko,,,,menção gpu/BUILD.bazel#12,localizar implementação por trás da menção
-et7480.ko,,,alvo sound/soc/codecs/et7480/Makefile#4,,revisar port do código 6.1
-snd-soc-aw882xx.ko,,,alvo sound/soc/codecs/aw882xx/Makefile#21,,revisar port do código 6.1
-snd-soc-fs19xx.ko,,,alvo sound/soc/codecs/fs19xx/Makefile#22,,revisar port do código 6.1
-snd-soc-sipa.ko,,,alvo sound/soc/codecs/sia81xx/Makefile#41,,revisar port do código 6.1
-snd-soc-sipa-tuning.ko,,,alvo sound/soc/codecs/sia81xx/Makefile#42,,revisar port do código 6.1
 elliptic-ultrasound.ko,,,alvo drivers/misc/mediatek/elliptic/Makefile#36,,revisar port do código 6.1
-snd-soc-mt6878-afe.ko,,,alvo sound/soc/mediatek/mt6878/Makefile#20,,revisar port do código 6.1
-mt6878-mt6369.ko,,,alvo sound/soc/mediatek/mt6878/Makefile#38,,revisar port do código 6.1
 mi_thermal_interface.ko,,,alvo drivers/thermal/xiaomi/Makefile#8,,revisar port do código 6.1
 mtk-vcodec-dec-v1.ko,,,alvo drivers/media/platform/mtk-vcodec/Makefile#30,,revisar port do código 6.1
 mtk-vcodec-enc-v1.ko,,,menção kernel/kleaf/mgk_64_k61.bzl#215,,localizar implementação por trás da menção
-mtk_ccuv.ko,,,,alvo mtkcam/ccusys/Kbuild#12,revisar port do código 6.1
-mtk-vmm-isp71-regulator.ko,drivers/regulator/BUILD.bazel,alvo drivers/regulator/BUILD.bazel#114,alvo drivers/regulator/Makefile#20,,"conferir configuração, fontes e provedores 6.12"
-mtk_ccd_remoteproc.ko,,,,menção mtkcam/camsys/BUILD.bazel#28,localizar implementação por trás da menção
-ccd_rpmsg.ko,,,,menção mtkcam/camsys/BUILD.bazel#29,localizar implementação por trás da menção
 fpsgo.ko,,,,alvo fpsgo_cus/Kbuild#47,revisar port do código 6.1
 mtk-cam-isp7sp.ko,,,,menção mtkcam/camsys/BUILD.bazel#26,localizar implementação por trás da menção
-imgsensor-glue.ko,,,,alvo mtkcam/imgsensor/src-v4l2/imgsensor-glue/Makefile#4,revisar port do código 6.1
 imgsensor.ko,,,,alvo mtkcam/imgsensor/src-v4l2/Kbuild#43,revisar port do código 6.1
-camera_eeprom_v4l2.ko,,,,alvo mtkcam/cam_cal/src_v4l2/custom/Kbuild#21,revisar port do código 6.1
 conninfra.ko,,,,menção connectivity/bt/mt66xx/btif/Android.mk#9,localizar implementação por trás da menção
 wmt_chrdev_wifi_connac2.ko,,,,menção connectivity/wlan/core/gen4m/Android.mk#16,localizar implementação por trás da menção
 wlan_drv_gen4m_6878.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
 fmradio_drv_connac2x.ko,,,,menção connectivity/fmradio/BUILD.bazel#22,localizar implementação por trás da menção
 gps_drv_dl_v051.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
-flashlights-led191.ko,,alvo drivers/misc/mediatek/flashlight/Makefile#10,alvo drivers/misc/mediatek/flashlight/Makefile#10,,confirmar variante e versão de origem
-dw9781c.ko,drivers/misc/mediatek/lens/ois/dw9781c/BUILD.bazel,,alvo drivers/misc/mediatek/lens/ois/dw9781c/Makefile#7,,confirmar firmware do estabilizador
-t-base-tui.ko,drivers/tee/gud/700/TlcTui/BUILD.bazel,alvo drivers/tee/gud/500/TlcTui/Makefile#20,alvo drivers/tee/gud/500/TlcTui/Makefile#20,,"conferir configuração, fontes e provedores 6.12"
 bt_drv_6878.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
 apu_top.ko,drivers/misc/mediatek/apusys/power/BUILD.bazel,menção kernel/kleaf/mgk_64.bzl#2785,alvo drivers/misc/mediatek/apusys/power/Makefile#99,,"conferir configuração, fontes e provedores 6.12"
 apusys.ko,drivers/misc/mediatek/apusys/BUILD.bazel,menção kernel/kleaf/mgk_64.bzl#2781,alvo drivers/misc/mediatek/apusys/Makefile#26,,"conferir configuração, fontes e provedores 6.12"
-mtk-mmdvfs-v3-start.ko,,,alvo drivers/misc/mediatek/mmdvfs/Makefile#18,,revisar port do código 6.1
-tms_device_modules.ko,,,alvo drivers/misc/mediatek/nfc/tmsdrv/Makefile#13,,revisar port do código 6.1
-mtk_mbraink.ko,drivers/misc/mediatek/mbraink/BUILD.bazel,,alvo drivers/misc/mediatek/mbraink/Makefile#44,,"conferir configuração, fontes e provedores 6.12"
 cpumaxfreq.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
 xiaomi_wifi_gpio.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
 lb.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
