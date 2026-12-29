@@ -14,9 +14,9 @@ lm=$legacy/drivers/misc/mediatek
 snd=$PWD/sound/soc/mediatek
 gud=$PWD/drivers/tee/gud/700
 git -C "$legacy" checkout -q FETCH_HEAD -- sound/soc/codecs/{et7480,fs19xx,aw882xx,sia81xx} sound/soc/mediatek/mt6878 \
-    drivers/misc/mediatek/{nfc/tmsdrv,elliptic,mbraink} drivers/media/platform/mtk-vcodec drivers/thermal/xiaomi drivers/power/supply/mtk_charger.h include/linux/remoteproc/mtk_ccd_mem.h drivers/media/platform/mtk-videobuf sound/soc/mediatek/common/mtk-sp-spk-amp.h
+    drivers/misc/mediatek/{nfc/tmsdrv,elliptic,mbraink} drivers/media/platform/mtk-vcodec drivers/thermal/xiaomi drivers/power/supply/mtk_charger.h drivers/misc/mediatek/imgsensor/inc include/linux/remoteproc/mtk_ccd_mem.h drivers/media/platform/mtk-videobuf sound/soc/mediatek/common/mtk-sp-spk-amp.h
 git -C "$cam" checkout -q FETCH_HEAD -- mtkcam/{ccusys,camsys/rpmsg,camsys/remoteproc,mtk-aie,mtk-dpe/isp_7sp,cam_cal,imgsensor/src-v4l2/imgsensor-glue}
-git -C "$cam" checkout -q FETCH_HEAD -- ':(glob)mtkcam/imgsensor/src-v4l2/*.h' mtkcam/imgsensor/inc mtkcam/include/ gpu/gpu_mali/mali_avalon/mali-r44p1/drivers/base/arm/dma_buf_test_exporter/ gpu/gpu_mali/mali_avalon/mali-r44p1/drivers/gpu/arm/midgard/include
+git -C "$cam" checkout -q FETCH_HEAD -- ':(glob)mtkcam/imgsensor/src-v4l2/*.h' mtkcam/imgsensor/inc mtkcam/imgsensor/src-v4l2/{async-setting,frame-sync} mtkcam/include/ gpu/gpu_mali/mali_avalon/mali-r44p1/drivers/base/arm/dma_buf_test_exporter/ gpu/gpu_mali/mali_avalon/mali-r44p1/drivers/gpu/arm/midgard/include
 cp -r "$cam/gpu/gpu_mali/mali_avalon/mali-r44p1/drivers/base/arm/dma_buf_test_exporter/" "$out/"
 cp -r "$m/mmdvfs" "$out/"
 cp -r "$PWD/drivers/input/touchscreen/tui_common" "$out/"
@@ -40,19 +40,19 @@ root = Path(sys.argv[1])
 def remove(m):
     body = re.sub(r'return (?:0|ret|SUCCESS|-E\w+);', 'return;', m[2])
     return 'void ' + m[1] + body
-sources = """mtk-videobuf/mtk_dma_contig.c tmsdrv/nfc/nfc_driver.h sound/soc/codecs/sia81xx/sipa_91xx.h sound/soc/codecs/aw882xx/aw882xx.c sound/soc/codecs/aw882xx/aw882xx_monitor.c sound/soc/codecs/aw882xx/aw882xx_init.c sound/soc/codecs/aw882xx/aw882xx_dsp.c sound/soc/codecs/aw882xx/aw882xx_device.c sound/soc/codecs/aw882xx/aw882xx_calib.c sound/soc/codecs/aw882xx/aw882xx_bin_parse.c sound/soc/codecs/aw882xx/aw882xx_spin.c sound/soc/codecs/fs19xx/fs18yn.c sound/soc/codecs/fs19xx/fs1958.c sound/soc/codecs/fs19xx/fsm_core.c sound/soc/codecs/fs19xx/fsm_i2c.c sound/soc/mediatek/mt6878/mt6878-afe-pcm.c sound/soc/mediatek/mt6878/mt6878-afe-clk.c sound/soc/mediatek/mt6878/mt6878-afe-gpio.c sound/soc/mediatek/mt6878/mt6878-dai-adda.c sound/soc/mediatek/mt6878/mt6878-afe-control.c sound/soc/mediatek/mt6878/mt6878-dai-i2s.c sound/soc/mediatek/mt6878/mt6878-dai-hw-gain.c sound/soc/mediatek/mt6878/mt6878-dai-src.c sound/soc/mediatek/mt6878/mt6878-dai-pcm.c sound/soc/mediatek/mt6878/mt6878-dai-hostless.c sound/soc/mediatek/mt6878/mt6878-misc-control.c sound/soc/mediatek/mt6878/mt6878-afe-cm.c sound/soc/codecs/et7480/et7480.c sound/soc/codecs/sia81xx/sipa.c sound/soc/codecs/sia81xx/sipa_regmap.c sound/soc/codecs/sia81xx/sipa_aux_dev_if.c sound/soc/codecs/sia81xx/sipa_91xx.c sound/soc/codecs/sia81xx/sipa_parameter.c sound/soc/codecs/sia81xx/sipa_tuning_misc.c sound/soc/codecs/sia81xx/sipa_tuning_if.c sound/soc/mediatek/mt6878/mt6878-mt6369.c elliptic/elliptic.c elliptic/elliptic_mixer_controls.c elliptic/io_modules/mtk/elliptic_data_mtk_io.c elliptic/elliptic_sysfs.c xiaomi/mi_thermal_interface.c tmsdrv/tms_common.c tmsdrv/tms_driver_init.c tmsdrv/nfc/nfc_common.c tmsdrv/nfc/nfc_driver.c tmsdrv/ese/ese_common.c tmsdrv/ese/ese_driver.c mbraink/mbraink_power.c mbraink/mbraink_video.c mbraink/mbraink_process.c mbraink/mbraink.c mbraink/mbraink_memory.c mbraink/mbraink_gpu.c mbraink/mbraink_audio.c mbraink/mbraink_cpufreq.c mbraink/mbraink_battery.c mbraink/mbraink_pmu.c ccusys/mtk_ccu_isp71.c ccusys/mtk_ccu_common.c ccusys/mtk_ccu_ipi.c camsys/rpmsg/mtk_ccd_rpmsg.c camsys/rpmsg/mtk_ccd_rpmsg_ipi.c camsys/remoteproc/mtk_ccd.c camsys/remoteproc/mtk_ccd_mem.c mtk-aie/mem/aie_videobuf2-dma-contig.c mtk-aie/mem/aie_videobuf2-memops.c mtk-aie/mem/aie_videobuf2-vmalloc.c mtk-aie/mtk_aie_53.c mtk-aie/mtk_aie-trace.c mtk-aie/mtk_aie_drv_isp7s.c mtk-aie/mtk_aie_drv_isp7sp.c mtk-aie/mtk_aie_debug_7sp_2.c mtk-dpe/isp_7sp/engine_request.c mtk-dpe/isp_7sp/camera_dpe.c mtk-dpe/isp_7sp/videobuf2-dma-contig.c imgsensor/src-v4l2/imgsensor-glue/imgsensor-glue.c cam_cal/src_v4l2/common/v2/eeprom_driver.c cam_cal/src_v4l2/common/v2/eeprom_i2c_common_driver.c cam_cal/src_v4l2/common/v2/eeprom_utils.c cam_cal/src_v4l2/custom/eeprom_i2c_custom_driver.c cam_cal/src_v4l2/custom/cam_cal_list.c cam_cal/src_v4l2/custom/xiaomi_cam_cal_config.c cam_cal/src_v4l2/custom/cam_cal_config.c mtk-vcodec/v1/mtk_vcodec_dec_pm_plat.c mtk-vcodec/v1/vcodec_dvfs.c mtk-vcodec/vdec/vdec_common_if.c mtk-vcodec/vdec/vdec_vcu_if.c mtk-vcodec/vdec/vdec_vcp_if.c mtk-vcodec/mtk_vcodec_dec_drv.c mtk-vcodec/vdec_drv_if.c mtk-vcodec/mtk_vcodec_dec.c mtk-vcodec/mtk_vcodec_dec_pm.c mtk-vcodec/mtk_vcodec_dec_slc.c mtk-vcodec/v1/mtk_vcodec_enc_pm_plat.c mtk-vcodec/v1/vcodec_dvfs.c mtk-vcodec/venc/venc_common_if.c mtk-vcodec/venc/venc_vcu_if.c mtk-vcodec/venc/venc_vcp_if.c mtk-vcodec/mtk_vcodec_enc_drv.c mtk-vcodec/venc_drv_if.c mtk-vcodec/mtk_vcodec_enc.c mtk-vcodec/mtk_vcodec_enc_pm.c flashlight/flashlights-led191.c dw9781c/dw9781c.c regulator/mtk-vmm-isp71-regulator.c TlcTui/main.c TlcTui/tlcTui.c TlcTui/trustedui.c TlcTui/tui-hal_mt.c""".split()
+sources = """sound/soc/codecs/fs19xx/fsm_sysfs.c sound/soc/codecs/fs19xx/fsm_misc.c sound/soc/codecs/fs19xx/fsm_codec.c mtk-aie/mem/aie_videobuf2-memops.h mtk-videobuf/mtk_dma_contig.c tmsdrv/nfc/nfc_driver.h sound/soc/codecs/sia81xx/sipa_91xx.h sound/soc/codecs/aw882xx/aw882xx.c sound/soc/codecs/aw882xx/aw882xx_monitor.c sound/soc/codecs/aw882xx/aw882xx_init.c sound/soc/codecs/aw882xx/aw882xx_dsp.c sound/soc/codecs/aw882xx/aw882xx_device.c sound/soc/codecs/aw882xx/aw882xx_calib.c sound/soc/codecs/aw882xx/aw882xx_bin_parse.c sound/soc/codecs/aw882xx/aw882xx_spin.c sound/soc/codecs/fs19xx/fs18yn.c sound/soc/codecs/fs19xx/fs1958.c sound/soc/codecs/fs19xx/fsm_core.c sound/soc/codecs/fs19xx/fsm_i2c.c sound/soc/mediatek/mt6878/mt6878-afe-pcm.c sound/soc/mediatek/mt6878/mt6878-afe-clk.c sound/soc/mediatek/mt6878/mt6878-afe-gpio.c sound/soc/mediatek/mt6878/mt6878-dai-adda.c sound/soc/mediatek/mt6878/mt6878-afe-control.c sound/soc/mediatek/mt6878/mt6878-dai-i2s.c sound/soc/mediatek/mt6878/mt6878-dai-hw-gain.c sound/soc/mediatek/mt6878/mt6878-dai-src.c sound/soc/mediatek/mt6878/mt6878-dai-pcm.c sound/soc/mediatek/mt6878/mt6878-dai-hostless.c sound/soc/mediatek/mt6878/mt6878-misc-control.c sound/soc/mediatek/mt6878/mt6878-afe-cm.c sound/soc/codecs/et7480/et7480.c sound/soc/codecs/sia81xx/sipa.c sound/soc/codecs/sia81xx/sipa_regmap.c sound/soc/codecs/sia81xx/sipa_aux_dev_if.c sound/soc/codecs/sia81xx/sipa_91xx.c sound/soc/codecs/sia81xx/sipa_parameter.c sound/soc/codecs/sia81xx/sipa_tuning_misc.c sound/soc/codecs/sia81xx/sipa_tuning_if.c sound/soc/mediatek/mt6878/mt6878-mt6369.c elliptic/elliptic.c elliptic/elliptic_mixer_controls.c elliptic/io_modules/mtk/elliptic_data_mtk_io.c elliptic/elliptic_sysfs.c xiaomi/mi_thermal_interface.c tmsdrv/tms_common.c tmsdrv/tms_driver_init.c tmsdrv/nfc/nfc_common.c tmsdrv/nfc/nfc_driver.c tmsdrv/ese/ese_common.c tmsdrv/ese/ese_driver.c mbraink/mbraink_power.c mbraink/mbraink_video.c mbraink/mbraink_process.c mbraink/mbraink.c mbraink/mbraink_memory.c mbraink/mbraink_gpu.c mbraink/mbraink_audio.c mbraink/mbraink_cpufreq.c mbraink/mbraink_battery.c mbraink/mbraink_pmu.c ccusys/mtk_ccu_isp71.c ccusys/mtk_ccu_common.c ccusys/mtk_ccu_ipi.c camsys/rpmsg/mtk_ccd_rpmsg.c camsys/rpmsg/mtk_ccd_rpmsg_ipi.c camsys/remoteproc/mtk_ccd.c camsys/remoteproc/mtk_ccd_mem.c mtk-aie/mem/aie_videobuf2-dma-contig.c mtk-aie/mem/aie_videobuf2-memops.c mtk-aie/mem/aie_videobuf2-vmalloc.c mtk-aie/mtk_aie_53.c mtk-aie/mtk_aie-trace.c mtk-aie/mtk_aie_drv_isp7s.c mtk-aie/mtk_aie_drv_isp7sp.c mtk-aie/mtk_aie_debug_7sp_2.c mtk-dpe/isp_7sp/engine_request.c mtk-dpe/isp_7sp/camera_dpe.c mtk-dpe/isp_7sp/videobuf2-dma-contig.c imgsensor/src-v4l2/imgsensor-glue/imgsensor-glue.c cam_cal/src_v4l2/common/v2/eeprom_driver.c cam_cal/src_v4l2/common/v2/eeprom_i2c_common_driver.c cam_cal/src_v4l2/common/v2/eeprom_utils.c cam_cal/src_v4l2/custom/eeprom_i2c_custom_driver.c cam_cal/src_v4l2/custom/cam_cal_list.c cam_cal/src_v4l2/custom/xiaomi_cam_cal_config.c cam_cal/src_v4l2/custom/cam_cal_config.c mtk-vcodec/v1/mtk_vcodec_dec_pm_plat.c mtk-vcodec/v1/vcodec_dvfs.c mtk-vcodec/vdec/vdec_common_if.c mtk-vcodec/vdec/vdec_vcu_if.c mtk-vcodec/vdec/vdec_vcp_if.c mtk-vcodec/mtk_vcodec_dec_drv.c mtk-vcodec/vdec_drv_if.c mtk-vcodec/mtk_vcodec_dec.c mtk-vcodec/mtk_vcodec_dec_pm.c mtk-vcodec/mtk_vcodec_dec_slc.c mtk-vcodec/v1/mtk_vcodec_enc_pm_plat.c mtk-vcodec/v1/vcodec_dvfs.c mtk-vcodec/venc/venc_common_if.c mtk-vcodec/venc/venc_vcu_if.c mtk-vcodec/venc/venc_vcp_if.c mtk-vcodec/mtk_vcodec_enc_drv.c mtk-vcodec/venc_drv_if.c mtk-vcodec/mtk_vcodec_enc.c mtk-vcodec/mtk_vcodec_enc_pm.c flashlight/flashlights-led191.c dw9781c/dw9781c.c regulator/mtk-vmm-isp71-regulator.c TlcTui/main.c TlcTui/tlcTui.c TlcTui/trustedui.c TlcTui/tui-hal_mt.c""".split()
 for name in sources:
     p = root / name
     s = p.read_text(encoding='latin1')
     s = s.replace('class_create(THIS_MODULE, ', 'class_create(')
-    s = re.sub(r'(?:signed )?int (\w+_remove\(struct (?:platform_device|i2c_client) \*\w+\))(\s*\{.*?\n\}|;)', remove, s, flags=re.S)
+    s = re.sub(r'(?:signed )?int ((?!exfsm_)\w+_remove\(struct (?:platform_device|i2c_client) \*\w+\))(\s*\{.*?\n\}|;)', remove, s, flags=re.S)
     s = re.sub(r'(int (?:aw882xx_i2c|fsm_i2c|et7480|sipa_i2c|nfc_device|eeprom)_probe\(\s*struct i2c_client \*\w+),\s*const struct i2c_device_id \*id\)', r'\1)', s)
     s = s.replace('return fsm_i2c_probe(i2c, id);', 'return fsm_i2c_probe(i2c);')
     s = re.sub(r'ret = (dma_set_max_seg_size\(.*?;)', r'\1 ret = 0;', s)
     s = s.replace('return dma_set_max_seg_size(dev, size);', '{ dma_set_max_seg_size(dev, size); return 0; }')
     s = s.replace('min_buffers_needed','min_queued_buffers')
     s = re.sub(r'__assign_str\((\w+),\s*\1\)',r'__assign_str(\1)',s)
-    if name.endswith('aw882xx_calib.c'):
+    if name.endswith(('aw882xx_calib.c', 'fsm_sysfs.c')):
         s = re.sub(r'struct +class \*class', 'const struct class *class', s)
         s = s.replace('struct class_attribute *attr', 'const struct class_attribute *attr')
         s = re.sub(r'(static struct class aw_cali_class = \{[^}]*?)\.owner = THIS_MODULE,',r'\1',s)
@@ -64,22 +64,61 @@ for name in sources:
         s = s.replace('void *buf, unsigned long bytes,', 'struct iov_iter *buf, unsigned long bytes,')
         s = s.replace('#include <linux/module.h>', '#include <linux/module.h>\n#include <linux/of_platform.h>')
     if name.startswith('tmsdrv/'):
-        s = s.replace('->master', '->controller')
+        s = s.replace('->master', '->controller').replace('client->chip_select,','spi_get_chipselect(client, 0),')
         s = re.sub(r'\.llseek\s*=\s*no_llseek,', '', s)
         if 'of_get_named_gpio_flags(' in s:
             # Preserve active-low polarity when reading the legacy initial level.
-            s = re.sub(r'(\w+->hw_res\.\w+_gpio) = of_get_named_gpio_flags\(np, ("[^"]+"), 0,\s*&([^)]+)\);', r'\1 = of_get_named_gpio(np, \2, 0);\n    if (gpio_is_valid(\1))\n        \3 = gpiod_is_active_low(gpio_to_desc(\1));', s)
-    if name.endswith('videobuf2-dma-contig.c'):
+            s = re.sub(r'(\w+->hw_res\.\w+_gpio) = of_get_named_gpio_flags\(np, ("[^"]+"), 0,\s*&([^)]+)\);', r'\1 = of_get_named_gpio(np, \2, 0);\n    if (gpio_is_valid(\1)) {\n        \3 = gpiod_is_active_low(gpio_to_desc(\1));\n    }', s)
+    if name.endswith(('videobuf2-dma-contig.c','aie_videobuf2-vmalloc.c')):
+        s = s.replace('struct vb2_vmalloc_attachment {','struct vb2_vmalloc_attachment {\n\tstruct mutex map_lock;')
         s = s.replace('struct vb2_dc_attachment {','struct vb2_dc_attachment {\n\tstruct mutex map_lock;')
         s = s.replace('attach->dma_dir = DMA_NONE;', 'mutex_init(&attach->map_lock);\n\tattach->dma_dir = DMA_NONE;', 1)
         s = s.replace('/* stealing dmabuf mutex to serialize map/unmap operations */','/* Serialize this attachment only. */')
         s = s.replace('&db_attach->dmabuf->lock', '&attach->map_lock')
-    s = s.replace('get_vaddr_frames(start & PAGE_MASK, nr, vec)', 'get_vaddr_frames(start & PAGE_MASK, nr, true, vec)')
+    s = s.replace('get_vaddr_frames(start & PAGE_MASK, nr, vec)', 'get_vaddr_frames(start & PAGE_MASK, nr, write, vec)')
     s = s.replace('vb2_create_framevec(vaddr, size)', 'vb2_create_framevec(vaddr, size, buf->dma_dir != DMA_TO_DEVICE)')
     s = s.replace('static void _mbraink_gen_pmu_count','static void __maybe_unused _mbraink_gen_pmu_count')
     s = s.replace('class_create_release(struct class *','class_create_release(const struct class *')
     if name == 'mbraink/mbraink.c':
         s = '#include <linux/vmalloc.h>\n'+s
+    if name.endswith('aw882xx.c'):
+        s = s.replace('GPIOF_DIR_IN,','GPIOF_IN,')
+    if name.endswith('fsm_misc.c'):
+        s = re.sub(r'\.llseek\s*=\s*no_llseek,','',s)
+    if name.endswith('fsm_codec.c'):
+        s = s.replace('strlcpy(', 'strscpy(')
+    if name == 'mbraink/mbraink.c':
+        s = re.sub(r'(\.name\s*=\s*"mbraink_host",)\s*\.owner\s*=\s*THIS_MODULE,',r'\1',s)
+    if name.endswith(('aie_videobuf2-memops.h','aie_videobuf2-memops.c')):
+        s = re.sub(r'(aie_vb2_create_framevec\(unsigned long start,\s*unsigned long length)\)',r'\1, bool write)',s)
+    if name.endswith('mtk_dma_contig.c'):
+        s = '#include <linux/iosys-map.h>\n'+s
+        for op in ('vaddr','cookie','attach_dmabuf'):
+            s = s.replace('static void *vb2_dc_'+op+'(', 'static void *vb2_dc_'+op+'(struct vb2_buffer *vb, ')
+        s = s.replace('unsigned long size, enum dma_data_direction dma_dir)', 'unsigned long size)')
+        s = s.replace('buf->dma_dir = dma_dir;', 'buf->dma_dir = vb->vb2_queue->dma_dir;\n\tbuf->vb = vb;')
+        s = s.replace('buf->vaddr = dma_buf_vmap(buf->db_attach->dmabuf);','''{
+            struct iosys_map map = {};
+            if (dma_buf_vmap_unlocked(buf->db_attach->dmabuf, &map))
+                return NULL;
+            if (map.is_iomem) {
+                dma_buf_vunmap_unlocked(buf->db_attach->dmabuf, &map);
+                return NULL;
+            }
+            buf->vaddr = map.vaddr;
+        }''')
+        s = s.replace('dma_buf_vunmap(buf->db_attach->dmabuf, buf->vaddr);','struct iosys_map map = IOSYS_MAP_INIT_VADDR(buf->vaddr);\n\t\t\tdma_buf_vunmap_unlocked(buf->db_attach->dmabuf, &map);')
+        s = s.replace('dma_buf_map_attachment(', 'dma_buf_map_attachment_unlocked(').replace('dma_buf_unmap_attachment(', 'dma_buf_unmap_attachment_unlocked(')
+    if name.startswith('mtk-vcodec/'):
+        if 'vcp_' in s or 'is_vcp_ready' in s:
+            s = re.sub(r'(?m)^#include ', '#include "vcp_status.h"\n#include ',s,count=1)
+        s = re.sub(r'(\w+)->num_buffers',r'vb2_get_num_buffers(\1)',s)
+        s = s.replace('VCP_IOMMU_WORK_256MB2','VCP_IOMMU_WORK').replace('VCP_IOMMU_256MB1','VCP_IOMMU_VCP')
+        s = s.replace('VCP_IOMMU_VDEC_512MB1','VCP_IOMMU_VDEC').replace('VCP_IOMMU_VENC_512MB2','VCP_IOMMU_VENC')
+        s = s.replace('is_vcp_ready(VCP_A_ID)', 'is_vcp_ready_ex('+('VENC' if 'venc' in name else 'VDEC')+'_FEATURE_ID)')
+        s = re.sub(r'\b(vcp_(?:get_io_device|get_reserve_mem_(?:virt|phys|size)|A_register_notify|A_unregister_notify|register_feature|deregister_feature))\(',r'\1_ex(',s)
+        if 'vzalloc(' in s or 'vfree(' in s:
+            s = re.sub(r'(?m)^#include ', '#include <linux/vmalloc.h>\n#include ',s,count=1)
     p.write_text(s,encoding='latin1')
 PY
 cal=$out/cam_cal/src_v4l2
@@ -90,12 +129,12 @@ cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$m/include -I$m/include/mt-plat -I$PWD/include/soc/mediatek -I$PWD/include/linux/soc/mediatek
 ccflags-y += -I$m/audio_ipi/include -I$m/audio_ipi/common -I$m/adsp/include -I$m/scp/rv -I$m/scp/include -I$m/sensor/2.0/core -I$out/elliptic
-ccflags-y += -I$snd/common -I$snd/audio_dsp -I$snd/audio_scp -I$snd/vow -I$snd/ultrasound -I$PWD/sound/soc/codecs -I$m/pbm -I$m/base/power/include
+ccflags-y += -I$out/sound/soc/mediatek/common -I$snd/common -I$snd/audio_dsp -I$snd/audio_scp -I$snd/vow -I$snd/ultrasound -I$PWD/sound/soc/codecs -I$m/pbm -I$m/base/power/include
 ccflags-y += -I$m/vcp/include -I$m/vcp/rv -I$m/iommu -I$m/mtk-interconnect -I$m/slbc -I$m/smi -I$m/cmdq/mailbox -I$m/mmp -I$m/mmdvfs -I$m/flashlight
 ccflags-y += -I$PWD/drivers/iommu -I$PWD/drivers/iommu/arm/arm-smmu-v3 -I$PWD/drivers/dma-buf/heaps -I$PWD/drivers/regulator -I$kernel/drivers/regulator
 ccflags-y += -I$kernel/drivers/base -I$kernel/drivers/thermal -I$legacy/drivers/power/supply -I$kernel/drivers/rpmsg -I$kernel/drivers/remoteproc
 ccflags-y += -I$out/mtk-vcodec -I$PWD/drivers/media/platform/mtk-vcu -I$PWD/drivers/media/platform/mtk-videobuf -I$m/sched/eas -I$out/include
-ccflags-y += -I$out/camsys/rpmsg -I$out/camsys/remoteproc -I$out/mtk-aie -I$m/imgsensor/inc -I$m/cam_cal/inc -I$out/cam_cal/inc -I$cal/custom -I$cal/common/v2
+ccflags-y += -I$out/camsys/rpmsg -I$out/camsys/remoteproc -I$out/mtk-aie -I$lm/imgsensor/inc -I$m/imgsensor/inc -I$m/cam_cal/inc -I$out/cam_cal/inc -I$cal/custom -I$cal/common/v2
 ccflags-y += -I$out/TlcTui -I$out/TlcTui/inc -I$out/TlcTui/public -I$gud/MobiCoreDriver/public -I$m/trusted_mem -I$m/swpm/inc
 ccflags-y += -I$m/performance/fpsgo_v3/fstb -I$m/performance/fpsgo_v3/mt-plat -I$PWD/drivers/gpu/mediatek/ged/include -I$PWD/drivers/gpu/mediatek/gpufreq/v2/include
 ccflags-y += -I$m/lpm/modules/debug/sys_res -I$m/lpm/inc -I$m/lpm/modules/include -I$m/lpm/modules/debug/v2 -I$m/sspm/v3
@@ -111,7 +150,8 @@ mtk-mmdvfs-v3-start-y := mmdvfs/mtk-mmdvfs-v3-start.o
 tui-common-y := tui_common/tui-common.o
 mtk-vb2-y := mtk-videobuf/mtk_dma_contig.o
 ccflags-y += -I$legacy/include -I$out/mtk-videobuf -I$out/imgsensor/src-v4l2 -I$out/imgsensor/inc -I$kernel/drivers/android -I$m/sensor/2.0/core
-ccflags-y += -DCONFIG_TRUSTONIC_TRUSTED_UI_MODULE=1 -DLINUX_5X
+ccflags-y += -DCONFIG_TRUSTONIC_TRUSTED_UI_MODULE=1 -DCONFIG_MTK_IOMMU_MISC_DBG_MODULE=1
+ccflags-y += -I$out/imgsensor/src-v4l2/async-setting -I$out/imgsensor/src-v4l2/async-setting/task-queue -I$out/imgsensor/src-v4l2/frame-sync
 obj-m := ${mods[*]/%/.o}
 snd-soc-aw882xx-y := sound/soc/codecs/aw882xx/aw882xx.o sound/soc/codecs/aw882xx/aw882xx_monitor.o sound/soc/codecs/aw882xx/aw882xx_init.o sound/soc/codecs/aw882xx/aw882xx_dsp.o sound/soc/codecs/aw882xx/aw882xx_device.o sound/soc/codecs/aw882xx/aw882xx_calib.o sound/soc/codecs/aw882xx/aw882xx_bin_parse.o sound/soc/codecs/aw882xx/aw882xx_spin.o
 snd-soc-fs19xx-y := sound/soc/codecs/fs19xx/fs18yn.o sound/soc/codecs/fs19xx/fs1958.o sound/soc/codecs/fs19xx/fsm_core.o sound/soc/codecs/fs19xx/fsm_i2c.o
