@@ -19,6 +19,28 @@ cp -r drivers/media/platform/mtk-vcu "$out/mtk-vcu"
 cp -r drivers/misc/mediatek/widevine_drm "$out/widevine_drm"
 cp -r drivers/misc/mediatek/apusys/sapu "$out/sapu"
 cp -r drivers/clk/mediatek "$out/mediatek"
+# The 6.12 glob lists MT6878 but omits its platform source. Its bandwidth
+# callback needs the validated ROI arrays as well as the frame registers.
+pda="$out/pda/isp_7sp"
+cp "$2/pda_mt6878.c" "$pda/"
+python3 - "$pda" "$2" <<'PY'
+from pathlib import Path
+import sys
+folder, donor = map(Path, sys.argv[1:])
+header = folder / "camera_pda.h"
+source = folder / "camera_pda.c"
+proto = "void pda_mmqos_bw_set(struct _pda_a_reg_t_ *PDA_FrameSetting);"
+new = "void pda_mmqos_bw_set(struct PDA_Data_t *pda_Pdadata);"
+decls = header.read_text().replace(proto, new)
+if decls != (donor / header.name).read_text() or decls.count(new) != 1:
+    raise ValueError("review MT6878 PDA data layout")
+call = "pda_mmqos_bw_set(&g_pda_Pdadata.PDA_FrameSetting);"
+src = source.read_text()
+if src.count(call) != 1 or not 0 <= src.find("g_pda_Pdadata.ROInumber > PDAROIARRAYMAX") < src.index(call):
+    raise ValueError("review PDA ROI validation and callback")
+header.write_text(decls)
+source.write_text(src.replace(call, "pda_mmqos_bw_set(&g_pda_Pdadata);"))
+PY
 mods=(tmem_ffa gz_main_mod cmdq-sec-drv pda_drv_mt6878 mtk_sec_heap mtk_heap_debug usb_offload mtk-vcu widevine_driver sapu fhctl)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)

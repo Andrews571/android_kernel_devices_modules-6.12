@@ -272,4 +272,6 @@ for pair in p73:spi_mt65xx vcp:vcp_status mtk_perf_common:blocktag mtk_usb_f_rnd
 done
 python3 tools/malachite/drm/audit.py collect "$out"
 cp "$out/Module.symvers" "$MALACHITE_EXPORTS/vendor.symvers"
-bash tools/malachite/link-media.sh "$kernel"
+pda=drivers/misc/mediatek/cameraisp/pda/isp_7sp
+git -C "$legacy" checkout -q "$rev" -- "$pda"/{pda_mt6878.c,camera_pda.h}
+bash tools/malachite/link-media.sh "$kernel" "$legacy/$pda"
