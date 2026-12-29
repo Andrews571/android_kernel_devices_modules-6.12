@@ -50,6 +50,59 @@ objects() (
         for f in $pattern; do printf '%s.o ' "${f%.c}"; done
     done
 )
+# Build the Malachite variants in the disposable tree. Keep the 6.12 GPU ABI.
+legacy="$out/legacy"
+rev=034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+git init -q "$legacy"
+git -C "$legacy" remote add origin https://github.com/mt6878-devs/android_kernel_device_modules.git
+git -C "$legacy" fetch -q --depth=1 --filter=blob:none origin "$rev"
+git -C "$legacy" checkout -q "$rev" -- drivers/regulator/et5904.c include/linux/hardware_info.h \
+    drivers/misc/mediatek/{aw_haptic,si_haptic,simtray,nfc/nxp-i2c,nfc/p73-spi,pbm}
+lm="$legacy/drivers/misc/mediatek"
+cp "$legacy/drivers/regulator/et5904.c" "$out/"
+cp "$lm/simtray/simtray.c" "$out/"
+cp -r "$lm"/{aw_haptic,si_haptic,nfc,pbm} "$out/"
+cp "$m"/flashlight/{flashlight-core,flashlight-device,v4l2/lm3644}.c "$out/"
+python3 - "$out" "$m" <<'PY'
+from pathlib import Path
+import re
+import sys
+base, m = map(Path, sys.argv[1:])
+def change(name, pattern, replacement):
+    path = base / name
+    data, n = re.subn(pattern, lambda _: replacement, path.read_text())
+    if n != 1:
+        raise ValueError((name, pattern, n))
+    path.write_text(data)
+for name, fn in [('et5904.c', 'et5904_regulator_probe'),
+                 ('aw_haptic/aw_haptic.c', 'awinic_i2c_probe'),
+                 ('si_haptic/haptic.c', 'sih_i2c_probe')]:
+    change(name, fn + r'\(struct i2c_client \*\w+,\s*const struct i2c_device_id \*id\)',
+           fn + '(struct i2c_client *' + ('client' if name == 'et5904.c' else 'i2c') + ')')
+for name in ('et5904.c', 'nfc/nxp-i2c/common.c'):
+    change(name, r'class_create\(THIS_MODULE, ', 'class_create(')
+for name, fn in [('simtray.c', 'simtray_remove'), ('pbm/mtk_peak_power_budget.c', 'peak_power_budget_remove')]:
+    data = (base / name).read_text()
+    body = re.search(r'static int ' + fn + r'\(struct platform_device \*pdev\)\s*\{[^{}]*?return 0;\s*\}', data)[0]
+    change(name, re.escape(body), body.replace('static int', 'static void').replace('\treturn 0;\n', ''))
+# Keep the public two-argument NFC helper intact.
+file = 'nfc/nxp-i2c/i2c_drv.c'
+decl = 'static struct i2c_driver nfc_i2c_dev_driver'
+change(file, decl, 'static int malachite_nfc_probe(struct i2c_client *client)\n{\n\treturn nfc_i2c_dev_probe(client, i2c_client_get_device_id(client));\n}\n\n' + decl)
+change(file, r'\.probe = nfc_i2c_dev_probe,', '.probe = malachite_nfc_probe,')
+change("clients/sensorhub/timesync.c", r'\tstruct rtc_time android_time;\n', '')
+# Preserve full-width DMA masks and the unsigned 32-bit segment limit.
+vcp = base / 'clients/rv/vcp_helper.c'
+data = vcp.read_text()
+if data.count('DMA_BIT_MASK(64)') != 4:
+    raise ValueError('review VCP DMA setup')
+vcp.write_text(data.replace('(unsigned int)DMA_BIT_MASK(64)', 'U32_MAX').replace('DMA_BIT_MASK(64)', 'U64_MAX'))
+def kicker(root):
+    data = (root / 'pbm/mtk_peak_power_budget.h').read_text()
+    return re.sub(r'\s+', '', re.search(r'enum ppb_kicker\s*\{[^}]+\}', data)[0])
+if kicker(base) != kicker(m):
+    raise ValueError('incompatible PPB clients')
+PY
 snd=$PWD/sound/soc/mediatek
 mkdir "$out/clients"
 cp -r "drivers/misc/mediatek/adsp" "$out/clients/adsp"
@@ -64,7 +117,7 @@ cp -r "sound/soc/mediatek/vow" "$out/clients/vow"
 cp -r "sound/soc/mediatek/ultrasound/ultra_scp" "$out/clients/ultra_scp"
 cp -r "sound/soc/codecs" "$out/clients/codecs"
 cp -r "drivers/media/platform/mtk-vcodec" "$out/clients/mtk-vcodec"
-mods=(adsp mcupm vcp sensorhub audio_ipi mtk-scp-audiocommon snd-soc-audiodsp-common mtk-soc-offload-common snd-soc-mtk-common mtk-sp-spk-amp mtk-scp-vow snd-soc-mtk-scp-ultra mt6369-accdet snd-soc-mt6369 mtk-vcodec-common mtk-swpm mtk-swpm-dbg-common-v1 mtk-lpm mtk-lpm-dbg-common-v2 mtk-lpm-plat-v1 mtk_perf_common cpudvfs ccidvfs powerhal_cpu_ctrl scheduler mtk_core_ctl touch_boost task_turbo mtk_jpeg mtk-vow mtk-scp-ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk-vmm-notifier mtk_perf_ioctl_magt mtk-btcvsd hf_manager camera_af_media mtk-composite main_vcm main2_vcm main3_vcm main4_vcm sub_vcm
+mods=(et5904 haptic si_haptic simtray nxp_i2c p73 mtk_peak_power_budget flashlight lm3644 adsp mcupm vcp sensorhub audio_ipi mtk-scp-audiocommon snd-soc-audiodsp-common mtk-soc-offload-common snd-soc-mtk-common mtk-sp-spk-amp mtk-scp-vow snd-soc-mtk-scp-ultra mt6369-accdet snd-soc-mt6369 mtk-vcodec-common mtk-swpm mtk-swpm-dbg-common-v1 mtk-lpm mtk-lpm-dbg-common-v2 mtk-lpm-plat-v1 mtk_perf_common cpudvfs ccidvfs powerhal_cpu_ctrl scheduler mtk_core_ctl touch_boost task_turbo mtk_jpeg mtk-vow mtk-scp-ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk-vmm-notifier mtk_perf_ioctl_magt mtk-btcvsd hf_manager camera_af_media mtk-composite main_vcm main2_vcm main3_vcm main4_vcm sub_vcm
       c2k_usb c2k_usb_f_via_atc c2k_usb_f_via_ets c2k_usb_f_via_modem gz_trusty_mod gz_ipc_mod gz_irq_mod gz_log_mod gz_virtio_mod gz_tz_system mtk-pmic-oc-debug mtk-ssc-dbg-v2 mtk_cpu_power_throttling mtk_gpu_power_throttling mtk_md_power_throttling thermal_trace md_cooling_all mtk_cm_ipi mtk_cm_mgr mtk_cm_mgr_mt6878 mtk-ssc mddp mtk_ioctl_touch_boost mtk_ioctl_powerhal mtk_perf_ioctl load_track uload_ind atf_logger)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
@@ -106,6 +159,7 @@ ccflags-y += -I$m/sensor/2.0/sensorhub -I$m/audio_ipi/include -I$m/audio_ipi/com
 ccflags-y += -I$PWD/drivers/clk/mediatek -I$PWD/drivers/media/platform/mtk-vcodec -I$PWD/sound/soc/codecs
 ccflags-y += -I$snd/audio_dsp -I$snd/audio_scp -I$snd/vow -I$snd/ultrasound -I$snd/ultrasound/ultra_scp
 ccflags-y += -I$m/ccci_util -I$m/eccci -I$m/slbc -I$m/irq_monitor -I$m/emi -I$m/emi/inc
+ccflags-y += -I$m/aee/aed -I$PWD/drivers/media/platform/mtk-vcu -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_MTK_TINYSYS_SAP_SUPPORT=1
 adsp-y := clients/adsp/adsp_core.o clients/adsp/adsp_fs.o clients/adsp/adsp_semaphore.o clients/adsp/adsp_logger.o clients/adsp/adsp_feature_table.o clients/adsp/adsp_timesync.o clients/adsp/adsp_awake.o clients/adsp/adsp_reserved_mem.o clients/adsp/adsp_platform_wrap.o clients/adsp/adsp_mbox.o clients/adsp/adsp_platform_driver.o clients/adsp/adsp_excep.o clients/adsp/adsp_qos.o clients/adsp/adsp_bus_monitor.o clients/adsp/adsp_ipic.o clients/adsp/adsp_dbg_dump.o clients/adsp/adsp_dbg.o
 mcupm-y := clients/v2/mcupm_driver.o clients/v2/mcupm_logger.o clients/v2/mcupm_plt.o clients/v2/mcupm_timesync.o
 vcp-y := clients/rv/vcp_helper.o clients/rv/vcp_excep.o clients/rv/vcp_irq.o clients/rv/vcp_logger.o clients/rv/vcp_l1c.o clients/rv/vcp_vcpctl.o clients/rv/vcp_feature_table.o clients/rv/vcp_awake.o clients/rv/vcp_hwvoter_dbg.o
@@ -121,6 +175,14 @@ snd-soc-mtk-scp-ultra-y := clients/ultra_scp/mtk-scp-ultra-pcm.o clients/ultra_s
 mt6369-accdet-y := clients/codecs/mt6369-accdet.o
 snd-soc-mt6369-y := clients/codecs/mt6369.o
 mtk-vcodec-common-y := clients/mtk-vcodec/mtk_vcodec_util.o clients/mtk-vcodec/mtk_vcodec_intr.o clients/mtk-vcodec/mtk_vcodec_fence.o
+ccflags-y += -I$legacy/include -I$out/aw_haptic -I$out/si_haptic -I$m/flashlight -I$m/flashlight/v4l2
+CFLAGS_mtk_peak_power_budget.o += -I$out/pbm
+haptic-y := aw_haptic/aw_haptic.o aw_haptic/ringbuffer.o aw_haptic/aw8697.o aw_haptic/aw86927.o
+si_haptic-y := si_haptic/haptic.o si_haptic/sih688x_func_config.o si_haptic/haptic_mid.o si_haptic/sih688x.o si_haptic/sih688x_reg.o si_haptic/haptic_misc.o si_haptic/haptic_regmap.o si_haptic/ringbuffer.o
+nxp_i2c-y := nfc/nxp-i2c/common.o nfc/nxp-i2c/common_ese.o nfc/nxp-i2c/i2c_drv.o
+p73-y := nfc/p73-spi/p73.o
+mtk_peak_power_budget-y := pbm/mtk_peak_power_budget.o
+flashlight-y := flashlight-core.o flashlight-device.o
 cpudvfs-y := cpufreq_lite/cpufreq-dbg-lite.o cpufreq_lite/mtk_freq_qos.o cpufreq_lite/pf_ctrl.o
 ccidvfs-y := $(cd "$out" && printf '%s ' cci_lite/*.c | sed 's/\.c /.o /g')
 scheduler-y := sched/eas/sched_main.o sched/eas/sched_sys_common.o sched/eas/eas_plus.o sched/eas/rt.o
@@ -161,11 +223,11 @@ EOF
 config=arch/arm64/configs/mgk_64_k612_defconfig
 grep -A4 '^config MAX_NR_CPUS$' "$m/sched/Kconfig" | grep -Eq '^[[:space:]]+default "8"$'
 if grep -q '^CONFIG_MAX_NR_CPUS=' "$config"; then grep -qx CONFIG_MAX_NR_CPUS=8 "$config"; fi
-for key in MTK_PERF_TRACKER MTK_CORE_PAUSE MTK_SCHED_BIG_TASK_ROTATE MTK_SCHED_VIP_TASK MTK_SCHED_UPDOWN_MIGRATE MTK_NEWIDLE_BALANCE MTK_THERMAL_AWARE_SCHEDULING MTK_LEAKAGE_AWARE_TEMP MTK_GEARLESS_SUPPORT MTK_OPP_CAP_INFO MTK_OPP_MIN NONLINEAR_FREQ_CTL MTK_EAS MTK_SCHED_FAST_LOAD_TRACKING; do
+for key in MTK_TINYSYS_SAP_SUPPORT MTK_FLASHLIGHT_PT MTK_FLASHLIGHT_PT_STRICT MTK_FLASHLIGHT_DLPT MTK_FLASHLIGHT_PPB MTK_FLASHLIGHT_THERMAL MTK_PERF_TRACKER MTK_CORE_PAUSE MTK_SCHED_BIG_TASK_ROTATE MTK_SCHED_VIP_TASK MTK_SCHED_UPDOWN_MIGRATE MTK_NEWIDLE_BALANCE MTK_THERMAL_AWARE_SCHEDULING MTK_LEAKAGE_AWARE_TEMP MTK_GEARLESS_SUPPORT MTK_OPP_CAP_INFO MTK_OPP_MIN NONLINEAR_FREQ_CTL MTK_EAS MTK_SCHED_FAST_LOAD_TRACKING; do
     grep -qx "CONFIG_$key=y" "$config"
     echo "ccflags-y += -DCONFIG_${key}=1" >> "$out/Kbuild"
 done
-for key in MTK_ADSP_V1 MTK_ADSP_V2 MTK_ADSP_V3 MTK_TINYSYS_MCUPM_SUPPORT MTK_TINYSYS_VCP_SUPPORT MTK_TINYSYS_VCP_V2_SUPPORT MTK_SENSORHUB MTK_AUDIO_IPI SND_SOC_MTK_AUDIO_DSP MTK_AUDIODSP_SUPPORT SND_SOC_MTK_OFFLOAD SND_SOC_MT6369_ACCDET DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC MTK_LOW_POWER_MODULE MTK_SWPM_MODULE MTK_SWPM_PERF_ARMV8_PMU MTK_PERF_COMMON MTK_QOS_FRAMEWORK MTK_BLOCK_IO_TRACER MTK_TASK_TURBO MTK_CORE_CTL MEDIATEK_CCI_DEBUG_LITE MEDIATEK_CPUFREQ_DEBUG_LITE MTK_SCHEDULER MTK_SCHED_GROUP_AWARE MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
+for key in MTK_PEAK_POWER_BUDGET MTK_FLASHLIGHT MTK_VIDEO_LM3644 MTK_PBM MTK_ADSP_V1 MTK_ADSP_V2 MTK_ADSP_V3 MTK_TINYSYS_MCUPM_SUPPORT MTK_TINYSYS_VCP_SUPPORT MTK_TINYSYS_VCP_V2_SUPPORT MTK_SENSORHUB MTK_AUDIO_IPI SND_SOC_MTK_AUDIO_DSP MTK_AUDIODSP_SUPPORT SND_SOC_MTK_OFFLOAD SND_SOC_MT6369_ACCDET DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC MTK_SLBC MT635X_EFUSE MTK_LOW_POWER_MODULE MTK_SWPM_MODULE MTK_SWPM_PERF_ARMV8_PMU MTK_PERF_COMMON MTK_QOS_FRAMEWORK MTK_BLOCK_IO_TRACER MTK_TASK_TURBO MTK_CORE_CTL MEDIATEK_CCI_DEBUG_LITE MEDIATEK_CPUFREQ_DEBUG_LITE MTK_SCHEDULER MTK_SCHED_GROUP_AWARE MTK_JPEG MTK_VOW_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_CG_PEAK_POWER_THROTTLING MTK_ULTRASND_PROXIMITY MTK_CPUQOS_V3 MTK_CPUFREQ_SUGOV_EXT MTK_NET_RPS MTK_USB_CONFIGFS_RNDIS MMSTAT_TRACER MTK_VMM_NOTIFIER MTK_PERF_IOCTL_MAGT DEVICE_MODULES_SND_SOC_MTK_BTCVSD MTK_V4L2_FLASHLIGHT MTK_LENS MTK_SENSOR_SUPPORT MTK_ECCCI_C2K_USB MTK_ENABLE_GENIEZONE MTK_GZ_LOG MTK_GZ_VIRTIO MTK_GZ_VIRTIO_IPC MTK_GZ_IRQ MTK_GZ_TZ_SYSTEM \
     MTK_PMIC_PROTECT MTK_SSC_DBG_V2 MTK_LOW_BATTERY_POWER_THROTTLING MTK_BATTERY_OC_POWER_THROTTLING MTK_BATTERY_PERCENT_THROTTLING \
     MTK_CPU_POWER_THROTTLING MTK_GPU_POWER_THROTTLING MTK_MD_POWER_THROTTLING MTK_MD_THERMAL MTK_THERMAL_INTERFACE \
     MTK_THERMAL_TRACE MTK_CM_IPI MTK_CM_MGR MTK_CM_MGR_MT6878 MTK_DRAMC MTK_DVFSRC DEVICE_MODULES_DRM_MEDIATEK \
@@ -174,7 +236,7 @@ for key in MTK_ADSP_V1 MTK_ADSP_V2 MTK_ADSP_V3 MTK_TINYSYS_MCUPM_SUPPORT MTK_TIN
     grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
-providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,xm-tcpc,thermal,modem,cpufreq,peripherals,blocktag}.symvers)
+providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,xm-tcpc,thermal,modem,cpufreq,peripherals,blocktag,xm-auth}.symvers)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
 for mod in "${mods[@]}"; do
     ko="$out/$mod.ko"
