@@ -38,6 +38,7 @@ on:
       - tools/malachite/link-vendor.sh
       - tools/malachite/link-media.sh
       - tools/malachite/link-isp.sh
+      - tools/malachite/link-clients.sh
       - 'drivers/misc/mediatek/cm_mgr/**'
       - 'drivers/misc/mediatek/ssc/**'
       - 'drivers/misc/mediatek/atf/**'
