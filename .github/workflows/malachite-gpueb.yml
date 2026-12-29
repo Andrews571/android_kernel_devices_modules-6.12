@@ -36,6 +36,7 @@ on:
       - 'drivers/misc/mediatek/lens/vcm/v4l2/**'
       - 'drivers/misc/mediatek/flashlight/mtk-composite.*'
       - tools/malachite/link-vendor.sh
+      - tools/malachite/link-media.sh
       - 'drivers/misc/mediatek/cm_mgr/**'
       - 'drivers/misc/mediatek/ssc/**'
       - 'drivers/misc/mediatek/atf/**'

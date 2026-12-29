@@ -271,3 +271,5 @@ for pair in p73:spi_mt65xx vcp:vcp_status mtk_perf_common:blocktag mtk_usb_f_rnd
     modinfo -F depends "$out/${pair%:*}.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "${pair#*:}"
 done
 python3 tools/malachite/drm/audit.py collect "$out"
+cp "$out/Module.symvers" "$MALACHITE_EXPORTS/vendor.symvers"
+bash tools/malachite/link-media.sh "$kernel"

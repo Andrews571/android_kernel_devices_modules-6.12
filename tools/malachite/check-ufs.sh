@@ -89,6 +89,7 @@ providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply}.symvers)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
 awk '$3 ~ /\/ffa_v11$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/ffa.symvers"
 test -s "$MALACHITE_EXPORTS/ffa.symvers"
+awk '$3 ~ /\/mcDrvModule-ffa$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/mobicore.symvers"
 awk '$3 ~ /\/blocktag$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/blocktag.symvers"
 for sym in mtk_btag_mictx_get_data mtk_btag_mictx_register mtk_btag_mictx_unregister; do
     grep -w "$sym" "$MALACHITE_EXPORTS/blocktag.symvers"

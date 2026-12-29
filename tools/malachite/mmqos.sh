@@ -47,6 +47,7 @@ EOF
         echo "$(basename "$ko") depends on $(modinfo -F depends "$ko")"
     done
     awk '$3 ~ /\/vcp_status$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/vcp-status.symvers"
+    cp "$out/Module.symvers" "$MALACHITE_EXPORTS/mmqos.symvers"
     grep -w vcp_set_fp "$MALACHITE_EXPORTS/vcp-status.symvers"
     python3 tools/malachite/drm/audit.py collect "$out"
 fi

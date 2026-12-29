@@ -103,3 +103,4 @@ awk '$3 ~ /\/spi-mt65xx$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/s
 for sym in mt_spi_disable_master_clk mt_spi_enable_master_clk; do
     grep -w "$sym" "$MALACHITE_EXPORTS/spi.symvers"
 done
+cp "$out/Module.symvers" "$MALACHITE_EXPORTS/charging.symvers"
