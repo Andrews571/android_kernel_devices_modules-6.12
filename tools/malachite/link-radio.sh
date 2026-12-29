@@ -19,12 +19,10 @@ if [[ $2 == --strict ]]; then
 fi
 top="$out/vendor/mediatek/kernel_modules"
 mkdir -p "$top"
-if [[ $2 == --strict ]]; then
 git init -q "$top"
 rev=ce0e09550e0952ede49a10b602aa0198f52d625f
 git -C "$top" fetch -q --no-tags --depth=1 https://github.com/mt6878-devs/android_vendor_mediatek_kernel_modules.git "$rev"
 git -C "$top" checkout -q "$rev" -- connectivity/{conninfra,connfem,wlan/adaptor,bt/mt66xx,fmradio,gps}
-fi
 cp -r "$kernel"/net/{wireless,mac80211} "$out/"
 conn=vendor/mediatek/kernel_modules/connectivity
 cp include/linux/soc/mediatek/mtk_sip_svc.h "$out/malachite_sip.h"
@@ -51,7 +49,25 @@ obj-m += $conn/conninfra/ $conn/wlan/adaptor/ $conn/bt/mt66xx/6878/ $conn/fmradi
 EOF
 fi
 python3 tools/malachite/radio-port.py "$top/connectivity"
-make -s -C "$kernel" ARCH=arm64 LLVM=1 -j4 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" DEVICE_MODULES_PATH="$PWD" TOP="$out" TARGET_BUILD_VARIANT=user \
+# Select the board features for conninfra only. The base ACK is generic.
+for opt in MTK_ECCCI_DRIVER MTK_AEE_FEATURE DEVICE_MODULES_DRM_MEDIATEK DEVAPC_MT6878; do
+    grep -qx "CONFIG_$opt=m" arch/arm64/configs/mgk_64_k612_defconfig
+done
+cat >> "$top/connectivity/conninfra/Kbuild" <<EOF
+
+ccflags-y += -I$PWD/drivers/soc/mediatek/devapc -I$PWD/drivers/misc/mediatek/ccci_util
+ccflags-y += -DCONFIG_MTK_ECCCI_DRIVER_MODULE=1 -DCONFIG_MTK_AEE_FEATURE_MODULE=1
+ccflags-y += -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_DEVICE_MODULES_MTK_DEVAPC_MODULE=1
+EOF
+if [[ $2 == --objects ]]; then
+    echo "obj-m += $conn/conninfra/" >> "$out/Kbuild"
+    make -s -C "$kernel" ARCH=arm64 LLVM=1 -j4 -k M="$out" DEVICE_MODULES_PATH="$PWD" TOP="$out" CONFIG_ARCH_MEDIATEK=y CONFIG_MTK_COMBO_CHIP_CONSYS_6878=y CONFIG_MTK_PLATFORM=mt6878 "$conn/conninfra/conninfra.o"
+    llvm-nm -u "$top/connectivity/conninfra/conninfra.o" | awk '{print $NF}' | sort > "$out/imports"
+    awk '{print $2}' "$kernel/Module.symvers" | sort > "$out/ack"
+    comm -23 "$out/imports" "$out/ack"
+    sed -i '$d' "$out/Kbuild"
+fi
+make -s -C "$kernel" ARCH=arm64 LLVM=1 -j4 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" DEVICE_MODULES_PATH="$PWD" TOP="$out" TARGET_BUILD_VARIANT=user CONFIG_ARCH_MEDIATEK=y \
     CONFIG_CFG80211=m CONFIG_MAC80211=m CONFIG_MAC80211_RC_MINSTREL=y CONFIG_CFG80211_USE_KERNEL_REGDB_KEYS=y CONFIG_CFG80211_REQUIRE_SIGNED_REGDB=y \
     CONFIG_MTK_COMBO_CHIP_CONSYS_6878=y CONFIG_MTK_GPS_SUPPORT=y CONFIG_MTK_PLATFORM=mt6878 CONFIG_MTK_FM_CHIP=MT6635_FM CONNAC_VER=2_0 modules
 cat "$out/modules.order"

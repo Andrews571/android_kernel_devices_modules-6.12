@@ -36,7 +36,7 @@ sed '/^ifneq (.*wildcard/,$d' Makefile | sed "s|\$(DEVICE_MODULES_PATH)/drivers/
 cat >> Kbuild <<EOF
 SRC += 3.0/platform/mt6878_aputop.o 3.0/platform/mt6878_ao.o 3.0/platform/mt6878_pwr_func.o apu_top_entry.o
 ccflags-y += -I$PWD/2.5/inc -I$PWD/3.0/inc -I$PWD -I$m/include -I$m/include/mt-plat -I$m/../../../include -I$m/../../../include/linux/soc/mediatek
-ccflags-y += -DMT6878_PLAT_DATA -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_APUSYS_SUPPORT_MODULE=1
+ccflags-y += -DMT6878_PLAT_DATA -DCONFIG_DEVICE_MODULES_MTK_THERMAL=1 -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_AEE_AED_MODULE=1 -DCONFIG_MTK_APUSYS_SUPPORT_MODULE=1
 obj-m := apu_top.o
 apu_top-y := \$(SRC)
 EOF
