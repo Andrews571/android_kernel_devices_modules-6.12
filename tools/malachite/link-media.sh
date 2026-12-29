@@ -32,6 +32,9 @@ ccflags-y += -I$m/apusys/sapu -I$m/apusys/sapu/platform -I$m/cameraisp/pda/isp_7
 ccflags-y += -I$m/adsp/include -I$m/audio_ipi/include -I$m/usb/usb_offload -I$m/usb/usb_xhci -I$m/usb/usb_boost
 ccflags-y += -I$PWD/drivers/usb/mtu3 -I$PWD/sound/soc/mediatek/common -I$kernel/sound/usb -I$kernel/drivers/usb/host
 ccflags-y += -I$PWD/drivers/clk/mediatek -I$PWD/drivers/clk/mediatek/common -I$m/mcupm/include -I$PWD/drivers/gpu/mediatek/gpueb
+ccflags-y += -I$m/trusted_mem/ssmr -I$m/trusted_mem/ssheap -I$PWD/drivers/gpu/mediatek/gpueb/include
+ccflags-y += -DCONFIG_MTK_PROT_MEM_SSHEAP_V2=1
+ccflags-y += -DCMDQ_SECURE_MTEE_SUPPORT -DCMDQ_SECURE_SUPPORT -DCMDQ_SECURE_CPR_SUPPORT
 ccflags-y += -DMTK_ADAPTED=1 -DCONFIG_ARM_FFA_TRANSPORT=1 -DMTEE_DEVICES_SUPPORT -DTEE_DEVICES_SUPPORT
 ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_MTK_MMPROFILE_SUPPORT=1 -DCMDQ_DCACHE_INVAL
 obj-m := ${mods[*]/%/.o}
@@ -52,7 +55,8 @@ for key in MTK_GZ_KREE HAVE_MTK_ENABLE_GENIEZONE COMMON_CLK_MTK_FREQ_HOPPING_MCU
     grep -qx "CONFIG_$key=y" "$cfg"
     echo "ccflags-y += -DCONFIG_$key=1" >> "$out/Kbuild"
 done
-for key in MTK_TRUSTED_MEMORY_SUBSYSTEM MTK_GZ_MAIN MTK_GZ_TZ_SYSTEM MTK_ENABLE_GENIEZONE TRUSTONIC_TEE_SUPPORT MICROTRUST_TEE_SUPPORT \
+grep -A2 '^config MTK_PROT_MEM_SSHEAP_V2' "$m/trusted_mem/Kconfig" | grep -w 'default y'
+for key in MTK_PKVM_SMMU MTK_PKVM_TMEM DEVICE_MODULES_MTK_IOMMU MTK_TRUSTED_MEMORY_SUBSYSTEM MTK_GZ_MAIN MTK_GZ_TZ_SYSTEM MTK_ENABLE_GENIEZONE TRUSTONIC_TEE_SUPPORT MICROTRUST_TEE_SUPPORT \
     MTK_CMDQ_MBOX_EXT MMPROFILE MTK_MMDVFS MTK_IOMMU_MISC MTK_IOMMU_MISC_SECURE MTK_CAMERA_ISP_PDA_SUPPORT \
     DMABUF_HEAPS_MTK_MM DMABUF_HEAPS_DEBUG DEVICE_MODULES_DMABUF_HEAPS_SYSTEM MTK_APUSYS_SUPPORT MTK_WIDEVINE_DRM \
     MTK_USB_OFFLOAD MTK_AUDIO_IPI MTK_AUDIODSP_SUPPORT MTK_USB_BOOST VIDEO_MEDIATEK_VCU DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC \
