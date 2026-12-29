@@ -4,7 +4,7 @@
 set -euo pipefail
 kernel=$(realpath "$1")
 legacy=$(realpath "$2")
-test "$(git -C "$legacy" rev-parse HEAD)" = 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+test "$(git -C "$legacy" rev-parse FETCH_HEAD)" = 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 m=$PWD/drivers/misc/mediatek
@@ -13,7 +13,7 @@ drm=$PWD/drivers/gpu/drm/mediatek/mediatek_v2
 perf=$m/performance
 fps=$perf/fpsgo_v3
 cfg=arch/arm64/configs/mgk_64_k612_defconfig
-git -C "$legacy" checkout -q HEAD -- drivers/input/fingerprint/xiaomi_fp \
+git -C "$legacy" checkout -q FETCH_HEAD -- drivers/input/fingerprint/xiaomi_fp \
     drivers/misc/mediatek/{swpm/modules/debug/v6878,lpm/modules/debug/mt6878,lpm/modules/include/mt6878}
 cam="$out/donor"
 git init -q "$cam"
