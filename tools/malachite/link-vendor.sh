@@ -73,6 +73,10 @@ git -C "$legacy" fetch -q --depth=1 --filter=blob:none origin "$rev"
 git -C "$legacy" checkout -q "$rev" -- drivers/regulator/et5904.c include/linux/hardware_info.h \
     drivers/misc/mediatek/{aw_haptic,si_haptic,simtray,nfc/nxp-i2c,nfc/p73-spi,pbm}
 lm="$legacy/drivers/misc/mediatek"
+# Match the speaker IDs and I2S routes used by the MT6878 machine driver.
+git -C "$legacy" checkout -q "$rev" -- sound/soc/mediatek/common/mtk-sp-spk-amp.{h,c}
+cp "$legacy"/sound/soc/mediatek/common/mtk-sp-spk-amp.{c,h} "$out/clients/common/"
+sed -i '/^static int mtk_spk_i2c_probe(/ {N;s/client,.*id)/client)/;};s/i2c_probe(client, id)/i2c_probe(client, i2c_client_get_device_id(client))/' "$out/clients/common/mtk-sp-spk-amp.c"
 cp "$legacy/drivers/regulator/et5904.c" "$out/"
 cp "$lm/simtray/simtray.c" "$out/"
 cp -r "$lm"/{aw_haptic,si_haptic,nfc,pbm} "$out/"
