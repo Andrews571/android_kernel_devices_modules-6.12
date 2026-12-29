@@ -46,6 +46,8 @@ EOF
         test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
         echo "$(basename "$ko") depends on $(modinfo -F depends "$ko")"
     done
+    awk '$3 ~ /\/vcp_status$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/vcp-status.symvers"
+    grep -w vcp_set_fp "$MALACHITE_EXPORTS/vcp-status.symvers"
     python3 tools/malachite/drm/audit.py collect "$out"
 fi
 cd "$out"

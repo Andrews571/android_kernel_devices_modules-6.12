@@ -99,3 +99,7 @@ awk '$3 ~ /\/(tcpc_class|pmic_lbat_service)$/ {print}' "$out/Module.symvers" > "
 python3 tools/malachite/drm/audit.py collect "$out"
 awk '$3 ~ /\/(xhci-mtk-hcd-v2|mtu3)$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/usb-host.symvers"
 test -s "$MALACHITE_EXPORTS/usb-host.symvers"
+awk '$3 ~ /\/spi-mt65xx$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/spi.symvers"
+for sym in mt_spi_disable_master_clk mt_spi_enable_master_clk; do
+    grep -w "$sym" "$MALACHITE_EXPORTS/spi.symvers"
+done

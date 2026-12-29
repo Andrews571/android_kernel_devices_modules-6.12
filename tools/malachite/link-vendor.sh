@@ -254,7 +254,7 @@ for key in MTK_PEAK_POWER_BUDGET MTK_FLASHLIGHT MTK_VIDEO_LM3644 MTK_PBM MTK_ADS
     grep -qx "CONFIG_$key=m" arch/arm64/configs/mgk_64_k612_defconfig
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
-providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,xm-tcpc,thermal,modem,cpufreq,peripherals,blocktag,xm-auth}.symvers)
+providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,xm-tcpc,thermal,modem,cpufreq,peripherals,blocktag,xm-auth,spi,vcp-status}.symvers)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
 for mod in "${mods[@]}"; do
     ko="$out/$mod.ko"
@@ -265,7 +265,7 @@ done
 for pair in camera_af_media:mtk_composite_v4l2_2 mtk-composite:mtk_composite_v4l2_1; do
     strings "$out/${pair%:*}.ko" | grep -Fx "mediatek,${pair#*:}"
 done
-for pair in mtk_perf_common:blocktag mtk_usb_f_rndis:mtk_u_ether mtk_u_ether:rps_perf c2k_usb:ccci_md_all c2k_usb_f_via_atc:c2k_usb c2k_usb_f_via_ets:c2k_usb c2k_usb_f_via_modem:c2k_usb \
+for pair in p73:spi_mt65xx vcp:vcp_status mtk_perf_common:blocktag mtk_usb_f_rndis:mtk_u_ether mtk_u_ether:rps_perf c2k_usb:ccci_md_all c2k_usb_f_via_atc:c2k_usb c2k_usb_f_via_ets:c2k_usb c2k_usb_f_via_modem:c2k_usb \
     gz_ipc_mod:gz_trusty_mod gz_irq_mod:gz_trusty_mod gz_log_mod:gz_trusty_mod \
     gz_virtio_mod:gz_trusty_mod gz_tz_system:gz_ipc_mod mtk-ssc-dbg-v2:mtk_ssc; do
     modinfo -F depends "$out/${pair%:*}.ko" | tr ',' '\n' | tr '-' '_' | grep -Fx "${pair#*:}"
