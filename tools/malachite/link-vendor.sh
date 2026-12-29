@@ -276,3 +276,4 @@ pda=drivers/misc/mediatek/cameraisp/pda/isp_7sp
 fh=drivers/clk/mediatek/clk-fhctl-gpueb.c
 git -C "$legacy" checkout -q "$rev" -- "$fh" "$pda"/{pda_mt6878.c,camera_pda.h}
 bash tools/malachite/link-media.sh "$kernel" "$legacy/$pda" "$legacy/$fh"
+bash tools/malachite/link-isp.sh "$kernel" "$legacy"

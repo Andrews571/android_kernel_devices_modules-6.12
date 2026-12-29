@@ -107,3 +107,4 @@ for mod in "${mods[@]}"; do
     echo "$mod.ko depends on $(modinfo -F depends "$ko")"
 done
 python3 tools/malachite/drm/audit.py collect "$out"
+cp "$out/Module.symvers" "$MALACHITE_EXPORTS/media.symvers"
