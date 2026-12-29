@@ -6,6 +6,7 @@ on:
       - .github/workflows/malachite-radio.yml
       - tools/malachite/link-radio.sh
       - tools/malachite/radio-port.py
+      - 'tools/malachite/board-compat/**'
 permissions:
   actions: read
   contents: read
