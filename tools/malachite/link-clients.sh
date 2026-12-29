@@ -117,6 +117,9 @@ for name in sources:
         s = s.replace('VCP_IOMMU_VDEC_512MB1','VCP_IOMMU_VDEC').replace('VCP_IOMMU_VENC_512MB2','VCP_IOMMU_VENC')
         s = s.replace('is_vcp_ready(VCP_A_ID)', 'is_vcp_ready_ex('+('VENC' if 'venc' in name else 'VDEC')+'_FEATURE_ID)')
         s = re.sub(r'\b(vcp_(?:get_io_device|get_reserve_mem_(?:virt|phys|size)|A_register_notify|A_unregister_notify|register_feature|deregister_feature))\(',r'\1_ex(',s)
+        s = s.replace('vcp_A_register_notify_ex(&dev->vcp_notify)', 'vcp_A_register_notify_ex('+('VENC' if 'venc' in name else 'VDEC')+'_FEATURE_ID, &dev->vcp_notify)')
+        if name.endswith('mtk_vcodec_enc.c'):
+            s = re.sub(r'virt_addr_valid\(((?:rResult\.)?(?:frm|bs)_va)\)', r'virt_addr_valid((void *)\1)', s)
         if 'vzalloc(' in s or 'vfree(' in s:
             s = re.sub(r'(?m)^#include ', '#include <linux/vmalloc.h>\n#include ',s,count=1)
     p.write_text(s,encoding='latin1')
@@ -194,7 +197,18 @@ for key in MTK_TINYSYS_VCP_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_TINYSYS_SSPM_SUPP
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
 providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,xm-auth,cpufreq,blocktag}.symvers)
-make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules || {
+    # Report imports absent from ACK, earlier modules and this batch.
+    (
+        cd "$out"
+        llvm-nm -u ${mods[@]/%/.o} | awk '$1=="U" {print $2}' | sort -u > imports
+        { awk '{print $2}' "$kernel/Module.symvers" "${providers[@]}"
+          llvm-nm ${mods[@]/%/.o} | awk 'NF == 3 {print $3}'
+        } | sort -u > definitions
+        comm -23 imports definitions | sed 's/^/Unresolved import: /'
+    )
+    exit 1
+}
 for mod in "${mods[@]}"; do
     ko="$out/$mod.ko"
     llvm-readelf -h "$ko" | grep AArch64
