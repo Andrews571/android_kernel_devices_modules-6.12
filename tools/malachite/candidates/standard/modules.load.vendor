@@ -1,8 +1,15 @@
 haptic.ko
 si_haptic.ko
 spmi-mtk-mpu.ko
+gpueb.ko
+mcupm.ko
+fhctl.ko
 clk-dbg-mt6878.ko
 mtk-vmm-notifier.ko
+gz_trusty_mod.ko
+gz_ipc_mod.ko
+gz_tz_system.ko
+cmdq-sec-drv.ko
 ccci_util_lib.ko
 ccci_auxadc.ko
 rps_perf.ko
@@ -23,7 +30,6 @@ mtk_low_battery_throttling.ko
 mtk_bp_thl.ko
 mtk_md_power_throttling.ko
 mtk_cpu_power_throttling.ko
-gpueb.ko
 mtk_gpu_hal.ko
 mtk_gpufreq_wrapper.ko
 mtk_gpu_power_throttling.ko
@@ -40,6 +46,7 @@ nvmem-mt635x-efuse.ko
 audio_ipi.ko
 scp.ko
 mtk-scp-audiocommon.ko
+usb_offload.ko
 snd-soc-audiodsp-common.ko
 mtk-sp-spk-amp.ko
 mtk-btcvsd.ko
@@ -64,7 +71,9 @@ connadp.ko
 wifi_cooling.ko
 cpudvfs.ko
 vcp.ko
-mtk_jpeg.ko
+iommu_gz.ko
+tmem_ffa.ko
+mtk_sec_heap.ko
 cpufreq_sugov_ext.ko
 cpuqos_v3.ko
 ccidvfs.ko
@@ -72,9 +81,10 @@ mtk_ioctl_powerhal.ko
 powerhal_cpu_ctrl.ko
 scheduler.ko
 mtk-vcodec-common.ko
+mtk-vcu.ko
+mtk_jpeg.ko
 mtk-vow.ko
 mtk-scp-vow.ko
-mcupm.ko
 mtk_cm_ipi.ko
 mtk_cm_mgr.ko
 mtk_cm_mgr_mt6878.ko
@@ -95,11 +105,9 @@ sensorhub.ko
 mtk-composite.ko
 flashlight.ko
 lm3644.ko
-gz_trusty_mod.ko
-gz_ipc_mod.ko
 gz_irq_mod.ko
 gz_virtio_mod.ko
-gz_tz_system.ko
+gz_main_mod.ko
 gz_log_mod.ko
 camera_af_media.ko
 main_vcm.ko
@@ -107,6 +115,9 @@ main2_vcm.ko
 main3_vcm.ko
 main4_vcm.ko
 sub_vcm.ko
+pda_drv_mt6878.ko
+mtk_heap_debug.ko
+sapu.ko
 atf_logger.ko
 mtk_core_ctl.ko
 mtk-dvfsrc-start.ko
@@ -118,6 +129,7 @@ mtk_u_ether.ko
 mtk_usb_f_rndis.ko
 clk-disable-unused.ko
 mtk-pm-domain-disable-unused.ko
+widevine_driver.ko
 task_turbo.ko
 mtk_perf_common.ko
 mtk_perf_ioctl_magt.ko

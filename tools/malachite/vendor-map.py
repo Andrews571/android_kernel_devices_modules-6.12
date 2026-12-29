@@ -131,6 +131,18 @@ def report(rows, base=HERE):
 # Direct module imports reported by modinfo in the strict 6.12 vendor job.
 # Keep separate from the 6.1 graph used only for ranking missing names.
 VENDOR_CLIENTS = {
+    "cmdq_sec_drv": ["gz_tz_system", "mmprofile", "mtk_cmdq_drv_ext"],
+    "fhctl": ["clk_common", "gpueb", "mcupm", "mtk_tinysys_ipi"],
+    "gz_main_mod": ["ffa_v11", "gz_ipc_mod", "gz_trusty_mod", "gz_tz_system", "mtk_sec_heap"],
+    "iommu_gz": ["gz_tz_system"],
+    "mtk_heap_debug": ["mtk_sec_heap", "system_heap"],
+    "mtk_sec_heap": ["iommu_gz", "system_heap", "tmem_ffa"],
+    "mtk_vcu": ["cmdq_sec_drv", "iommu_gz", "mtk_cmdq_drv_ext", "mtk_sec_heap", "mtk_vcodec_common", "vcp_status"],
+    "pda_drv_mt6878": ["mtk_mmdvfs_v3"],
+    "sapu": ["gz_trusty_mod", "gz_tz_system", "mtk_sec_heap"],
+    "tmem_ffa": ["ffa_v11", "gz_tz_system", "iommu_gz", "mcDrvModule_ffa"],
+    "usb_offload": ["adsp", "audio_ipi", "clk_common", "mtu3", "xhci_mtk_hcd_v2"],
+    "widevine_driver": ["mtk_sec_heap"],
     "atf_logger": [],
     "audio_ipi": ["adsp"],
     "c2k_usb": ["ccci_md_all"],
@@ -239,6 +251,41 @@ def verify_clients(vendor, ramdisk):
         raise ValueError(f"missing vendor clients {sorted(absent)}")
 
 
+def test_client_order(base=HERE):
+    """Reject missing clients, duplicates and provider order regressions."""
+    for profile in ("standard", "ISE"):
+        root = base / "candidates" / profile
+        vendor, early = ([key(n) for n in read_list(root / ("modules.load." + part))]
+                         for part in ("vendor", "vendor_ramdisk"))
+        verify_clients(vendor, early)
+        tests = 0
+
+        def reject(late, boot):
+            nonlocal tests
+            try:
+                verify_clients(late, boot)
+            except ValueError:
+                tests += 1
+                return
+            raise AssertionError(f"{profile}: accepted invalid module order")
+
+        for name, deps in VENDOR_CLIENTS.items():
+            reject([n for n in vendor if n != name], early)
+            reject(vendor + [name], early)
+            for dep in deps:
+                if dep in early:
+                    reject(vendor, [n for n in early if n != dep])
+                else:
+                    broken = vendor.copy()
+                    broken.remove(dep)
+                    broken.insert(broken.index(name) + 1, dep)
+                    reject(broken, early)
+        for name in ("adsp", "et5904"):
+            reject(vendor, early + [name])
+            reject(vendor, [n for n in early if n != name])
+        print(profile, "invalid load orders rejected", tests)
+
+
 def matrix(rows, base=HERE):
     """Generate a deterministic reference-to-candidate table, never a load list."""
     flat, ranking = report(rows, base)
@@ -283,6 +330,8 @@ if __name__ == "__main__":
     elif sys.argv[1] == "report":
         report(json.loads((HERE / "vendor-reference.json").read_text()))
     elif sys.argv[1] in ("matrix", "check"):
+        if sys.argv[1] == "check":
+            test_client_order()
         contents = matrix(json.loads((HERE / "vendor-reference.json").read_text()))
         table = HERE / "candidates" / "vendor.csv"
         if sys.argv[1] == "matrix":

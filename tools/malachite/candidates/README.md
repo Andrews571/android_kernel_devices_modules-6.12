@@ -1,12 +1,12 @@
 # Malachite 6.12 module candidates
 
-These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52421978065) for revision 513077a9ae326489b5ac64fbd2eeb096e2ecaeb6. Use them for comparison only. They are incomplete and must not replace production lists.
+These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52519616237) for revision fea7b87e6bdc0da83c18da91cbf2ef5c8f21bdd8. Use them for comparison only. They are incomplete and must not replace production lists.
 
 | Context | Standard | ISE |
 | --- | ---: | ---: |
 | vendor_ramdisk | [188](standard/modules.load.vendor_ramdisk) | [190](ISE/modules.load.vendor_ramdisk) |
 | recovery | [190](standard/modules.load.recovery) | [192](ISE/modules.load.recovery) |
-| vendor | [128](standard/modules.load.vendor) | [128](ISE/modules.load.vendor) |
+| vendor | [140](standard/modules.load.vendor) | [140](ISE/modules.load.vendor) |
 
 The union covers every compiled generic module except the intentionally excluded mtk_battery_manager. Each profile has a separate boot and recovery sequence. The vendor sequence assumes normal boot providers are already present. Both profiles share the [system list](../modules.load.system.6.12) from the independent full ACK build. Do not combine ISE and standard storage modules or substitute the separate Xiaomi power variant.
 
@@ -16,16 +16,16 @@ A [tabela de 208 entradas](vendor.csv) cruza o [inventário de referência](../v
 
 | Destino nos dois perfis | Nomes |
 | --- | ---: |
-| vendor_dlkm | 127 |
+| vendor_dlkm | 138 |
 | Ramdisk de inicialização | 3 |
 | system_dlkm, com revisão de propriedade do Bluetooth | 1 |
-| Sem correspondência por nome | 77 |
+| Sem correspondência por nome | 66 |
 
-A comparação bruta indica 78 nomes ausentes do conjunto de drivers do dispositivo. Ela inclui bluetooth.ko, que aparece na lista separada do sistema. Não adicione outra cópia sem avaliar o proprietário e as versões dos símbolos. A correspondência de nomes não comprova funcionamento.
+A comparação bruta indica 67 nomes ausentes do conjunto de drivers do dispositivo. Ela inclui bluetooth.ko, que aparece na lista separada do sistema. Não adicione outra cópia sem avaliar o proprietário e as versões dos símbolos. A correspondência de nomes não comprova funcionamento.
 
-Dos 77 nomes restantes, 21 têm uma declaração literal em BUILD.bazel. Em 9 desses 21 casos, todas as dependências diretas da referência têm correspondência por nome. Os demais podem exigir outras fontes, nomes gerados ou mudanças de arquitetura. O arquivo flashlights-led191.ko declara 6.1.167, enquanto os outros 207 declaram 6.1.115. Não reutilize esses binários no 6.12.
+Dos 66 nomes restantes, 10 têm uma declaração literal em BUILD.bazel. Em 5 desses 10 casos, todas as dependências diretas da referência têm correspondência por nome. Os demais podem exigir outras fontes, nomes gerados ou mudanças de arquitetura. O arquivo flashlights-led191.ko declara 6.1.167, enquanto os outros 207 declaram 6.1.115. Não reutilize esses binários no 6.12.
 
-A coluna de dependentes conta quantas outras pendências alcançam o módulo pelo grafo de referência. Cada dependente entra apenas uma vez. Os dados orientam a investigação e não substituem a verificação de símbolos do novo kernel. No teste 6.12, cpufreq_sugov_ext declarou thermal_interface como único módulo provedor e cpuqos_v3 não declarou módulos provedores. A referência 6.1 ainda liga metis a scheduler. No 6.12, scheduler importa símbolos de cpufreq_sugov_ext, thermal_interface, cpuqos_v3 e powerhal_cpu_ctrl. O PowerHAL precisa de ccidvfs e mtk_ioctl_powerhal. Por isso a lista tem 128 entradas para 127 nomes da referência. O provedor adicional é ccidvfs. A política de frequência e o comportamento em execução continuam sem validação. O ADSP e o ET5904 entram no ramdisk de boot. A recuperação usa ET5904 e simtray. A câmera ainda depende de mtk_ccu e mtk_ccu_mssv.
+A coluna de dependentes conta quantas outras pendências alcançam o módulo pelo grafo de referência. Cada dependente entra apenas uma vez. Os dados orientam a investigação e não substituem a verificação de símbolos do novo kernel. No teste 6.12, cpufreq_sugov_ext declarou thermal_interface como único módulo provedor e cpuqos_v3 não declarou módulos provedores. A referência 6.1 ainda liga metis a scheduler. No 6.12, scheduler importa símbolos de cpufreq_sugov_ext, thermal_interface, cpuqos_v3 e powerhal_cpu_ctrl. O PowerHAL precisa de ccidvfs e mtk_ioctl_powerhal. Por isso a lista tem 140 entradas para 138 nomes da referência. Os dois provedores adicionais são ccidvfs e iommu_gz. A política de frequência e o comportamento em execução continuam sem validação. O ADSP e o ET5904 entram no ramdisk de boot. A recuperação usa ET5904 e simtray. A câmera ainda depende de mtk_ccu e mtk_ccu_mssv.
 
 Para conferir a tabela no Windows, use o PowerShell na raiz do repositório.
 
@@ -33,15 +33,17 @@ Para conferir a tabela no Windows, use o PowerShell na raiz do repositório.
 py -3 tools/malachite/vendor-map.py check
 ```
 
-O comando também verifica a presença de 83 módulos do lote vendor e a ordem de 126 dependências diretas do 6.12 nos dois perfis. Ele lê apenas arquivos locais e não exige telefone, ADB ou root.
+O comando também verifica a presença de 95 módulos do lote vendor e a ordem de 164 dependências diretas do 6.12 nos dois perfis. Ele lê apenas arquivos locais e não exige telefone, ADB ou root.
 
-## Onde procurar os 77 nomes pendentes
+O teste rejeitou 358 alterações inválidas em cada perfil, incluindo módulos ausentes, duplicados e dependências fora de ordem. A memória protegida usa a sequência iommu_gz, tmem_ffa e mtk_sec_heap com ffa_v11 no ramdisk. O controlador de foco PDA usa a estrutura completa das regiões de interesse do MT6878. A ligação dos módulos não comprova o funcionamento da câmera, da memória protegida ou da reprodução com DRM no aparelho.
+
+## Onde procurar os 66 nomes pendentes
 
 O [mapa de fontes](fontes.csv) usa os arquivos de build desta árvore e das revisões fixadas de [device](https://github.com/mt6878-devs/android_kernel_device_modules/tree/034b70b1cbe1bb56f134bcb9d462daaec89aec7b) e [vendor](https://github.com/mt6878-devs/android_vendor_mediatek_kernel_modules/tree/ce0e09550e0952ede49a10b602aa0198f52d625f). Cada caminho indica a linha após o sinal #. Um alvo é uma declaração literal de saída ou uma regra obj-*. Uma menção pode ser apenas uma lista ou dependência. A busca não expande variáveis e não comprova suporte ao aparelho.
 
 | Próxima verificação | Nomes |
 | --- | ---: |
-| Conferir configuração, fontes e provedores do 6.12 | 25 |
+| Conferir configuração, fontes e provedores do 6.12 | 14 |
 | Revisar o port de código do MT6878 6.1 | 23 |
 | Encontrar a implementação citada em listas | 18 |
 | Investigar outros nomes, alvos gerados ou fontes externas | 9 |
@@ -57,7 +59,7 @@ O lote recompila fontes do MT6878 para o regulador ET5904, vibração, NFC, band
 | --- | ---: | ---: | ---: |
 | Vendor ramdisk | 32 | 12 | 20 |
 | Recovery | 30 | 12 | 18 |
-| Vendor | 78 | 0 | 78 |
+| Vendor | 67 | 0 | 67 |
 
 The 12 names are shared by the first two lists. The [test](../check_panels.py) validates five O16U routes including the virtual fallback, reciprocal DSI endpoints, reset GPIO 90, DVDD GPIO 184, and the VCI and VIO18 supply references. It checks both storage profiles and rejects 25 intentionally changed inputs. Device-tree support alone cannot identify the installed screen. No panel was powered on.
 
@@ -133,7 +135,7 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - sec
 - uarthub_drv
 
-### vendor (78)
+### vendor (67)
 
 - apu_top
 - apusys
@@ -144,14 +146,12 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - camera_eeprom_v4l2
 - ccd_rpmsg
 - cfg80211
-- cmdq_sec_drv
 - connfem
 - conninfra
 - cpumaxfreq
 - dw9781c
 - elliptic_ultrasound
 - et7480
-- fhctl
 - flashlights_led191
 - fmradio_drv_connac2x
 - fpsgo
@@ -159,7 +159,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - gps_drv_dl_v051
 - gps_pwr
 - gps_scp
-- gz_main_mod
 - hbt
 - imgsensor
 - imgsensor_glue
@@ -180,7 +179,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mtk_disp_sec
 - mtk_fpsgo
 - mtk_hcp
-- mtk_heap_debug
 - mtk_imgsys_cmdq
 - mtk_imgsys_isp7sp
 - mtk_imgsys_v4l2
@@ -188,16 +186,12 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - mtk_lpm_dbg_mt6878
 - mtk_mbraink
 - mtk_mmdvfs_v3_start
-- mtk_sec_heap
 - mtk_swpm_cpu_dbg_v6878
 - mtk_swpm_dbg_v6878
 - mtk_vcodec_dec_v1
 - mtk_vcodec_enc_v1
-- mtk_vcu
 - mtk_vmm_isp71_regulator
-- pda_drv_mt6878
 - perf_helper
-- sapu
 - sec
 - snd_soc_aw882xx
 - snd_soc_fs19xx
@@ -205,10 +199,7 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - snd_soc_sipa
 - snd_soc_sipa_tuning
 - t_base_tui
-- tmem_ffa
 - tms_device_modules
-- usb_offload
-- widevine_driver
 - wlan_drv_gen4m_6878
 - wmt_chrdev_wifi_connac2
 - xiaomi_spi_tee
