@@ -136,6 +136,8 @@ for name in sources:
     s = re.sub(r'(?:signed )?int ((?!exfsm_)\w+_remove\(struct (?:platform_device|i2c_client) \*\w+\))(\s*\{.*?\n\}|;)', remove, s, flags=re.S)
     s = re.sub(r'(int (?:aw882xx_i2c|fsm_i2c|et7480|sipa_i2c|nfc_device|guidev_dev|eeprom)_probe\(\s*struct i2c_client \*\w+),\s*const struct i2c_device_id \*id\)', r'\1)', s)
     s = s.replace('return fsm_i2c_probe(i2c, id);', 'return fsm_i2c_probe(i2c);')
+    if name.endswith('/camera_dpe.c'):
+        s = s.replace('\tint ret;\n#if IS_ENABLED(CONFIG_OF)\n\tstruct DPE_device *DPE_dev;', '#if IS_ENABLED(CONFIG_OF)\n\tstruct DPE_device *DPE_dev;')
     # dma_set_max_seg_size() is void on ACK. Remove only the legacy error paths.
     s = re.sub(r'ret = (dma_set_max_seg_size\(.*?;)\s*if \(ret\)\s+(?:aie_)?dev_info\([^\n]+;', r'\1', s)
     s = re.sub(r'ret = (dma_set_max_seg_size\(.*?;)\s*if \(ret\) \{\s*dev_dbg\([^\n]+;\s*goto EXIT;\s*\}', r'\1', s)
