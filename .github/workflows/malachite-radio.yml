@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/malachite-radio.yml
       - tools/malachite/link-radio.sh
+      - tools/malachite/link-aputop.sh
       - tools/malachite/radio-port.py
       - 'tools/malachite/board-compat/**'
 permissions:
@@ -65,3 +66,5 @@ jobs:
           cp /tmp/metadata/Module.symvers .
       - name: Compile pinned radio modules without installation
         run: bash tools/malachite/link-radio.sh /tmp/k --objects
+      - name: Compile MT6878 APU power and cooling objects
+        run: bash tools/malachite/link-aputop.sh /tmp/k
