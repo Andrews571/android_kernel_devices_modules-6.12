@@ -55,3 +55,6 @@ test "$(modinfo -F vermagic apu_top.ko | cut -d' ' -f1)" = "$(cat "$kernel/inclu
 strings apu_top.ko | grep -F 'mt6878,apu_top_3'
 echo "apu_top.ko depends on $(modinfo -F depends apu_top.ko)"
 python3 "$base/tools/malachite/drm/audit.py" collect "$PWD"
+cp Module.symvers "$MALACHITE_EXPORTS/aputop.symvers"
+cd "$base"
+bash tools/malachite/check-apusys.sh "$kernel" "$legacy"

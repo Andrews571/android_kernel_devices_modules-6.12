@@ -41,6 +41,7 @@ on:
       - tools/malachite/link-clients.sh
       - tools/malachite/link-radio.sh
       - tools/malachite/link-aputop.sh
+      - tools/malachite/check-apusys.sh
       - tools/malachite/radio-port.py
       - 'tools/malachite/board-compat/**'
       - 'drivers/misc/mediatek/cm_mgr/**'

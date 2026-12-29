@@ -1,16 +1,19 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0
-# Object preflight only. No loading or firmware execution.
+# Standalone object preflight or integrated module link. No loading or firmware execution.
 set -euo pipefail
 kernel=$(realpath "$1")
 base=$PWD
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-legacy="$out/donor"
+legacy=${2:-$out/donor}
+rev=034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+if [[ $# == 1 ]]; then
 git init -q "$legacy"
 git -C "$legacy" remote add origin https://github.com/mt6878-devs/android_kernel_device_modules.git
-rev=034b70b1cbe1bb56f134bcb9d462daaec89aec7b
 git -C "$legacy" fetch -q --depth=1 --filter=blob:none origin "$rev"
+fi
+test "$(git -C "$legacy" rev-parse FETCH_HEAD)" = "$rev"
 rv=drivers/misc/mediatek/apusys/apusys_rv/2.0/mt6878_plat.c
 git -C "$legacy" checkout -q "$rev" -- "$rv"
 m=$base/drivers/misc/mediatek
@@ -118,3 +121,12 @@ make -C "$kernel" M="$PWD" ARCH=arm64 LLVM=1 -j4 -k apusys.o
 llvm-nm -u apusys.o | awk '{print $NF}' | sort > "$out/imports"
 awk '{print $2}' "$kernel/Module.symvers" | sort > "$out/ack"
 comm -23 "$out/imports" "$out/ack"
+if [[ $# == 1 ]]; then exit 0; fi
+providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,clients,aputop,xm-auth,cpufreq,blocktag}.symvers)
+make -C "$kernel" M="$PWD" ARCH=arm64 LLVM=1 -j4 KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+llvm-readelf -h apusys.ko | grep AArch64
+test "$(modinfo -F vermagic apusys.ko | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+llvm-nm apusys.ko | grep -w 'mt6878_platdata'
+strings apusys.ko | grep -F 'mediatek,mt6878-apusys_rv'
+echo "apusys.ko depends on $(modinfo -F depends apusys.ko)"
+python3 "$base/tools/malachite/drm/audit.py" collect "$PWD"
