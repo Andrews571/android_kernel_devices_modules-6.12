@@ -50,6 +50,20 @@ objects() (
         for f in $pattern; do printf '%s.o ' "${f%.c}"; done
     done
 )
+snd=$PWD/sound/soc/mediatek
+mkdir "$out/clients"
+cp -r "drivers/misc/mediatek/adsp" "$out/clients/adsp"
+cp -r "drivers/misc/mediatek/mcupm/v2" "$out/clients/v2"
+cp -r "drivers/misc/mediatek/vcp/rv" "$out/clients/rv"
+cp -r "drivers/misc/mediatek/sensor/2.0/sensorhub" "$out/clients/sensorhub"
+cp -r "drivers/misc/mediatek/audio_ipi" "$out/clients/audio_ipi"
+cp -r "sound/soc/mediatek/audio_scp" "$out/clients/audio_scp"
+cp -r "sound/soc/mediatek/audio_dsp" "$out/clients/audio_dsp"
+cp -r "sound/soc/mediatek/common" "$out/clients/common"
+cp -r "sound/soc/mediatek/vow" "$out/clients/vow"
+cp -r "sound/soc/mediatek/ultrasound/ultra_scp" "$out/clients/ultra_scp"
+cp -r "sound/soc/codecs" "$out/clients/codecs"
+cp -r "drivers/media/platform/mtk-vcodec" "$out/clients/mtk-vcodec"
 # Build the Malachite variants in the disposable tree. Keep the 6.12 GPU ABI.
 legacy="$out/legacy"
 rev=034b70b1cbe1bb56f134bcb9d462daaec89aec7b
@@ -103,20 +117,6 @@ def kicker(root):
 if kicker(base) != kicker(m):
     raise ValueError('incompatible PPB clients')
 PY
-snd=$PWD/sound/soc/mediatek
-mkdir "$out/clients"
-cp -r "drivers/misc/mediatek/adsp" "$out/clients/adsp"
-cp -r "drivers/misc/mediatek/mcupm/v2" "$out/clients/v2"
-cp -r "drivers/misc/mediatek/vcp/rv" "$out/clients/rv"
-cp -r "drivers/misc/mediatek/sensor/2.0/sensorhub" "$out/clients/sensorhub"
-cp -r "drivers/misc/mediatek/audio_ipi" "$out/clients/audio_ipi"
-cp -r "sound/soc/mediatek/audio_scp" "$out/clients/audio_scp"
-cp -r "sound/soc/mediatek/audio_dsp" "$out/clients/audio_dsp"
-cp -r "sound/soc/mediatek/common" "$out/clients/common"
-cp -r "sound/soc/mediatek/vow" "$out/clients/vow"
-cp -r "sound/soc/mediatek/ultrasound/ultra_scp" "$out/clients/ultra_scp"
-cp -r "sound/soc/codecs" "$out/clients/codecs"
-cp -r "drivers/media/platform/mtk-vcodec" "$out/clients/mtk-vcodec"
 mods=(et5904 haptic si_haptic simtray nxp_i2c p73 mtk_peak_power_budget flashlight lm3644 adsp mcupm vcp sensorhub audio_ipi mtk-scp-audiocommon snd-soc-audiodsp-common mtk-soc-offload-common snd-soc-mtk-common mtk-sp-spk-amp mtk-scp-vow snd-soc-mtk-scp-ultra mt6369-accdet snd-soc-mt6369 mtk-vcodec-common mtk-swpm mtk-swpm-dbg-common-v1 mtk-lpm mtk-lpm-dbg-common-v2 mtk-lpm-plat-v1 mtk_perf_common cpudvfs ccidvfs powerhal_cpu_ctrl scheduler mtk_core_ctl touch_boost task_turbo mtk_jpeg mtk-vow mtk-scp-ultra mtk_cg_peak_power_throttling cpuqos_v3 cpufreq_sugov_ext mtk_u_ether mtk_usb_f_rndis trace_mmstat mtk-vmm-notifier mtk_perf_ioctl_magt mtk-btcvsd hf_manager camera_af_media mtk-composite main_vcm main2_vcm main3_vcm main4_vcm sub_vcm
       c2k_usb c2k_usb_f_via_atc c2k_usb_f_via_ets c2k_usb_f_via_modem gz_trusty_mod gz_ipc_mod gz_irq_mod gz_log_mod gz_virtio_mod gz_tz_system mtk-pmic-oc-debug mtk-ssc-dbg-v2 mtk_cpu_power_throttling mtk_gpu_power_throttling mtk_md_power_throttling thermal_trace md_cooling_all mtk_cm_ipi mtk_cm_mgr mtk_cm_mgr_mt6878 mtk-ssc mddp mtk_ioctl_touch_boost mtk_ioctl_powerhal mtk_perf_ioctl load_track uload_ind atf_logger)
 cat > "$out/Kbuild" <<EOF
