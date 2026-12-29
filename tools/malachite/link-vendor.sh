@@ -111,6 +111,16 @@ data = vcp.read_text()
 if data.count('DMA_BIT_MASK(64)') != 4:
     raise ValueError('review VCP DMA setup')
 vcp.write_text(data.replace('(unsigned int)DMA_BIT_MASK(64)', 'U32_MAX').replace('DMA_BIT_MASK(64)', 'U64_MAX'))
+for file in ('et5904.c', 'aw_haptic/aw_haptic.c', 'si_haptic/haptic.c'):
+    p = base / file
+    p.write_text(p.read_text().replace('GPIOF_DIR_IN', 'GPIOF_IN'))
+change('si_haptic/haptic.c', r'strlcpy\(', 'strscpy(')
+change('si_haptic/haptic.c', r'strtobool\(', 'kstrtobool(')
+# MAP_SHARED already contributes VM_SHARED and VM_MAYSHARE below.
+change('si_haptic/haptic_misc.c', r' \|\n\t\tcalc_vm_flag_bits\(filp, MAP_SHARED\)', '')
+change('nfc/nxp-i2c/i2c_drv.c', r'\t\.llseek = no_llseek,\n', '')
+change('nfc/p73-spi/p73.c', r'spi->chip_select, spi->master->bus_num', 'spi_get_chipselect(spi, 0), spi->controller->bus_num')
+change('pbm/mtk_peak_power_budget_trace.h', r'#define TRACE_INCLUDE_PATH ../../drivers/misc/mediatek/pbm', '#define TRACE_INCLUDE_PATH .')
 def kicker(root):
     data = (root / 'pbm/mtk_peak_power_budget.h').read_text()
     return re.sub(r'\s+', '', re.search(r'enum ppb_kicker\s*\{[^}]+\}', data)[0])
@@ -176,7 +186,11 @@ mt6369-accdet-y := clients/codecs/mt6369-accdet.o
 snd-soc-mt6369-y := clients/codecs/mt6369.o
 mtk-vcodec-common-y := clients/mtk-vcodec/mtk_vcodec_util.o clients/mtk-vcodec/mtk_vcodec_intr.o clients/mtk-vcodec/mtk_vcodec_fence.o
 ccflags-y += -I$legacy/include -I$out/aw_haptic -I$out/si_haptic -I$m/flashlight -I$m/flashlight/v4l2
-CFLAGS_mtk_peak_power_budget.o += -I$out/pbm
+CFLAGS_mtk_peak_power_budget.o += -include linux/platform_device.h
+CFLAGS_aw_haptic.o += -include linux/pinctrl/consumer.h
+CFLAGS_aw8697.o += -include linux/vmalloc.h
+CFLAGS_p73.o += -include linux/pinctrl/consumer.h
+LINUXINCLUDE := -I$out/pbm \$(LINUXINCLUDE)
 haptic-y := aw_haptic/aw_haptic.o aw_haptic/ringbuffer.o aw_haptic/aw8697.o aw_haptic/aw86927.o
 si_haptic-y := si_haptic/haptic.o si_haptic/sih688x_func_config.o si_haptic/haptic_mid.o si_haptic/sih688x.o si_haptic/sih688x_reg.o si_haptic/haptic_misc.o si_haptic/haptic_regmap.o si_haptic/ringbuffer.o
 nxp_i2c-y := nfc/nxp-i2c/common.o nfc/nxp-i2c/common_ese.o nfc/nxp-i2c/i2c_drv.o
