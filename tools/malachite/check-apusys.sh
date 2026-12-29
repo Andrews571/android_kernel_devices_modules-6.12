@@ -98,6 +98,10 @@ files=(
     apusys_rv/2.0/mt6878_plat.c
 )
 cat > Kbuild <<EOF
+LINUXINCLUDE := -I$base/include -I$base/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -I$base/drivers/iommu/arm/arm-smmu-v3 -I$kernel/drivers/iommu -I$m/smi -I$base/include/soc/mediatek
+ccflags-y += -I$m/scp/include -I$m/scp/rv -I$kernel -I$base/sound/soc/mediatek/common
+ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_DEVICE_MODULES_MTK_IOMMU_MODULE=1 -DCONFIG_DEVICE_MODULES_ARM_SMMU_V3_MODULE=1
 obj-m := apusys.o
 apusys-y := ${files[*]/%.c/.o}
 ccflags-y += -DMT6878_APUSYS_RV_PLAT_DATA -DLOGGER_V1_PLAT_DATA -DLOGGER_V2_PLAT_DATA
@@ -109,7 +113,7 @@ EOF
 for dir in include debug midware/3.0 midware/3.0/plat midware/3.0/plat/ap midware/3.0/plat/ap/sample midware/3.0/plat/cmd_history midware/3.0/plat/dvfs_policy midware/3.0/plat/ext midware/3.0/plat/power_budget midware/3.0/plat/rv midware/3.0/plat/sanity apu_mem apu_mem/reviser/2.0/common apu_mem/reviser/2.0/platform apu_mem/reviser/2.0/platform/v_1_0 apu_mem/reviser/2.0/platform/v_rv apu_mem/apummu/common apu_mem/apummu/platform edma mnoc/1.5/common mnoc/1.5/platform mnoc/1.5/platform/v1_50 mnoc/1.5/platform/v1_51 mnoc/1.5/platform/v1_52 mnoc/1.5/utilities mnoc/1.5/interface debug/1.0/common debug/1.0/platform debug/1.0/interface power/2.5/inc power/3.0/inc power/3.0/inc/platform pbm mdla devapc aiste vpu/4.5 apusys_rv apusys_rv/4.0 apusys_ce apusys_ce/1.0 apusys_ce/2.0 ipi sw_logger hw_logger hw_logger/1.0 hw_logger/2.0 mvpu/common mvpu/platform/v2 mvpu/platform/v2/2.0 mvpu/platform/v2/2.5 mvpu/platform/v3 mvpu/platform/v3/3.0 aps hds hds/platform hds/platform/1.0 util; do
     echo "ccflags-y += -I$PWD/$dir" >> Kbuild
 done
-sed -nE 's/^(CONFIG_MTK_(APUSYS_[A-Z_]+|QOS_FRAMEWORK|AEE_FEATURE|AEE_AED|SLBC|PEAK_POWER_BUDGET|PBM|IOMMU_MISC_DBG|TINYSYS_SCMI))=m$/ccflags-y += -D\1_MODULE=1/p;s/^(CONFIG_MTK_APUSYS_[A-Z_]+)=y$/ccflags-y += -D\1=1/p' "$base/arch/arm64/configs/mgk_64_k612_defconfig" >> Kbuild
+sed -nE 's/^(CONFIG_MTK_(APUSYS_[A-Z_]+|QOS_FRAMEWORK|AEE_FEATURE|AEE_AED|AEE_IPANIC|TINYSYS_SCP_SUPPORT|SLBC|PEAK_POWER_BUDGET|PBM|IOMMU_MISC_DBG|TINYSYS_SCMI))=m$/ccflags-y += -D\1_MODULE=1/p;s/^(CONFIG_MTK_APUSYS_[A-Z_]+)=y$/ccflags-y += -D\1=1/p' "$base/arch/arm64/configs/mgk_64_k612_defconfig" >> Kbuild
 make -C "$kernel" M="$PWD" ARCH=arm64 LLVM=1 -j4 -k apusys.o
 llvm-nm -u apusys.o | awk '{print $NF}' | sort > "$out/imports"
 awk '{print $2}' "$kernel/Module.symvers" | sort > "$out/ack"
