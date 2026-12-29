@@ -20,7 +20,13 @@ git init -q "$cam"
 git -C "$cam" remote add origin https://github.com/mt6878-devs/android_vendor_mediatek_kernel_modules.git
 rev=ce0e09550e0952ede49a10b602aa0198f52d625f
 git -C "$cam" fetch -q --depth=1 --filter=blob:none origin "$rev"
-git -C "$cam" checkout -q "$rev" -- mtkcam/sched/{c2ps,c2ps_ioctl} hbt_driver
+git -C "$cam" checkout -q "$rev" -- mtkcam/sched/{c2ps,c2ps_ioctl} hbt_driver \
+    connectivity/{connfem,gps/gps_pwr,gps/gps_scp}
+cp -r "$cam"/connectivity/{connfem,gps/gps_pwr,gps/gps_scp} "$out/"
+grep -qx CONFIG_MTK_GPS_SUPPORT=y "$cfg"
+sed -i 's/class_create(THIS_MODULE, /class_create(/g' "$out"/{gps_pwr/gpspwr,gps_scp/gps2scp,connfem/connfem_module}.c
+sed -i -e '/^static int connfem_plat_remove(.*)$/,/^}/ {s/return -EOPNOTSUPP;/return;/;s/return 0;/return;/;}' \
+    -e 's/^static int connfem_plat_remove(/static void connfem_plat_remove(/' "$out/connfem/connfem_module.c"
 cp -r "$cam"/mtkcam/sched/{c2ps,c2ps_ioctl} "$cam/hbt_driver" "$out/"
 lm=$legacy/drivers/misc/mediatek
 cp -r "$lm"/{swpm/modules/debug/v6878,lpm/modules/debug/mt6878} "$legacy"/drivers/input/fingerprint/xiaomi_fp "$out/"
@@ -29,9 +35,35 @@ mkdir "$out/disp"
 cp "$drm/mtk_disp_sec.c" "$out/disp/"
 sed -i -e 's/class_create(THIS_MODULE, FP_CLASS_NAME)/class_create(FP_CLASS_NAME)/' \
     -e 's@../../../gpu/drm/mediatek/mediatek_v2/mtk_disp_notify.h@mtk_disp_notify.h@' "$out/xiaomi_fp/fp_driver.c"
-mods=(mtk_hcp mtk_imgsys_cmdq mtk_imgsys_v4l2 mtk_imgsys_isp7sp mtk-ipesys-me mtk_disp_sec iommu_test sec mtk-mmdvfs-v3-start mtk_fpsgo frs mtk-swpm-dbg-v6878 mtk-swpm-cpu-dbg-v6878 mtk-lpm-dbg-mt6878 xiaomi_spi_tee mtk_c2ps c2ps_perf_ioctl hbt)
+# Platform remove callbacks cannot fail. The DMA setter now returns void.
+sed -i -E '/^(static )?int mtk_.*_remove\(struct platform_device/,/^}/ {
+    s/int (mtk_.*_remove\()/void \1/
+    s/return 0;/return;/
+}
+/ret = dma_set_max_seg_size/ {
+    s/ret = //
+    n
+    N
+    /Failed to set DMA segment size/d
+}' "$out"/{mtk-hcp/mtk-hcp,imgsys/mtk_imgsys-cmdq,imgsys/mtk_imgsys-v4l2,mtk-ipesys-me/mtk-ipesys-me}.c
+sed -i 's/v4l2_subdev_get_try_format(sd, state,/v4l2_subdev_state_get_format(state,/g;s/v4l2_subdev_get_try_crop(sd, state,/v4l2_subdev_state_get_crop(state,/g;s/min_buffers_needed/min_queued_buffers/g' "$out/imgsys/mtk_imgsys-v4l2.c"
+sed -i 's/__assign_str(buf, buf)/__assign_str(buf)/g' "$out/c2ps/common/include/c2ps_trace_event.h"
+sed -i 's/<swpm_module_ext.h>/<swpm_module_psp.h>/' "$out/mt6878/lpm_sys_res_plat.c"
+# Keep position locking separate from the kernel's opaque struct fd.
+sed -i -e 's/my_fdget_pos(unsigned int fd)/my_fdget_pos(unsigned int fd, bool *locked)/' \
+    -e 's/my_fdput_pos(struct fd fd)/my_fdput_pos(struct fd fd, bool locked)/' \
+    -e 's/f.flags |= FDPUT_POS_UNLOCK;/*locked = true;/' -e 's/fd.flags \& FDPUT_POS_UNLOCK/locked/' \
+    -e 's/my_fdget_pos(args.fd)/my_fdget_pos(args.fd, \&locked)/' -e 's/my_fdput_pos(f)/my_fdput_pos(f, locked)/' \
+    -e '/^hbt_compat_getdents64(/,/^}/s/struct fd f;/struct fd f; bool locked = false;/' \
+    -e '/^static long hbt_compat_lseek(/,/^}/s/struct fd f;/struct fd f; bool locked = false;/' \
+    -e 's/f\.file/fd_file(f)/g;s/fd\.file/fd_file(fd)/g' "$out/hbt_driver/src/hbt.c"
+mods=(mtk_hcp mtk_imgsys_cmdq mtk_imgsys_v4l2 mtk_imgsys_isp7sp mtk-ipesys-me mtk_disp_sec iommu_test sec mtk-mmdvfs-v3-start mtk_fpsgo frs mtk-swpm-dbg-v6878 mtk-swpm-cpu-dbg-v6878 mtk-lpm-dbg-mt6878 xiaomi_spi_tee mtk_c2ps c2ps_perf_ioctl hbt connfem gps_pwr gps_scp)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -include linux/cdev.h -include linux/of_platform.h -include linux/vmalloc.h -include linux/pinctrl/consumer.h
+ccflags-y += -I$drm/../dpc -I$drm/mi_disp -I$m/sspm -I$m/mmqos -I$m/mminfra -I$kernel/drivers/gpu/drm -I$kernel/drivers/gpu/drm/display
+ccflags-y += -DMTK_SWPM_KERNEL_MODULE -DCONFIG_MTK_TINYSYS_SSPM_V3=1 -DCONFIG_MTK_OPP_CAP_INFO=1 -DCONFIG_NONLINEAR_FREQ_CTL=1
+ccflags-y += -DCONFIG_MTK_GPU_COMMON_DVFS_SUPPORT=1 -DCONFIG_MTK_SCHED_VIP_TASK=1 -DCONFIG_MTK_SCHED_FAST_LOAD_TRACKING=1 -DCONFIG_MTK_GEARLESS_SUPPORT=1
 ccflags-y += -I$m/include -I$m/include/mt-plat -I$PWD/include/soc/mediatek -I$PWD/include/linux/soc/mediatek -I$kernel/kernel
 ccflags-y += -I$isp/mtk-hcp -I$isp/mtk-ipesys-me -I$isp/imgsys -I$isp/imgsys/platforms -I$isp/imgsys/platforms/isp71 -I$kernel/include/media
 ccflags-y += -I$m/iommu -I$m/mtk-interconnect -I$m/slbc -I$m/smi -I$m/cmdq/mailbox -I$m/mmp -I$m/mmdvfs -I$m/vcp/include
@@ -44,6 +76,11 @@ ccflags-y += -I$m/lpm/inc -I$m/lpm/inc/lpm_trace_event -I$m/lpm/modules/include 
 ccflags-y += -I$out/mt6878 -I$lm/lpm/modules/include/mt6878 -I$out/c2ps/common/include -I$out/c2ps/monitor/include -I$out/c2ps/uclamp_regulator/include -I$out/hbt_driver/include
 ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DMTK_IOVA_SINK2KERNEL -DCONFIG_MAX_NR_CPUS=8 -DCONFIG_MTK_HBT -DCONFIG_FP_MTK_PLATFORM
 ccflags-y += -DCMDQ_SECURE_MTEE_SUPPORT -DCMDQ_SECURE_SUPPORT -DCMDQ_SECURE_CPR_SUPPORT -DCMDQ_DCACHE_INVAL -DCONFIG_MTK_MMPROFILE_SUPPORT=1
+ccflags-y += -I$out/connfem/include -I$m/connectivity/power_throttling -I$m/conn_scp/conap_scp
+ccflags-y += -DCONNFEM_TEST_ENABLED=0 -DCONNFEM_DBG=0
+connfem-y := connfem/connfem_module.o connfem/connfem_api.o connfem/connfem_container.o connfem/connfem_dt_parser.o connfem/connfem_epaelna.o connfem/connfem_subsys_bt.o connfem/connfem_subsys_wifi.o connfem/connfem_subsys_common.o connfem/connfem_cfg.o
+gps_pwr-y := gps_pwr/gpspwr.o
+gps_scp-y := gps_scp/gps2scp.o
 obj-m := ${mods[*]/%/.o}
 mtk_hcp-y := mtk-hcp/mtk-hcp.o mtk-hcp/mtk-hcp_isp71.o mtk-hcp/mtk-hcp_isp7s.o mtk-hcp/mtk-hcp_kernelfence.o mtk-hcp/mtk-hcp_isp7sp.o
 mtk_imgsys_cmdq-y := imgsys/mtk_imgsys-cmdq.o imgsys/mtk_imgsys-trace.o imgsys/platforms/isp71/mtk_imgsys-cmdq-plat.o imgsys/platforms/isp7s/mtk_imgsys-cmdq-plat.o imgsys/platforms/isp7sp/mtk_imgsys-cmdq-plat.o
@@ -64,7 +101,7 @@ mtk_c2ps-y := c2ps/c2ps_main.o c2ps/common/src/c2ps_common.o c2ps/common/src/c2p
 c2ps_perf_ioctl-y := c2ps_ioctl/c2ps_perf_ioctl.o
 hbt-y := hbt_driver/src/hbt.o
 EOF
-for key in VIDEO_MTK_ISP_HCP VIDEO_MTK_ISP_IPESYS VIDEO_MTK_ISP_IMGSYS VIDEO_MTK_ISP_IMGSYS_7SP VIDEO_MTK_ISP_IMGSYS_CMDQ \
+for key in DEVICE_MODULES_SPI_MT65XX MTK_TINYSYS_SSPM_SUPPORT MTK_QOS_FRAMEWORK MTK_SCHED_GROUP_AWARE MTK_GPU_SUPPORT VIDEO_MTK_ISP_HCP VIDEO_MTK_ISP_IPESYS VIDEO_MTK_ISP_IMGSYS VIDEO_MTK_ISP_IMGSYS_7SP VIDEO_MTK_ISP_IMGSYS_CMDQ \
     MTK_IOMMU_MISC_TEST MTK_IOMMU_MISC DEVICE_MODULES_MTK_IOMMU MTK_SECURITY_SW_SUPPORT MTK_MMDVFS MTK_MMDVFS_VCP MTK_SLBC \
     MTK_CMDQ_MBOX_EXT MMPROFILE MTK_TRUSTED_MEMORY_SUBSYSTEM MTK_AEE_FEATURE DEVICE_MODULES_DRM_MEDIATEK MTK_FPSGO_V3 MTK_FRS \
     MTK_CPUFREQ_SUGOV_EXT MTK_SCHEDULER MTK_CORE_CTL MTK_C2PS MTK_PERFORMANCE_MODULE MTK_SWPM_MODULE MTK_LOW_POWER_MODULE; do
