@@ -131,6 +131,17 @@ def report(rows, base=HERE):
 # Direct module imports reported by modinfo in the strict 6.12 vendor job.
 # Keep separate from the 6.1 graph used only for ranking missing names.
 VENDOR_CLIENTS = {
+    "apu_top": ["aee_aed"],
+    "bt_drv_6878": ["bluetooth", "connadp", "connfem", "conninfra", "mtk_disp_notify"],
+    "cfg80211": ["rfkill"],
+    "conninfra": ["ccci_md_all", "connadp", "device_apc_common", "mtk_disp_notify"],
+    "cpumaxfreq": [],
+    "fmradio_drv_connac2x": ["conninfra"],
+    "gps_drv_dl_v051": ["conninfra"],
+    "mac80211": ["cfg80211", "libarc4"],
+    "mi_sw_sync": [],
+    "wmt_chrdev_wifi_connac2": [],
+    "xiaomi_wifi_gpio": [],
     "camera_dpe_isp7sp": ["mtk_cmdq_drv_ext", "mtk_mmdvfs_v3"],
     "camera_eeprom_v4l2": [],
     "ccd_rpmsg": [],
@@ -274,6 +285,16 @@ VENDOR_CLIENTS = {
 }
 
 
+def radio_providers(base):
+    expected = {"rfkill", "bluetooth", "libarc4"}
+    order = [key(n) for n in read_list(base / "modules.load.system.6.12")]
+    providers = [name for name in order if name in expected]
+    if (set(providers) != expected or len(providers) != len(expected) or
+            providers.index("rfkill") > providers.index("bluetooth")):
+        raise ValueError("invalid system radio providers")
+    return providers
+
+
 def verify_clients(vendor, ramdisk):
     ordered = [key(name) for name in vendor]
     boot = [key(name) for name in ramdisk]
@@ -302,6 +323,7 @@ def test_client_order(base=HERE):
         root = base / "candidates" / profile
         vendor, early = ([key(n) for n in read_list(root / ("modules.load." + part))]
                          for part in ("vendor", "vendor_ramdisk"))
+        early.extend(radio_providers(base))
         verify_clients(vendor, early)
         tests = 0
 
@@ -340,7 +362,7 @@ def matrix(rows, base=HERE):
         parts = {"ramdisk": folder / "modules.load.vendor_ramdisk",
                  "vendor": folder / "modules.load.vendor",
                  "system": base / "modules.load.system.6.12"}
-        verify_clients(read_list(parts["vendor"]), read_list(parts["ramdisk"]))
+        verify_clients(read_list(parts["vendor"]), read_list(parts["ramdisk"]) + radio_providers(base))
         mapping = {}
         for part, path in parts.items():
             for index, module in enumerate(read_list(path), 1):

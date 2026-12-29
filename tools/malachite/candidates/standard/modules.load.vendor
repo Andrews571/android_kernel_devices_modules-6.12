@@ -1,5 +1,7 @@
 haptic.ko
 si_haptic.ko
+cfg80211.ko
+mac80211.ko
 spmi-mtk-mpu.ko
 gpueb.ko
 mcupm.ko
@@ -122,10 +124,14 @@ ccci_dpmaif.ko
 ccci_fsm_scp.ko
 connscp.ko
 connfem.ko
+conninfra.ko
+wmt_chrdev_wifi_connac2.ko
 mtk-lpm.ko
 mtk-lpm-dbg-common-v2.ko
 mtk-lpm-plat-v1.ko
 mtk-lpm-dbg-mt6878.ko
+fmradio_drv_connac2x.ko
+gps_drv_dl_v051.ko
 gps_pwr.ko
 gps_scp.ko
 mtk_ioctl_touch_boost.ko
@@ -156,6 +162,7 @@ t-base-tui.ko
 atf_logger.ko
 mtk_core_ctl.ko
 mtk-dvfsrc-start.ko
+bt_drv_6878.ko
 c2k_usb.ko
 c2k_usb_f_via_atc.ko
 c2k_usb_f_via_ets.ko
@@ -165,6 +172,7 @@ mtk_usb_f_rndis.ko
 clk-disable-unused.ko
 mtk-pm-domain-disable-unused.ko
 hbt.ko
+apu_top.ko
 widevine_driver.ko
 task_turbo.ko
 mtk_perf_common.ko
@@ -182,4 +190,7 @@ nxp_i2c.ko
 p73.ko
 mtk_mbraink.ko
 simtray.ko
+cpumaxfreq.ko
 xiaomi_spi_tee.ko
+xiaomi_wifi_gpio.ko
+mi_sw_sync.ko
