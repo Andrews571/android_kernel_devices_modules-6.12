@@ -41,7 +41,10 @@ if src.count(call) != 1 or not 0 <= src.find("g_pda_Pdadata.ROInumber > PDAROIAR
 header.write_text(decls)
 source.write_text(src.replace(call, "pda_mmqos_bw_set(&g_pda_Pdadata);"))
 PY
-mods=(tmem_ffa gz_main_mod cmdq-sec-drv pda_drv_mt6878 mtk_sec_heap mtk_heap_debug usb_offload mtk-vcu widevine_driver sapu fhctl)
+# MT6878 uses the MediaTek IOMMU path, matching link-iommu.sh.
+cp -r "$m/iommu" "$out/iommu"
+cp "$3" "$out/mediatek/clk-fhctl-gpueb.c"
+mods=(iommu_gz tmem_ffa gz_main_mod cmdq-sec-drv pda_drv_mt6878 mtk_sec_heap mtk_heap_debug usb_offload mtk-vcu widevine_driver sapu fhctl)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$m/include -I$m/include/mt-plat -I$PWD/include/soc/mediatek -I$PWD/include/linux/soc/mediatek
@@ -57,9 +60,11 @@ ccflags-y += -I$PWD/drivers/clk/mediatek -I$PWD/drivers/clk/mediatek/common -I$m
 ccflags-y += -I$m/trusted_mem/ssmr -I$m/trusted_mem/ssheap -I$PWD/drivers/gpu/mediatek/gpueb/include
 ccflags-y += -DCONFIG_MTK_PROT_MEM_SSHEAP_V2=1
 ccflags-y += -DCMDQ_SECURE_MTEE_SUPPORT -DCMDQ_SECURE_SUPPORT -DCMDQ_SECURE_CPR_SUPPORT
+ccflags-y += -DCONFIG_MTK_SECURE_MEM_SUPPORT=1
 ccflags-y += -DMTK_ADAPTED=1 -DCONFIG_ARM_FFA_TRANSPORT=1 -DMTEE_DEVICES_SUPPORT -DTEE_DEVICES_SUPPORT
 ccflags-y += -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_MTK_MMPROFILE_SUPPORT=1 -DCMDQ_DCACHE_INVAL
 obj-m := ${mods[*]/%/.o}
+iommu_gz-y := iommu/iommu_gz_dummy.o iommu/iommu_pseudo.o iommu/iommu_gz_sec.o
 tmem_ffa-y := trusted_mem/dummy.o trusted_mem/alloc_api.o trusted_mem/dev_mgr.o trusted_mem/entry.o trusted_mem/peer_mgr.o trusted_mem/proc.o trusted_mem/region_mgr.o trusted_mem/ssheap_proc.o trusted_mem/ssheap/ssheap_lib.o trusted_mem/ssmr_mgr.o trusted_mem/ssmr/memory_ssmr.o trusted_mem/mtee_devices.o trusted_mem/mtee_impl/mtee_ops.o trusted_mem/mtee_impl/mtee_invoke.o trusted_mem/mtee_impl/tmem_ffa.o trusted_mem/tee_impl/tee_ops.o
 # Match gz_main_config in geniezone/config.bzl.
 ccflags-y += -DGZ_CHMEM_UT=0 -DGZ_SEC_STORAGE_UT=1
@@ -81,6 +86,7 @@ for key in MTK_GZ_KREE HAVE_MTK_ENABLE_GENIEZONE COMMON_CLK_MTK_FREQ_HOPPING_MCU
     grep -qx "CONFIG_$key=y" "$cfg"
     echo "ccflags-y += -DCONFIG_$key=1" >> "$out/Kbuild"
 done
+grep -A2 '^config MTK_SECURE_MEM_SUPPORT' "$m/trusted_mem/Kconfig" | grep -w 'default y'
 grep -A2 '^config MTK_PROT_MEM_SSHEAP_V2' "$m/trusted_mem/Kconfig" | grep -w 'default y'
 for key in MTK_PKVM_SMMU MTK_PKVM_TMEM DEVICE_MODULES_MTK_IOMMU MTK_TRUSTED_MEMORY_SUBSYSTEM MTK_GZ_MAIN MTK_GZ_TZ_SYSTEM MTK_ENABLE_GENIEZONE TRUSTONIC_TEE_SUPPORT MICROTRUST_TEE_SUPPORT \
     MTK_CMDQ_MBOX_EXT MMPROFILE MTK_MMDVFS MTK_IOMMU_MISC MTK_IOMMU_MISC_SECURE MTK_CAMERA_ISP_PDA_SUPPORT \
