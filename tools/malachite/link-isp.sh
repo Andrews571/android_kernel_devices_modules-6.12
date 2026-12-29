@@ -30,9 +30,14 @@ sed -i -e '/^static int connfem_plat_remove(.*)$/,/^}/ {s/return -EOPNOTSUPP;/re
 cp -r "$cam"/mtkcam/sched/{c2ps,c2ps_ioctl} "$cam/hbt_driver" "$out/"
 lm=$legacy/drivers/misc/mediatek
 cp -r "$lm"/{swpm/modules/debug/v6878,lpm/modules/debug/mt6878} "$legacy"/drivers/input/fingerprint/xiaomi_fp "$out/"
-cp -r "$isp"/{mtk-hcp,mtk-ipesys-me,imgsys} "$m"/{iommu,masp/asfv3,mmdvfs} "$perf"/{fpsgo_v3,frs} "$out/"
+cp -r "$isp"/{mtk-hcp,mtk-ipesys-me,imgsys} "$m"/{iommu,masp/asfv3} "$perf"/{fpsgo_v3,frs} "$out/"
 mkdir "$out/disp"
-cp "$drm/mtk_disp_sec.c" "$out/disp/"
+# Use the secure display protocol from the same revision as the linked DRM.
+git -C "$legacy" show FETCH_HEAD:drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_sec.c > "$out/disp/mtk_disp_sec.c"
+sed -i '/^static int disp_sec_remove(/,/^}/ {s/static int/static void/;s/return 0;/return;/;}' "$out/disp/mtk_disp_sec.c"
+# 6.12 replaces the old workload selector with a combined CPU and DSU setter.
+find "$out/c2ps" -type f \( -name '*.c' -o -name '*.h' \) -exec sed -i \
+    's/\<set_wl_type_manual\>/set_wl_manual/g;s/\<get_nr_wl_type\>/get_nr_wl/g' {} +
 sed -i -e 's/class_create(THIS_MODULE, FP_CLASS_NAME)/class_create(FP_CLASS_NAME)/' \
     -e 's@../../../gpu/drm/mediatek/mediatek_v2/mtk_disp_notify.h@mtk_disp_notify.h@' "$out/xiaomi_fp/fp_driver.c"
 # Platform remove callbacks cannot fail. The DMA setter now returns void.
@@ -61,7 +66,7 @@ sed -i 's/^int mtk_imgsys_remove(/void mtk_imgsys_remove(/' "$out/imgsys/mtk_img
 sed -i 's/unsigned char data\[0\];/unsigned char data[];/' "$out/connfem/connfem_cfg.c"
 sed -i 's/of_gpio_named_count(np, CFM_DT_PROP_GPIO)/of_count_phandle_with_args(np, CFM_DT_PROP_GPIO, "#gpio-cells")/' "$out/connfem/connfem_dt_parser.c"
 sed -i '/^#define pr_fmt/i #undef pr_fmt' "$out/fpsgo_v3/fbt/src/fbt_cpu_ctrl.c" "$out/xiaomi_fp/fp_driver.h"
-mods=(mtk_hcp mtk_imgsys_cmdq mtk_imgsys_v4l2 mtk_imgsys_isp7sp mtk-ipesys-me mtk_disp_sec iommu_test sec mtk-mmdvfs-v3-start mtk_fpsgo frs mtk-swpm-dbg-v6878 mtk-swpm-cpu-dbg-v6878 mtk-lpm-dbg-mt6878 xiaomi_spi_tee mtk_c2ps c2ps_perf_ioctl hbt connfem gps_pwr gps_scp)
+mods=(mtk_hcp mtk_imgsys_cmdq mtk_imgsys_v4l2 mtk_imgsys_isp7sp mtk-ipesys-me mtk_disp_sec iommu_test sec mtk_fpsgo frs mtk-swpm-dbg-v6878 mtk-swpm-cpu-dbg-v6878 mtk-lpm-dbg-mt6878 xiaomi_spi_tee mtk_c2ps c2ps_perf_ioctl hbt connfem gps_pwr gps_scp)
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -DCONFIG_MTK_GZ_KREE=1 -DCONFIG_HAVE_MTK_ENABLE_GENIEZONE=1 -DCONFIG_MTK_ENABLE_GENIEZONE_MODULE=1
@@ -95,7 +100,6 @@ mtk-ipesys-me-y := mtk-ipesys-me/mtk-ipesys-me.o
 mtk_disp_sec-y := disp/mtk_disp_sec.o
 iommu_test-y := iommu/iommu_test.o
 sec-y := asfv3/sec/sec_ao.o asfv3/sec/sec_boot_core.o asfv3/sec/sec_lib.o asfv3/sec/sec_mod.o asfv3/sec/sec_mod_core.o asfv3/sec/sec_osal.o
-mtk-mmdvfs-v3-start-y := mmdvfs/mtk-mmdvfs-v3-start.o
 mtk_fpsgo-y := fpsgo_v3/fpsgo_main.o fpsgo_v3/base/src/fpsgo_base.o fpsgo_v3/base/src/fpsgo_sysfs.o fpsgo_v3/base/src/fpsgo_cpu_policy.o fpsgo_v3/composer/src/fps_composer.o fpsgo_v3/composer/src/fpsgo_adpf.o fpsgo_v3/fbt/src/fbt_cpu.o fpsgo_v3/fbt/src/fbt_cpu_ctrl.o fpsgo_v3/fbt/src/fbt_cpu_ux.o fpsgo_v3/fbt/src/xgf.o fpsgo_v3/fbt/platform/fbt_cpu_platform.o fpsgo_v3/fbt/src/mini_top.o fpsgo_v3/fstb/fstb.o
 frs-y := frs/frs.o
 mtk-swpm-dbg-v6878-y := v6878/swpm_v6878.o v6878/swpm_v6878_ext.o v6878/swpm_v6878_subsys.o v6878/swpm_v6878_dbg_init.o
@@ -114,18 +118,7 @@ for key in DEVICE_MODULES_SPI_MT65XX MTK_TINYSYS_SSPM_SUPPORT MTK_QOS_FRAMEWORK 
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
 providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,xm-auth,cpufreq,blocktag}.symvers)
-make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules || {
-    # Report every missing export even when modpost caps its diagnostics.
-    (
-        cd "$out"
-        llvm-nm -u ${mods[@]/%/.o} | awk '$1=="U" {print $2}' | sort -u > imports
-        { awk '{print $2}' "$kernel/Module.symvers" "${providers[@]}"
-          llvm-nm ${mods[@]/%/.o} | awk '$3 ~ /^__ksymtab_/ {sub(/^__ksymtab_/,"",$3);print $3}'
-        } | sort -u > exports
-        comm -23 imports exports | sed 's/^/Missing export: /'
-    )
-    exit 1
-}
+make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
 for mod in "${mods[@]}"; do
     ko="$out/$mod.ko"
     llvm-readelf -h "$ko" | grep AArch64
