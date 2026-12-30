@@ -59,11 +59,24 @@ for profile in ("standard","ISE"):
     plan_dir = folder / "partition-plan"
     image = plan_dir / "vendor_dlkm.lz4.img"
     readback = plan_dir / "lz4-readback"
-    subprocess.run(["mkfs.erofs", "-T", "0", "-zlz4", image, plan_dir/"vendor_dlkm"], check=True)
+    subprocess.run(["mkfs.erofs", "-T", "0", "-zlz4hc,12", image, plan_dir/"vendor_dlkm"], check=True)
     subprocess.run(["fsck.erofs", "--extract="+str(readback), image], check=True)
     def contents(directory):
         return {p.name:stage["digest"](p) for p in (directory/"lib/modules").iterdir() if p.is_file()}
     if contents(readback) != contents(plan_dir/"vendor_dlkm"):
         raise ValueError("compressed vendor readback")
     print("Compressed vendor layout", profile, image.stat().st_size)
+    # Measure larger physical clusters independently. Log the 4K size
+    # for comparison with boards using the original EROFS feature set.
+    big = plan_dir / "vendor_dlkm.16k.img"
+    scratch = plan_dir / "readback16"
+    subprocess.run(["mkfs.erofs", "-T", "0", "-zlz4hc,12", "-C", "16384",
+                    big, plan_dir/"vendor_dlkm"], check=True)
+    subprocess.run(["fsck.erofs", "--extract="+str(scratch), big], check=True)
+    if contents(scratch) != contents(plan_dir/"vendor_dlkm"):
+        raise ValueError("large cluster vendor readback")
+    print("16K vendor layout", profile, big.stat().st_size)
+    if big.stat().st_size < image.stat().st_size:
+        big.replace(image)
+    print("Selected vendor layout", profile, image.stat().st_size)
     print("Xiaomi staging only", profile, "unresolved vendor", sorted(pending))
