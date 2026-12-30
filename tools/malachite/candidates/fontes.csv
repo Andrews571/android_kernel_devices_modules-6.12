@@ -1,9 +1,5 @@
 Arquivo,DDK 6.12,Build 6.12,Dispositivo 6.1,Vendor 6.1,Próxima verificação
 elliptic-ultrasound.ko,,,alvo drivers/misc/mediatek/elliptic/Makefile#36,,revisar port do código 6.1
 mi_thermal_interface.ko,,,alvo drivers/thermal/xiaomi/Makefile#8,,revisar port do código 6.1
-mtk-vcodec-dec-v1.ko,,,alvo drivers/media/platform/mtk-vcodec/Makefile#30,,revisar port do código 6.1
-mtk-vcodec-enc-v1.ko,,,menção kernel/kleaf/mgk_64_k61.bzl#215,,localizar implementação por trás da menção
 fpsgo.ko,,,,alvo fpsgo_cus/Kbuild#47,revisar port do código 6.1
-mtk-cam-isp7sp.ko,,,,menção mtkcam/camsys/BUILD.bazel#26,localizar implementação por trás da menção
-imgsensor.ko,,,,alvo mtkcam/imgsensor/src-v4l2/Kbuild#43,revisar port do código 6.1
 migt.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"

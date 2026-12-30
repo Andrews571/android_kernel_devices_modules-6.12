@@ -101,6 +101,8 @@ scheduler.ko
 mtk-vcodec-common.ko
 mtk-vcu.ko
 mtk_jpeg.ko
+mtk-vcodec-dec-v1.ko
+mtk-vcodec-enc-v1.ko
 mtk_ccuv.ko
 mtk-vmm-isp71-regulator.ko
 mtk-vow.ko
@@ -113,7 +115,9 @@ mtk_cm_mgr_mt6878.ko
 mtk_perf_ioctl.ko
 mtk_fpsgo.ko
 frs.ko
+mtk-cam-isp7sp.ko
 imgsensor-glue.ko
+imgsensor.ko
 camera_eeprom_v4l2.ko
 mtk-swpm.ko
 mtk-swpm-dbg-common-v1.ko

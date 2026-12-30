@@ -131,6 +131,10 @@ def report(rows, base=HERE):
 # Direct module imports reported by modinfo in the strict 6.12 vendor job.
 # Keep separate from the 6.1 graph used only for ranking missing names.
 VENDOR_CLIENTS = {
+    "imgsensor": ["hardware_info", "imgsensor_glue", "mtk_ccuv"],
+    "mtk_cam_isp7sp": ["ccd_rpmsg", "clk_common", "gz_tz_system", "iommu_debug", "mtk_ccuv", "mtk_cmdq_drv_ext", "mtk_mmdvfs_v3", "mtk_sec_heap", "mtk_slbc", "mtk_smi", "mtk_smi_dbg", "system_heap"],
+    "mtk_vcodec_enc_v1": ["iommu_debug", "mtk_mmdvfs_v3", "mtk_slbc", "mtk_smi", "mtk_smi_dbg", "mtk_tinysys_ipi", "mtk_vcodec_common", "vcp", "vcp_status"],
+    "mtk_vcodec_dec_v1": ["iommu_debug", "mtk_mmdvfs_v3", "mtk_slbc", "mtk_tinysys_ipi", "mtk_vcodec_common", "system_heap", "vcp", "vcp_status"],
     "wlan_drv_gen4m_6878": ["ccci_md_all", "cfg80211", "connadp", "connfem", "conninfra", "mddp", "pmic_lbat_service", "wmt_chrdev_wifi_connac2"],
     "lb": [],
     "apusys": ["aee_aed", "apu_top", "irq_dbg", "mrdump", "mtk_peak_power_budget", "mtk_qos", "mtk_slbc", "system_heap", "tinysys_scmi"],
