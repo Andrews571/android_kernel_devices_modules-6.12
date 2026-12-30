@@ -14,6 +14,9 @@ git -C "$top" checkout -q FETCH_HEAD -- connectivity/wlan/core/gen4m
 conn=vendor/mediatek/kernel_modules/connectivity
 drv=$conn/wlan/core/gen4m
 cp include/linux/soc/mediatek/mtk_sip_svc.h "$out/malachite_sip.h"
+# Drop donor-only MAC and transmit power overrides.
+sed -i '/^ccflags-y += -DMOTO_UTAGS_MAC=1$/d; /^ccflags-y += -DMOTO_DYNAMIC_TX_PWR=1$/d' "$out/$drv/Kbuild.main"
+if grep -q -- '-DMOTO_' "$out/$drv/Kbuild.main"; then exit 1; fi
 python3 tools/malachite/radio-port.py "$top/connectivity"
 grep -F 'CONNAC2X2_SOC7_0' "$out/$drv/Kbuild.6878"
 # The older WMT adaptor calls the whole-chip reset gate L0. Both
@@ -43,14 +46,7 @@ llvm-nm -u "$out/$drv/wlan_drv_gen4m_6878.o" | awk '{print $NF}' | sort > "$out/
 awk '{print $2}' "$kernel/Module.symvers" | sort > "$out/ack"
 comm -23 "$out/imports" "$out/ack"
 grep -qx update_driver_l0_reset_status "$out/imports"
-if grep -Eq '^(fw_log_wifi_inf_(de)?init|wifi_fwlog_event_func_register|update_whole_chip_rst_status)
-ko="$out/$drv/wlan_drv_gen4m_6878.ko"
-llvm-readelf -h "$ko" | grep AArch64
-test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
-echo "wlan_drv_gen4m_6878.ko depends on $(modinfo -F depends "$ko")"
-cp "$ko" "$out/"
-python3 tools/malachite/drm/audit.py collect "$out"
- "$out/imports"; then
+if grep -Eq '^(fw_log_wifi_inf_(de)?init|wifi_fwlog_event_func_register|update_whole_chip_rst_status)$' "$out/imports"; then
     exit 1
 fi
 if [[ $# == 1 ]]; then exit 0; fi
