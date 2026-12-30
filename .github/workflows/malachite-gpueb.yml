@@ -112,6 +112,7 @@ on:
       - tools/malachite/check-ffa.py
       - tools/malachite/reference-storage.sh
       - tools/malachite/check-image-pair.py
+      - 'tools/malachite/candidates/**'
       - tools/malachite/stage-xiaomi.py
       - tools/malachite/stage-ramdisk.py
       - tools/malachite/test-vendor-boot.sh
