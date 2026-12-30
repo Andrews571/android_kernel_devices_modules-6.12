@@ -129,7 +129,10 @@ def main(kernel, reference, tmp):
     if os.getenv("XM_TEST_OUTPUT"):
         compressed = Path(os.environ["XM_TEST_OUTPUT"]) / "system_dlkm.lz4.test"
         restored = tmp / "lz4-check"
-        subprocess.run(["mkfs.erofs", "-T", "0", "-zlz4", compressed, tmp / "system_dlkm"], check=True)
+        # Keep the LZ4 decoder and 4 KiB blocks. Spend more time on host
+        # compression to leave room for partition metadata and AVB.
+        subprocess.run(["mkfs.erofs", "-T", "0", "-zlz4hc,12", compressed,
+                        tmp / "system_dlkm"], check=True)
         subprocess.run(["fsck.erofs", "--extract="+str(restored), compressed], check=True)
         if hashes(folder) != hashes(restored / "lib/modules"):
             raise ValueError("LZ4 EROFS readback failed")
