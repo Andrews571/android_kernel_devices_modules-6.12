@@ -131,6 +131,8 @@ def report(rows, base=HERE):
 # Direct module imports reported by modinfo in the strict 6.12 vendor job.
 # Keep separate from the 6.1 graph used only for ranking missing names.
 VENDOR_CLIENTS = {
+    "wlan_drv_gen4m_6878": ["ccci_md_all", "cfg80211", "connadp", "connfem", "conninfra", "mddp", "pmic_lbat_service", "wmt_chrdev_wifi_connac2"],
+    "lb": [],
     "apusys": ["aee_aed", "apu_top", "irq_dbg", "mrdump", "mtk_peak_power_budget", "mtk_qos", "mtk_slbc", "system_heap", "tinysys_scmi"],
     "apu_top": ["aee_aed"],
     "bt_drv_6878": ["bluetooth", "connadp", "connfem", "conninfra", "mtk_disp_notify"],
@@ -299,8 +301,8 @@ def radio_providers(base):
 def verify_clients(vendor, ramdisk):
     ordered = [key(name) for name in vendor]
     boot = [key(name) for name in ramdisk]
-    if boot.count("adsp") != 1 or boot.count("et5904") != 1:
-        raise ValueError("missing or duplicated early ADSP or ET5904")
+    if any(boot.count(mod) != 1 for mod in ("adsp", "et5904", "perf_helper")):
+        raise ValueError("missing or duplicated early ADSP, ET5904 or perf_helper")
     for provider in ("mtk_mbox", "mtk_slbc", "aee_aed", "clk_common"):
         if provider not in boot or boot.index(provider) >= boot.index("adsp"):
             raise ValueError(f"adsp: unavailable provider {provider}")
@@ -348,7 +350,7 @@ def test_client_order(base=HERE):
                     broken.remove(dep)
                     broken.insert(broken.index(name) + 1, dep)
                     reject(broken, early)
-        for name in ("adsp", "et5904"):
+        for name in ("adsp", "et5904", "perf_helper"):
             reject(vendor, early + [name])
             reject(vendor, [n for n in early if n != name])
         print(profile, "invalid load orders rejected", tests)

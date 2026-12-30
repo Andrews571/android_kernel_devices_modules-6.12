@@ -184,6 +184,7 @@ usb_logger.ko
 dbg_error_flag.ko
 bus-parity.ko
 last_bus.ko
+perf_helper.ko
 xiaomi_touch_common.ko
 gt9916r.ko
 reboot-mode.ko

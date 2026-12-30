@@ -1,12 +1,12 @@
 # Malachite 6.12 module candidates
 
-These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52637328820) for revision 4b1b2a5f4691684d953163b217090b7b7bf7436b. Use them for comparison only. They are incomplete and must not replace production lists.
+These are the [tested CI load orders](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52644987559) for revision c214dcf276e1ce5ac24fe8c32f7fad3fe45f07f7. Use them for comparison only. They are incomplete and must not replace production lists.
 
 | Context | Standard | ISE |
 | --- | ---: | ---: |
-| vendor_ramdisk | [188](standard/modules.load.vendor_ramdisk) | [190](ISE/modules.load.vendor_ramdisk) |
+| vendor_ramdisk | [189](standard/modules.load.vendor_ramdisk) | [191](ISE/modules.load.vendor_ramdisk) |
 | recovery | [193](standard/modules.load.recovery) | [195](ISE/modules.load.recovery) |
-| vendor | [197](standard/modules.load.vendor) | [197](ISE/modules.load.vendor) |
+| vendor | [199](standard/modules.load.vendor) | [199](ISE/modules.load.vendor) |
 
 The union covers every compiled generic module except the intentionally excluded mtk_battery_manager. Each profile has a separate boot and recovery sequence. The vendor sequence assumes normal boot providers are already present. Both profiles share the [system list](../modules.load.system.6.12) from the independent full ACK build. Do not combine ISE and standard storage modules or substitute the separate Xiaomi power variant.
 
@@ -16,16 +16,16 @@ A [tabela de 208 entradas](vendor.csv) cruza o [inventário de referência](../v
 
 | Destino nos dois perfis | Nomes |
 | --- | ---: |
-| vendor_dlkm | 193 |
-| Ramdisk de inicialização | 3 |
+| vendor_dlkm | 195 |
+| Ramdisk de inicialização | 4 |
 | system_dlkm, com revisão de propriedade do Bluetooth | 1 |
-| Sem correspondência por nome | 11 |
+| Sem correspondência por nome | 8 |
 
-A comparação bruta indica 12 nomes ausentes do conjunto de drivers do dispositivo. Ela inclui bluetooth.ko, que aparece na lista separada do sistema. Não adicione outra cópia sem avaliar o proprietário e as versões dos símbolos. A correspondência de nomes não comprova funcionamento.
+A comparação bruta indica 9 nomes ausentes do conjunto de drivers do dispositivo. Ela inclui bluetooth.ko, que aparece na lista separada do sistema. Não adicione outra cópia sem avaliar o proprietário e as versões dos símbolos. A correspondência de nomes não comprova funcionamento.
 
-Nenhum dos 11 nomes restantes tem uma declaração literal em BUILD.bazel nesta árvore. Eles podem exigir outras fontes, nomes gerados ou mudanças de arquitetura. O arquivo flashlights-led191.ko declara 6.1.167, enquanto os outros 207 declaram 6.1.115. Não reutilize esses binários no 6.12.
+Nenhum dos 8 nomes restantes tem uma declaração literal em BUILD.bazel nesta árvore. Eles podem exigir outras fontes, nomes gerados ou mudanças de arquitetura. O arquivo flashlights-led191.ko declara 6.1.167, enquanto os outros 207 declaram 6.1.115. Não reutilize esses binários no 6.12.
 
-A coluna de dependentes conta quantas outras pendências alcançam o módulo pelo grafo de referência. Cada dependente entra apenas uma vez. Os dados orientam a investigação e não substituem a verificação de símbolos do novo kernel. No teste 6.12, cpufreq_sugov_ext declarou thermal_interface como único módulo provedor e cpuqos_v3 não declarou módulos provedores. A referência 6.1 ainda liga metis a scheduler. No 6.12, scheduler importa símbolos de cpufreq_sugov_ext, thermal_interface, cpuqos_v3 e powerhal_cpu_ctrl. O PowerHAL precisa de ccidvfs e mtk_ioctl_powerhal. Por isso a lista tem 197 entradas para 193 nomes da referência. Os quatro provedores adicionais são ccidvfs, iommu_gz, mtk-mmdvfs-debug-v3 e tui-common. A política de frequência e o comportamento em execução continuam sem validação. O ADSP e o ET5904 entram no ramdisk de boot. A recuperação usa ET5904 e simtray. A câmera ainda depende de mtk_ccu e mtk_ccu_mssv.
+A coluna de dependentes conta quantas outras pendências alcançam o módulo pelo grafo de referência. Cada dependente entra apenas uma vez. Os dados orientam a investigação e não substituem a verificação de símbolos do novo kernel. No teste 6.12, cpufreq_sugov_ext declarou thermal_interface como único módulo provedor e cpuqos_v3 não declarou módulos provedores. A referência 6.1 ainda liga metis a scheduler. No 6.12, scheduler importa símbolos de cpufreq_sugov_ext, thermal_interface, cpuqos_v3 e powerhal_cpu_ctrl. O PowerHAL precisa de ccidvfs e mtk_ioctl_powerhal. Por isso a lista tem 199 entradas para 195 nomes da referência. Os quatro provedores adicionais são ccidvfs, iommu_gz, mtk-mmdvfs-debug-v3 e tui-common. A política de frequência e o comportamento em execução continuam sem validação. O ADSP, o ET5904 e o perf_helper entram no ramdisk de boot. A recuperação usa ET5904 e simtray. A câmera ainda depende de mtk_ccu e mtk_ccu_mssv.
 
 Para conferir a tabela no Windows, use o PowerShell na raiz do repositório.
 
@@ -33,9 +33,9 @@ Para conferir a tabela no Windows, use o PowerShell na raiz do repositório.
 py -3 tools/malachite/vendor-map.py check
 ```
 
-O comando também verifica a presença de 152 módulos do lote vendor e a ordem de 271 dependências diretas do 6.12 nos dois perfis. Ele lê apenas arquivos locais e não exige telefone, ADB ou root.
+O comando também verifica a presença de 154 módulos do lote vendor e a ordem de 279 dependências diretas do 6.12 nos dois perfis. Ele lê apenas arquivos locais e não exige telefone, ADB ou root.
 
-O teste rejeitou 579 alterações inválidas em cada perfil, incluindo módulos ausentes, duplicados e dependências fora de ordem. A memória protegida usa a sequência iommu_gz, tmem_ffa e mtk_sec_heap com ffa_v11 no ramdisk. O controlador de foco PDA usa a estrutura completa das regiões de interesse do MT6878. A ligação dos módulos não comprova o funcionamento da câmera, da memória protegida ou da reprodução com DRM no aparelho.
+O teste rejeitou 593 alterações inválidas em cada perfil, incluindo módulos ausentes, duplicados e dependências fora de ordem. A memória protegida usa a sequência iommu_gz, tmem_ffa e mtk_sec_heap com ffa_v11 no ramdisk. O controlador de foco PDA usa a estrutura completa das regiões de interesse do MT6878. A ligação dos módulos não comprova o funcionamento da câmera, da memória protegida ou da reprodução com DRM no aparelho.
 
 O [lote de 20 módulos](../link-isp.sh) passou na verificação de símbolos nos dois perfis. O módulo sec também entrou na recuperação. O teste não carrega os módulos. Mantenha iommu_test fora de qualquer lista de produção até revisar sua finalidade. O C2PS passou a usar o seletor conjunto de CPU e DSU do 6.12. O efeito sobre o consumo ainda precisa ser medido. O [lote seguinte](../link-clients.sh) cobre 23 nomes da referência e dois provedores adicionais. O mtk-mmdvfs-debug-v3 fornece mtk_is_mmdvfs_v3_debug_init_done ao mtk-mmdvfs-v3-start. Ambos também entram na recuperação. O tui-common fornece as chamadas de toque da interface protegida.
 
@@ -45,23 +45,28 @@ Não carregue os módulos de diagnóstico no aparelho. O exportador DMA-BUF da M
 
 ## Integração de conectividade e energia
 
-O [teste de conectividade](../link-radio.sh) recompila cfg80211 e mac80211 do ACK e usa rfkill, libarc4 e bluetooth do sistema. A comparação de símbolos e CRCs conferiu 15, 2 e 91 exportações, respectivamente. O módulo conninfra importa símbolos de ccci_md_all, connadp, device_apc_common e mtk_disp_notify. Bluetooth, GPS e FM usam conninfra. O adaptador WMT passou, mas falta o driver principal wlan_drv_gen4m_6878.
+O [teste de conectividade](../link-radio.sh) recompila cfg80211 e mac80211 do ACK e usa rfkill, libarc4 e bluetooth do sistema. A comparação de símbolos e CRCs conferiu 15, 2 e 91 exportações, respectivamente. O módulo conninfra importa símbolos de ccci_md_all, connadp, device_apc_common e mtk_disp_notify. Bluetooth, GPS e FM usam conninfra. O [driver WLAN](../check-wlan.sh) usa a configuração MT6878 SOC7.0 AXI e a interface de reset L0 do WMT. As opções de endereço MAC e potência de transmissão da Motorola foram retiradas. Faltam testes de firmware, calibração, regulamentação, suspensão e conexão real.
 
-Os [módulos de compatibilidade](../board-compat) implementam a leitura de cpumaxfreq, duas operações de mi_sw_sync e a comunicação do GPIO de antena para a variante CN. Ainda é preciso confirmar a região, as permissões e o comportamento com a ROM instalada. O [teste da APU](../link-aputop.sh) ligou apu_top ao aee_aed com o controle térmico do MT6878. O [módulo apusys](../check-apusys.sh) usa o código de plataforma do MT6878 e o núcleo do 6.12. Ele passou na ligação com nove provedores. A [verificação das duas árvores](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52637598615) confirmou as conexões de energia e IOMMU, 21 regiões de registradores e quatro interrupções. A inicialização do firmware e o processamento na APU precisam de testes no aparelho.
+Os [módulos de compatibilidade](../board-compat) implementam a leitura de cpumaxfreq, duas operações de mi_sw_sync e a comunicação do GPIO de antena para a variante CN. Ainda é preciso confirmar a região, as permissões e o comportamento com a ROM instalada. O [teste da APU](../link-aputop.sh) ligou apu_top ao aee_aed com o controle térmico do MT6878. O [módulo apusys](../check-apusys.sh) usa o código de plataforma do MT6878 e o núcleo do 6.12. Ele passou na ligação com nove provedores. A [verificação das duas árvores](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52644987612) confirmou as conexões de energia e IOMMU, 21 regiões de registradores e quatro interrupções. A inicialização do firmware e o processamento na APU precisam de testes no aparelho.
+
+### Memória e abertura de aplicativos
+
+O [perf_helper](../board-compat/perf_helper.c) usa uma implementação GPL adaptada da árvore dash. Cada solicitação de recuperação de memória limita a seleção de páginas à tarefa solicitante. A afinidade de kdamond exige CAP_SYS_NICE. A coleta de páginas e as solicitações de recuperação de memória exigem CAP_SYS_ADMIN. É preciso conferir se os serviços da ROM possuem as permissões necessárias sem conceder privilégios adicionais. O [lb](../board-compat/lb.c) implementa o formato de coleta de páginas do Poco com os eventos de leitura e mapeamento do ACK. Ele mantém uma coleta ativa por vez, por até 30 segundos, e limita o histórico a 10 MiB.
+
+Os [testes de lógica](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52642997951) usam arquivos e memória simulados com ASan e UBSan. No aparelho, verificar as permissões de acesso, a resposta do serviço MIMD, a leitura dos registros, o consumo de memória e a latência. A compilação não confirma compatibilidade com a política SELinux da ROM.
 
 ### Pendências antes das imagens finais
 
 | Módulos | Próxima verificação |
 | --- | --- |
-| wlan_drv_gen4m_6878 | Adaptar as chamadas do driver principal à API de cfg80211 do 6.12 e verificar os limites dos buffers. |
 | mtk-cam-isp7sp, imgsensor | Confirmar o provedor mtk_ccu_mssv e a configuração dos sensores. |
 | mtk-vcodec-dec-v1, mtk-vcodec-enc-v1 | Compatibilizar as interfaces do codec comum e as operações do VCP. |
 | mi_thermal_interface | Validar a classe térmica, os limites por política de CPU e a notificação de temperatura na variante Xiaomi de carregamento. |
 | elliptic-ultrasound | Resolver o conflito dos canais 50 e 51 do SCP com a câmera. |
 | fpsgo | Obter fonte ou versão compatível de xgf_v3_ko_quark.o. O módulo mtk_fpsgo já está no conjunto. |
-| lb, migt, perf_helper | Conferir os hooks de memória e as dependências de escalonamento metis e mi_schedule. Validar as operações de recuperação de memória antes de habilitá-las. |
+| migt | Verificar as interfaces de escalonamento de metis e mi_schedule. |
 
-## Onde procurar os 11 nomes pendentes
+## Onde procurar os 8 nomes pendentes
 
 O [mapa de fontes](fontes.csv) usa os arquivos de build desta árvore e das revisões fixadas de [device](https://github.com/mt6878-devs/android_kernel_device_modules/tree/034b70b1cbe1bb56f134bcb9d462daaec89aec7b) e [vendor](https://github.com/mt6878-devs/android_vendor_mediatek_kernel_modules/tree/ce0e09550e0952ede49a10b602aa0198f52d625f). Cada caminho indica a linha após o sinal #. Um alvo é uma declaração literal de saída ou uma regra obj-*. Uma menção pode ser apenas uma lista ou dependência. A busca não expande variáveis e não comprova suporte ao aparelho.
 
@@ -70,7 +75,7 @@ O [mapa de fontes](fontes.csv) usa os arquivos de build desta árvore e das revi
 | Conferir configuração, fontes e provedores do 6.12 | 0 |
 | Revisar o port de código do MT6878 6.1 | 5 |
 | Encontrar a implementação citada em listas | 2 |
-| Investigar outros nomes, alvos gerados ou fontes externas | 4 |
+| Investigar outros nomes, alvos gerados ou fontes externas | 1 |
 
 O lote recompila fontes do MT6878 para o regulador ET5904, vibração, NFC, bandeja SIM e orçamento de potência. A validação do orçamento de potência inclui a comparação dos identificadores dos consumidores nos dois cabeçalhos. Ainda faltam testes do protocolo com o firmware e dos limites reais de potência. Não instale as imagens de CI.
 
@@ -80,9 +85,9 @@ O lote recompila fontes do MT6878 para o regulador ET5904, vibração, NFC, band
 
 | List | Unmatched names | Panel sources without an active match | Other names to review |
 | --- | ---: | ---: | ---: |
-| Vendor ramdisk | 32 | 12 | 20 |
+| Vendor ramdisk | 31 | 12 | 19 |
 | Recovery | 28 | 12 | 16 |
-| Vendor | 12 | 0 | 12 |
+| Vendor | 9 | 0 | 9 |
 
 The 12 names are shared by the first two lists. The [test](../check_panels.py) validates five O16U routes including the virtual fallback, reciprocal DSI endpoints, reset GPIO 90, DVDD GPIO 184, and the VCI and VIO18 supply references. It checks both storage profiles and rejects 25 intentionally changed inputs. Device-tree support alone cannot identify the installed screen. No panel was powered on.
 
@@ -90,7 +95,7 @@ The 12 names are shared by the first two lists. The [test](../check_panels.py) v
 
 The following sets compare distinct normalized names from the pinned FMIUI lists with the audited device module graph. An absent name can mean a rename, built-in functionality, a device alternative or missing code. These counts overlap across lists. They are not a count of missing drivers. Review providers and board bindings before resolving any entry. For example ffa_v11 provides the checked FF-A registration imports while the reference still names ffa_v10.
 
-### vendor_ramdisk (32)
+### vendor_ramdisk (31)
 
 - aee_hangdet
 - aee_rs
@@ -121,7 +126,6 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - panel_truly_nt35595_cmd
 - panel_truly_td4330_cmd
 - pd_single_cp_manager
-- perf_helper
 - rt4831a_drv
 - uarthub_drv
 
@@ -156,17 +160,14 @@ The following sets compare distinct normalized names from the pinned FMIUI lists
 - rt4831a_drv
 - uarthub_drv
 
-### vendor (12)
+### vendor (9)
 
 - bluetooth
 - elliptic_ultrasound
 - fpsgo
 - imgsensor
-- lb
 - mi_thermal_interface
 - migt
 - mtk_cam_isp7sp
 - mtk_vcodec_dec_v1
 - mtk_vcodec_enc_v1
-- perf_helper
-- wlan_drv_gen4m_6878

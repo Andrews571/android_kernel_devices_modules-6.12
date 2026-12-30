@@ -6,7 +6,4 @@ mtk-vcodec-enc-v1.ko,,,menção kernel/kleaf/mgk_64_k61.bzl#215,,localizar imple
 fpsgo.ko,,,,alvo fpsgo_cus/Kbuild#47,revisar port do código 6.1
 mtk-cam-isp7sp.ko,,,,menção mtkcam/camsys/BUILD.bazel#26,localizar implementação por trás da menção
 imgsensor.ko,,,,alvo mtkcam/imgsensor/src-v4l2/Kbuild#43,revisar port do código 6.1
-wlan_drv_gen4m_6878.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
-lb.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
 migt.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
-perf_helper.ko,,,,,"investigar alvo gerado, nome alternativo ou árvore externa"
