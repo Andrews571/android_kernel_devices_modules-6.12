@@ -111,6 +111,7 @@ on:
       - tools/malachite/mitee-6.12.patch
       - tools/malachite/check-ffa.py
       - tools/malachite/reference-storage.sh
+      - tools/malachite/check-image-pair.py
       - tools/malachite/stage-ramdisk.py
       - tools/malachite/test-vendor-boot.sh
       - tools/malachite/link-iommu.sh
