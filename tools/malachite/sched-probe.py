@@ -109,3 +109,10 @@ for f in [*root.glob('*.h'), *root.glob('*.c')]:
         v = re.sub(r'\(IS_REACHABLE\(CONFIG_XIAOMI_XR_QI\) && is_qi_feat_enabled\((\d)\)\) & 1',
                    r'(IS_REACHABLE(CONFIG_XIAOMI_XR_QI) && (is_qi_feat_enabled(\1) & 1))', v)
     f.write_text(v)
+
+game = root.parent / 'migt'
+for f in [*game.glob('*.h'), *game.glob('*.c')]:
+    v = f.read_text()
+    v = v.replace('cpu_rq(policy->cpu)->cpu_capacity_orig', 'arch_scale_cpu_capacity(policy->cpu)')
+    v = re.sub(r'(?<!const )struct ctl_table \*', 'const struct ctl_table *', v)
+    f.write_text(v)

@@ -80,5 +80,9 @@ jobs:
           make -C /tmp/k ARCH=arm64 LLVM=1 M="$x/metis" CONFIG_XIAOMI_METIS=m KBUILD_EXTRA_SYMBOLS="$x/mi_schedule/Module.symvers" -j3 -k modules
           modinfo "$x/metis/metis.ko" | grep -E '^(name|depends|vermagic):'
           awk '{print "METIS_EXPORT", $2}' "$x/metis/Module.symvers"
-          make -C /tmp/k ARCH=arm64 LLVM=1 M="$x/migt" CONFIG_XIAOMI_MIGT=m KBUILD_EXTRA_SYMBOLS="$x/mi_schedule/Module.symvers $x/metis/Module.symvers" -j3 -k modules
-          modinfo "$x/migt/migt.ko" | grep -E '^(name|depends|vermagic):'
+          test "$(modinfo -F depends "$x/metis/metis.ko")" = mi_schedule
+          echo 'MIGT object and dependency report only. Not a linked module.'
+          make -C /tmp/k ARCH=arm64 LLVM=1 M="$x/migt" CONFIG_XIAOMI_MIGT=m -j3 -k migt.o
+          llvm-nm -u -j "$x/migt/migt.o" | sort -u > "$d/needs"
+          awk '{print $2}' /tmp/k/Module.symvers "$x"/{mi_schedule,metis}/Module.symvers | sort -u > "$d/have"
+          comm -23 "$d/needs" "$d/have" | awk '{ print "MIGT_EXTERNAL", $1 }'
