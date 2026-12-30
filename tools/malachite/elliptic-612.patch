@@ -1,0 +1,231 @@
+--- a/drivers/misc/mediatek/elliptic/elliptic.c
++++ b/drivers/misc/mediatek/elliptic/elliptic.c
+@@ -23,6 +23,7 @@
+ #include <linux/stat.h>
+ #include <linux/init.h>
+ #include <linux/platform_device.h>
++#include <linux/of.h>
+ #include <linux/types.h>
+ #include <linux/kdev_t.h>
+ #include <linux/device.h>
+@@ -620,12 +621,14 @@
+ 	up(&dev->sem);
+ }
+ 
++static bool io_ready;
+ static void elliptic_driver_cleanup(int devices_to_destroy)
+ {
+ 	int i;
+ 
+ 	if (elliptic_devices) {
+-		elliptic_data_io_cleanup();
++		if (io_ready)
++			elliptic_data_io_cleanup();
+ 
+ 		for (i = 0; i < devices_to_destroy; ++i) {
+ 			elliptic_data_cleanup(&elliptic_devices[i].el_data);
+@@ -696,6 +699,10 @@
+ 	int devices_to_destroy;
+ 	dev_t device_number;
+ 
++	/* A mailbox number alone does not identify its firmware owner. */
++	if (!of_property_read_bool(of_root, "xiaomi,elliptic-scp-verified"))
++		return -ENODEV;
++
+ 	err = alloc_chrdev_region(&device_number, 0, ELLIPTIC_NUM_DEVICES,
+ 		ELLIPTIC_DEVICENAME);
+ 
+@@ -707,51 +714,45 @@
+ 	}
+ 
+ 	elliptic_major = MAJOR(device_number);
+-	elliptic_class = class_create(THIS_MODULE, "chardev");
++	elliptic_class = class_create("chardev");
+ 
+-	if (elliptic_class == NULL) {
++	if (IS_ERR(elliptic_class)) {
++		err = PTR_ERR(elliptic_class);
++		elliptic_class = NULL;
+ 		pr_err("[ELUS] Class creation failed");
+ 		goto fail;
+ 	}
+ 
+-	err = elliptic_initialize_sysfs();
+-
+-	if (err)
++	elliptic_devices = kcalloc(ELLIPTIC_NUM_DEVICES, sizeof(*elliptic_devices),
++				   GFP_KERNEL);
++	if (!elliptic_devices) {
++		err = -ENOMEM;
+ 		goto fail;
+-
+-	elliptic_devices = (struct elliptic_device *)
+-		kzalloc(sizeof(struct elliptic_device) * ELLIPTIC_NUM_DEVICES,
+-			GFP_KERNEL);
+-
+-	if (elliptic_devices == NULL) {
++	}
++	wake_source = wakeup_source_register(NULL, "elliptic_wake_source");
++	if (!wake_source) {
+ 		err = -ENOMEM;
+ 		goto fail;
+ 	}
+-
+-
+ 	for (i = 0; i < ELLIPTIC_NUM_DEVICES; ++i) {
+-		if (elliptic_device_initialize(&elliptic_devices[i], i,
+-			elliptic_class)) {
+-			devices_to_destroy = i;
++		err = elliptic_data_initialize(&elliptic_devices[i].el_data,
++					       ELLIPTIC_DATA_FIFO_SIZE, ELLIPTIC_WAKEUP_TIMEOUT, i);
++		if (err)
+ 			goto fail;
+-		}
+-
+-		if (elliptic_data_initialize(&elliptic_devices[i].el_data,
+-			ELLIPTIC_DATA_FIFO_SIZE, ELLIPTIC_WAKEUP_TIMEOUT, i)) {
++		err = elliptic_device_initialize(&elliptic_devices[i], i, elliptic_class);
++		if (err) {
++			elliptic_data_cleanup(&elliptic_devices[i].el_data);
+ 			goto fail;
+ 		}
++		devices_to_destroy++;
+ 	}
+-
+-	pr_debug("[ELUS] io initialize\n");
+-	if (elliptic_data_io_initialize())
++	err = elliptic_data_io_initialize();
++	if (err)
++		goto fail;
++	io_ready = true;
++	err = elliptic_initialize_sysfs();
++	if (err)
+ 		goto fail;
+-
+-	wake_source = wakeup_source_register(NULL, "elliptic_wake_source");
+-
+-	if (!wake_source){
+-		pr_err("[ELUS] failed to register wake source\n");
+-		return -ENOMEM;
+-	}
+ 
+ #ifdef ELLIPTIC_LOAD_CALIBRATION_DATA_FROM_FILESYSTEM
+ 	/* Code to send calibration to engine */
+@@ -766,15 +767,16 @@
+ 
+ fail:
+ 	elliptic_driver_cleanup(devices_to_destroy);
++	if (wake_source)
++		wakeup_source_unregister(wake_source);
+ 	return err;
+ }
+ 
+ static void elliptic_driver_exit(void)
+ {
+-	wakeup_source_unregister(wake_source);
+-
+ 	elliptic_cleanup_sysfs();
+ 	elliptic_driver_cleanup(ELLIPTIC_NUM_DEVICES);
++	wakeup_source_unregister(wake_source);
+ }
+ 
+ MODULE_AUTHOR("Elliptic Labs");
+--- a/drivers/misc/mediatek/elliptic/io_modules/mtk/elliptic_data_mtk_io.c
++++ b/drivers/misc/mediatek/elliptic/io_modules/mtk/elliptic_data_mtk_io.c
+@@ -35,6 +35,14 @@
+ 
+ #include "elliptic_data_mtk_io.h"
+ 
++/* Legacy MT6878 board ABI. Never enable from the generic SCP binding. */
++#define IPI_OUT_ELLIPTIC_ULTRA_0 50
++#define IPI_IN_ELLIPTIC_ULTRA_0 51
++#define PIN_OUT_SIZE_ELLIPTIC_ULTRA_0 10
++#define SCP_ELLIPTIC_DEBUG_MEM 20
++static_assert(sizeof(elliptic_ipi_host_to_scp_message_t) == 40);
++static_assert(sizeof(elliptic_ipi_scp_to_host_message_t) == 40);
++
+ // #define USND_IPI_SEND_BUFFER_LENGTH 62
+ // #define PIN_OUT_SIZE_AUDIO_USND_1 64
+ // #define USND_IPI_RECEIVE_LENGTH 62
+@@ -61,7 +69,10 @@
+ 			scp_get_reserve_mem_virt(SCP_ELLIPTIC_DEBUG_MEM);
+ 		debug_segment.size =
+ 			scp_get_reserve_mem_size(SCP_ELLIPTIC_DEBUG_MEM);
+-		debug_segment.reserved = 1;
++		if (!debug_segment.phys || !debug_segment.virt ||
++		    debug_segment.size != ELLIPTIC_DEBUG_DATA_SIZE * ELLIPTIC_DRAM_PAYLOAD_MAX_OFFSET)
++			return -ENODEV;
++		smp_store_release(&debug_segment.reserved, 1);
+ 	}
+ 	return elliptic_data_io_write(ELLIPTIC_INIT_DEBUG_SEGMENT,
+ 				(const char *)&debug_segment,
+@@ -144,7 +155,7 @@
+                     current_ipi_counter, target_ipi_message_count);
+             current_ipi_counter = target_ipi_message_count - ELLIPTIC_DRAM_PAYLOAD_MAX_OFFSET;
+         }
+-        if (debug_segment.reserved == 0) {
++        if (!smp_load_acquire(&debug_segment.reserved)) {
+             dram_payload = NULL;
+         }
+         else {
+@@ -157,6 +168,8 @@
+             // check if payload is in dram buffer
+             if( NULL != ( header = get_header( dram_payload, current_ipi_counter ) ) ) 
+             {
++                if (header->data_size > sizeof(*dram_payload) - sizeof(*header))
++                    continue;
+                 payload = header + 1;
+                 via_str = "dram";
+             }
+@@ -253,19 +266,14 @@
+     if (ret != sizeof(elliptic_ipi_scp_to_host_message_t)) {
+         pr_err("[ELUS] IPI handler push message error, size=%u", ret);
+     }
+-    if (elliptic_ipi_handler_data.task_running == 0) {
+-        tasklet_hi_schedule(&elliptic_ipi_handler_data.handle_task);
+-    }
+-    else {
+-        pr_err("[ELUS] %s() tasklet already running", __func__);
+-    }
++    tasklet_hi_schedule(&elliptic_ipi_handler_data.handle_task);
+ 	return 0;
+ 
+ }
+ 
+ int elliptic_data_io_initialize(void)
+ {
+-	enum scp_ipi_status status;
++	int status;
+ 	current_ipi_counter = 0;
+ 	spin_lock_init(&elliptic_ipi_handler_data.tasklet_fifo_isr_spinlock);
+ 	
+@@ -282,7 +290,8 @@
+ 		(mbox_pin_cb_t)elliptic_data_io_ipi_handler, NULL,
+ 		&usnd_ipi_receive);
+ 
+-	if (status != SCP_IPI_DONE) {
++	if (status != IPI_ACTION_DONE) {
++		kfifo_free(&elliptic_ipi_handler_data.fifo);
+ 		pr_err("[ELUS] failed to register scp ipi");
+ 		return -1;
+ 	}else{
+@@ -342,7 +351,7 @@
+ 	if (ipi_result != IPI_ACTION_DONE) {
+ 		pr_err("[ELUS] %s failed to send %d \n", __func__, ipi_result);
+ 		mutex_unlock(&ipi_send_mutex);
+-		return 0;
++		return -EIO;
+ 	}
+ 
+ 	mutex_unlock(&ipi_send_mutex);
+@@ -353,9 +362,8 @@
+ 
+ int elliptic_data_io_cleanup(void)
+ {
+-	pr_info("[ELUS] Unimplemented");
++	mtk_ipi_unregister(&scp_ipidev, IPI_IN_ELLIPTIC_ULTRA_0);
+     tasklet_kill(&elliptic_ipi_handler_data.handle_task);
+-	spin_unlock(&elliptic_ipi_handler_data.tasklet_fifo_isr_spinlock);
+     kfifo_free(&elliptic_ipi_handler_data.fifo);
+ 	return 0;
+ }

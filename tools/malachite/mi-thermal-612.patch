@@ -1,0 +1,543 @@
+--- a/drivers/thermal/xiaomi/mi_thermal_interface.c
++++ b/drivers/thermal/xiaomi/mi_thermal_interface.c
+@@ -16,13 +16,11 @@
+ #include <linux/pm_qos.h>
+ #include <linux/cpufreq.h>
+ #include <linux/kobject.h>
+-#include <linux/kernfs.h>
++#include <linux/platform_device.h>
+ #include <linux/workqueue.h>
+ #include <linux/power_supply.h>
+-#include "../../../../../kernel-6.1/drivers/base/base.h"
+ #include "../../power/supply/mtk_charger.h"
+ 
+-#include "../../../../../kernel-6.1/drivers/thermal/thermal_core.h"
+ 
+ 
+ #if IS_ENABLED(CONFIG_MI_DISP_NOTIFIER)
+@@ -44,23 +42,15 @@
+ #ifdef CONFIG_MI_THERMAL_MULTI_CHARGE
+ 	struct delayed_work work;
+ #endif
+-	struct class *class;
++	const struct class *class;
+ 	struct attribute_group attrs;
+ };
+ 
+ 
+-struct freq_table {
+-	u32 frequency;
+-};
+-
+-struct cpufreq_device {
+-	int id;
+-	unsigned int cpufreq_state;
+-	unsigned int max_level;
+-	struct freq_table *freq_table;	/* In descending order */
++struct cpu_limit {
+ 	struct cpufreq_policy *policy;
++	struct freq_qos_request req;
+ 	struct list_head node;
+-	struct freq_qos_request *qos_req;
+ };
+ 
+ #ifdef CONFIG_MI_THERMAL_ATC_ENABLE
+@@ -88,140 +78,88 @@
+ static atomic_t flash_state = ATOMIC_INIT(0);
+ static atomic_t wifi_limit = ATOMIC_INIT(0);
+ static atomic_t thermal_max_brightness = ATOMIC_INIT(0);
++static DEFINE_MUTEX(message_lock);
+ static char boost_buf[128];
+ const char *board_sensor;
+ static char board_sensor_temp[128];
+ 
+ static LIST_HEAD(cpufreq_dev_list);
+ static DEFINE_MUTEX(cpufreq_list_lock);
+-static DEFINE_PER_CPU(struct freq_qos_request, qos_req);
+-
+-static int cpufreq_set_level(struct cpufreq_device *cdev,
+-		unsigned long state)
++static int cpu_limits_set_level(unsigned int cpu, unsigned int max_freq)
+ {
+-	/* Request state should be less than max_level */
+-	if (WARN_ON(state > cdev->max_level))
+-		return -EINVAL;
+-
+-	/* Check if the old cooling action is same as new cooling action */
+-	if (cdev->cpufreq_state == state)
+-		return 0;
+-
+-	cdev->cpufreq_state = state;
+-
+-	return freq_qos_update_request(cdev->qos_req,cdev->freq_table[state].frequency);
+-}
++	struct cpu_limit *entry;
++	int ret = -ENODEV;
+ 
+-void cpu_limits_set_level(unsigned int cpu, unsigned int max_freq)
+-{
+-	struct cpufreq_device *cpufreq_dev;
+-	unsigned int level = 0;
+-
+-	list_for_each_entry(cpufreq_dev, &cpufreq_dev_list, node) {
+-		if (cpufreq_dev->id == cpu) {
+-			for (level = 0; level <= cpufreq_dev->max_level; level++) {
+-				int target_freq = cpufreq_dev->freq_table[level].frequency;
+-				if (max_freq >= target_freq) {
+-					cpufreq_set_level(cpufreq_dev, level);
+-					break;
+-				}
+-			}
+-			break;
++	if (cpu >= nr_cpu_ids)
++		return -EINVAL;
++	mutex_lock(&cpufreq_list_lock);
++	list_for_each_entry(entry, &cpufreq_dev_list, node) {
++		struct cpufreq_frequency_table *pos;
++		unsigned int best = 0, floor = UINT_MAX;
++
++		if (!cpumask_test_cpu(cpu, entry->policy->related_cpus))
++			continue;
++		cpufreq_for_each_valid_entry(pos, entry->policy->freq_table) {
++			floor = min(floor, pos->frequency);
++			if (pos->frequency <= max_freq)
++				best = max(best, pos->frequency);
+ 		}
++		if (floor != UINT_MAX)
++			ret = freq_qos_update_request(&entry->req, best ?: floor);
++		break;
+ 	}
++	mutex_unlock(&cpufreq_list_lock);
++	return ret < 0 ? ret : 0;
+ }
+ 
+-static unsigned int find_next_max(struct cpufreq_frequency_table *table,
+-		unsigned int prev_max)
++static void destroy_thermal_cpu(void)
+ {
+-	struct cpufreq_frequency_table *pos;
+-	unsigned int max = 0;
+-	cpufreq_for_each_valid_entry(pos, table) {
+-		if (pos->frequency > max && pos->frequency < prev_max)
+-			max = pos->frequency;
++	struct cpu_limit *entry, *tmp;
++
++	list_for_each_entry_safe(entry, tmp, &cpufreq_dev_list, node) {
++		freq_qos_remove_request(&entry->req);
++		cpufreq_cpu_put(entry->policy);
++		list_del(&entry->node);
++		kfree(entry);
+ 	}
+-	return max;
+ }
+ 
+ static int cpu_thermal_init(void)
+ {
+ 	int cpu, ret;
+-	struct cpufreq_policy *policy;
+-	struct freq_qos_request *req;
++	cpumask_t seen;
+ 
++	cpumask_clear(&seen);
+ 	for_each_possible_cpu(cpu) {
+-		unsigned int i;
+-		unsigned int freq;
+-		struct cpufreq_device *cpufreq_dev;
++		struct cpu_limit *entry;
++		struct cpufreq_policy *policy;
+ 
+-		req = &per_cpu(qos_req, cpu);
++		if (cpumask_test_cpu(cpu, &seen))
++			continue;
+ 		policy = cpufreq_cpu_get(cpu);
+-		if (!policy) {
+-			pr_err("%s: cpufreq policy not found for cpu%d\n",
+-					__func__, cpu);
+-			return -ESRCH;
+-		}
+-		printk(KERN_ERR "%s cpu=%d\n", __func__, cpu);
+-
+-		i = cpufreq_table_count_valid_entries(policy);
+-		if (!i) {
+-			pr_debug("%s: CPUFreq table not found or has no valid entries\n",
+-					__func__);
++		if (!policy)
++			return -EPROBE_DEFER;
++		if (!policy->freq_table) {
++			cpufreq_cpu_put(policy);
+ 			return -ENODEV;
+ 		}
+-
+-		cpufreq_dev = kzalloc(sizeof(*cpufreq_dev), GFP_KERNEL);
+-		if (!cpufreq_dev)
+-			return -ENOMEM;
+-
+-		cpufreq_dev->policy = policy;
+-		cpufreq_dev->qos_req = req;
+-
+-		/* max_level is an index, not a counter */
+-		cpufreq_dev->max_level = i - 1;
+-		cpufreq_dev->id = policy->cpu;
+-
+-		cpufreq_dev->freq_table = kmalloc_array(i,
+-				sizeof(*cpufreq_dev->freq_table),
+-				GFP_KERNEL);
+-		if (!cpufreq_dev->freq_table)
++		entry = kzalloc(sizeof(*entry), GFP_KERNEL);
++		if (!entry) {
++			cpufreq_cpu_put(policy);
+ 			return -ENOMEM;
+-
+-		/* Fill freq-table in descending order of frequencies */
+-		for (i = 0, freq = -1; i <= cpufreq_dev->max_level; i++) {
+-			freq = find_next_max(policy->freq_table, freq);
+-			cpufreq_dev->freq_table[i].frequency = freq;
+-
+-			/* Warn for duplicate entries */
+-			if (!freq)
+-				pr_warn("%s: table has duplicate entries\n", __func__);
+-			else
+-				pr_debug("%s: freq:%u KHz\n", __func__, freq);
+ 		}
+-
+-		ret = freq_qos_add_request(&policy->constraints,
+-				cpufreq_dev->qos_req, FREQ_QOS_MAX,
+-				cpufreq_dev->freq_table[0].frequency);
++		entry->policy = policy;
++		ret = freq_qos_add_request(&policy->constraints, &entry->req,
++					   FREQ_QOS_MAX, FREQ_QOS_MAX_DEFAULT_VALUE);
+ 		if (ret < 0) {
+-			pr_err("%s: Failed to add freq constraint (%d)\n", __func__,
+-					ret);
++			cpufreq_cpu_put(policy);
++			kfree(entry);
+ 			return ret;
+ 		}
+-		mutex_lock(&cpufreq_list_lock);
+-		list_add(&cpufreq_dev->node, &cpufreq_dev_list);
+-		mutex_unlock(&cpufreq_list_lock);
+-	}
+-	return ret;
+-}
+-
+-static void destory_thermal_cpu(void){
+-	struct cpufreq_device *priv, *tmp;
+-	list_for_each_entry_safe(priv, tmp, &cpufreq_dev_list, node) {
+-		freq_qos_remove_request(priv->qos_req);
+-		list_del(&priv->node);
+-		kfree(priv->freq_table);
+-		kfree(priv);
++		cpumask_or(&seen, &seen, policy->related_cpus);
++		list_add(&entry->node, &cpufreq_dev_list);
+ 	}
++	return 0;
+ }
+ 
+ static ssize_t
+@@ -296,13 +234,16 @@
+ {
+ 	unsigned int cpu;
+ 	unsigned int max;
++	int ret;
+ 
+ 	if (sscanf(buf, "cpu%u %u", &cpu, &max) != 2) {
+ 		pr_err("input param error, can not prase param\n");
+ 		return -EINVAL;
+ 	}
+ 
+-	cpu_limits_set_level(cpu, max);
++	ret = cpu_limits_set_level(cpu, max);
++	if (ret)
++		return ret;
+ 
+ 	return len;
+ }
+@@ -361,15 +302,23 @@
+ thermal_boost_show(struct device *dev,
+ 		struct device_attribute *attr, char *buf)
+ {
+-	return snprintf(buf, PAGE_SIZE, boost_buf);
++	ssize_t n;
++
++	mutex_lock(&message_lock);
++	n = sysfs_emit(buf, "%s", boost_buf);
++	mutex_unlock(&message_lock);
++	return n;
+ }
+ 
+ 	static ssize_t
+ thermal_boost_store(struct device *dev,
+ 		struct device_attribute *attr, const char *buf, size_t len)
+ {
+-	int ret;
+-	ret = snprintf(boost_buf, BOOST_BUFFER_SIZE, buf);
++	if (len >= sizeof(boost_buf))
++		return -E2BIG;
++	mutex_lock(&message_lock);
++	strscpy(boost_buf, buf, sizeof(boost_buf));
++	mutex_unlock(&message_lock);
+ 	return len;
+ }
+ 
+@@ -483,7 +432,12 @@
+ thermal_board_sensor_temp_show(struct device *dev,
+ 		struct device_attribute *attr, char *buf)
+ {
+-	return snprintf(buf, PAGE_SIZE, board_sensor_temp);
++	ssize_t n;
++
++	mutex_lock(&message_lock);
++	n = sysfs_emit(buf, "%s", board_sensor_temp);
++	mutex_unlock(&message_lock);
++	return n;
+ }
+ 
+ static ssize_t
+@@ -493,13 +447,15 @@
+ 	int ret = 0;
+ 	int val = -1;
+ 
+-	snprintf(board_sensor_temp, BOARD__BUFFER_SIZE, buf);
+-	val = simple_strtol(buf, NULL, 10);
+-	ret = charger_notifier_call_cnain(THERMAL_BOARD_TEMP, val/100);
+-	if (ret) {
+-		pr_err("%s: charger_notifier_call_cnain error:%d\n", __func__, ret);
+-	}
+-
++	ret = kstrtoint(buf, 10, &val);
++	if (ret)
++		return ret;
++	ret = notifier_to_errno(charger_notifier_call_cnain(THERMAL_BOARD_TEMP, val / 100));
++	if (ret)
++		return ret;
++	mutex_lock(&message_lock);
++	strscpy(board_sensor_temp, buf, sizeof(board_sensor_temp));
++	mutex_unlock(&message_lock);
+ 	return len;
+ }
+ 
+@@ -653,14 +609,12 @@
+ static int usb_online_callback(struct notifier_block *nb,
+ 		unsigned long val, void *data)
+ {
+-	static struct power_supply *usb_psy;
++	struct power_supply *usb_psy = data;
+ 	struct power_supply *psy = data;
+ 	union power_supply_propval ret = {0,};
+ 	int err = 0;
+ 	if (strcmp(psy->desc->name, "usb"))
+ 		return NOTIFY_OK;
+-	if (!usb_psy)
+-		usb_psy = power_supply_get_by_name("usb");
+ 	if (usb_psy) {
+ 		err = power_supply_get_property(usb_psy,
+ 				POWER_SUPPLY_PROP_ONLINE, &ret);
+@@ -678,18 +632,14 @@
+ #endif
+ static int of_parse_thermal_message(void)
+ {
+-	struct device_node *np;
++	struct device_node *np = of_find_node_by_name(NULL, "thermal-message");
++	int ret;
+ 
+-	np = of_find_node_by_name(NULL, "thermal-message");
+ 	if (!np)
+-		return -EINVAL;
+-
+-	if (of_property_read_string(np, "board-sensor", &board_sensor))
+-		return -EINVAL;
+-
+-	pr_info("%s board sensor: %s\n", __func__, board_sensor);
+-
+-	return 0;
++		return -ENODEV;
++	ret = of_property_read_string(np, "board-sensor", &board_sensor);
++	of_node_put(np);
++	return ret;
+ }
+ 
+ static struct attribute *mi_thermal_dev_attr_group[] = {
+@@ -757,114 +707,93 @@
+ }
+ #endif
+ 
+-static void create_thermal_message_node(void)
++static void usb_online_work(struct work_struct *work)
+ {
+-	int ret = 0;
+-	struct kernfs_node *sysfs_sd = NULL;
+-	struct kernfs_node *thermal_sd = NULL;
+-	struct kernfs_node *class_sd = NULL;
+-	struct class *cls = NULL;
+-	struct subsys_private *cp = NULL;
+-	struct kobject *kobj_tmp = NULL;
+-
+-	sysfs_sd = kernel_kobj->sd->parent;
+-	if (!sysfs_sd) {
+-		printk(KERN_ERR "%s: sysfs_sd is NULL\n", __func__);
+-	} else {
+-		class_sd = kernfs_find_and_get(sysfs_sd, "class");
+-		if (!class_sd) {
+-			printk(KERN_ERR "%s:can not find class_sd\n", __func__);
+-		} else {
+-			thermal_sd = kernfs_find_and_get(class_sd, "thermal");
+-			if (thermal_sd) {
+-				kobj_tmp = (struct kobject *)thermal_sd->priv;
+-				if (kobj_tmp) {
+-					cp = to_subsys_private(kobj_tmp);
+-					cls = cp->class;
+-				} else {
+-					printk(KERN_ERR "%s:can not find thermal kobj\n", __func__);
+-				}
+-			} else {
+-				printk(KERN_ERR "%s:can not find thermal_sd\n", __func__);
+-			}
+-		}
+-	}
+-	if (!mi_thermal_dev.class && cls) {
+-		mi_thermal_dev.class = cls;
+-		mi_thermal_dev.dev = device_create(mi_thermal_dev.class, NULL, 'H', NULL, "thermal_message");
+-		if (!mi_thermal_dev.dev) {
+-			pr_err("%s create device dev err\n", __func__);
+-			return;
+-		}
+-		mi_thermal_dev.attrs.attrs = mi_thermal_dev_attr_group;
+-		ret = sysfs_create_group(&mi_thermal_dev.dev->kobj, &mi_thermal_dev.attrs);
+-		if (ret) {
+-			pr_err("%s ERROR: Cannot create sysfs structure!:%d\n", __func__, ret);
+-			return;
+-		}
+-	}
++	sysfs_notify(&mi_thermal_dev.dev->kobj, NULL, "usb_online");
+ }
+ 
+-static void destroy_thermal_message_node(void)
++static int thermal_message_probe(struct platform_device *pdev)
+ {
+-	printk(KERN_ERR "%s:destroy_thermal_message_node", __func__);
+-	sysfs_remove_group(&mi_thermal_dev.dev->kobj, &mi_thermal_dev.attrs);
+-	if (NULL != mi_thermal_dev.class){
+-		device_destroy(mi_thermal_dev.class,'H');
+-		mi_thermal_dev.class = NULL;
+-	}
+-}
++	struct thermal_zone_device *tz;
++	struct mi_thermal_device *msg = &mi_thermal_dev;
++	int ret;
+ 
++	ret = of_parse_thermal_message();
++	if (ret)
++		return ret;
++	/* Use the existing MT6878 zone only to obtain the thermal class.
++	 * The board-sensor label is a userspace virtual sensor. */
++	tz = thermal_zone_get_zone_by_name("soc_max");
++	if (IS_ERR(tz))
++		return -EPROBE_DEFER;
++	msg->class = thermal_zone_device(tz)->class;
++	ret = cpu_thermal_init();
++	if (ret)
++		goto out_cpu;
++	INIT_DELAYED_WORK(&msg->work, usb_online_work);
++	msg->dev = device_create(msg->class, NULL, 0, NULL, "thermal_message");
++	if (IS_ERR(msg->dev)) {
++		ret = PTR_ERR(msg->dev);
++		goto out_cpu;
++	}
++	msg->attrs.attrs = mi_thermal_dev_attr_group;
++	ret = sysfs_create_group(&msg->dev->kobj, &msg->attrs);
++	if (ret)
++		goto out_dev;
++	sm.thermal_notifier.notifier_call = screen_state_for_thermal_callback;
++	ret = mi_disp_register_client(&sm.thermal_notifier);
++	if (ret)
++		goto out_group;
++	usb_state.psy_nb.notifier_call = usb_online_callback;
++	ret = power_supply_reg_notifier(&usb_state.psy_nb);
++	if (!ret)
++		return 0;
++	mi_disp_unregister_client(&sm.thermal_notifier);
++out_group:
++	sysfs_remove_group(&msg->dev->kobj, &msg->attrs);
++out_dev:
++	device_unregister(msg->dev);
++out_cpu:
++	destroy_thermal_cpu();
++	return ret;
++}
+ 
+-#ifdef CONFIG_MI_THERMAL_MULTI_CHARGE
+-static void usb_online_work(struct work_struct *work)
++static void thermal_message_remove(struct platform_device *pdev)
+ {
+-	sysfs_notify(&mi_thermal_dev.dev->kobj, NULL, "usb_online");
++	power_supply_unreg_notifier(&usb_state.psy_nb);
++	cancel_delayed_work_sync(&mi_thermal_dev.work);
++	mi_disp_unregister_client(&sm.thermal_notifier);
++	sysfs_remove_group(&mi_thermal_dev.dev->kobj, &mi_thermal_dev.attrs);
++	device_unregister(mi_thermal_dev.dev);
++	destroy_thermal_cpu();
+ }
+-#endif
++
++static struct platform_driver msg_driver = {
++	.driver.name = "malachite-thermal-message",
++	.probe = thermal_message_probe,
++	.remove = thermal_message_remove,
++};
++static struct platform_device *msg_device;
+ 
+ static int __init mi_thermal_interface_init(void)
+ {
+-	int result;
++	int ret = platform_driver_register(&msg_driver);
+ 
+-	#if IS_ENABLED(CONFIG_MI_DISP_NOTIFIER)
+-        sm.thermal_notifier.notifier_call = screen_state_for_thermal_callback;
+-	result = mi_disp_register_client(&sm.thermal_notifier);
+-    	if (result < 0) {
+-            printk(KERN_ERR"Thermal: register screen state callback failed\n");
+-    	}
+-	#endif
+-
+-	cpu_thermal_init();
+-	result = of_parse_thermal_message();
+-	if (result)
+-		printk(KERN_ERR "%s:Thermal: Can not parse thermal message node, return %d\n", __func__,result);
+-	create_thermal_message_node();
+-
+-#ifdef CONFIG_MI_THERMAL_MULTI_CHARGE
+-	usb_state.psy_nb.notifier_call=usb_online_callback;
+-	result =  power_supply_reg_notifier(&usb_state.psy_nb);
+-	if (result < 0) {
+-		pr_err("usb online notifier registration error. return: %d\n",
+-			result);
++	if (ret)
++		return ret;
++	msg_device = platform_device_register_simple(msg_driver.driver.name,
++						      PLATFORM_DEVID_NONE, NULL, 0);
++	if (IS_ERR(msg_device)) {
++		platform_driver_unregister(&msg_driver);
++		return PTR_ERR(msg_device);
+ 	}
+-
+-	INIT_DELAYED_WORK(&mi_thermal_dev.work, usb_online_work);
+-#endif
+ 	return 0;
+ }
+ 
+ static void __exit mi_thermal_interface_exit(void)
+ {
+-	#ifdef CONFIG_MI_THERMAL_MULTI_CHARGE
+-	if (mi_thermal_dev.dev)
+-	cancel_delayed_work_sync(&mi_thermal_dev.work);
+-	#endif
+-	#if IS_ENABLED(CONFIG_MI_DISP_NOTIFIER)
+-	mi_disp_unregister_client(&sm.thermal_notifier);
+-	#endif
+-	destroy_thermal_message_node();
+-	destory_thermal_cpu();
++	platform_device_unregister(msg_device);
++	platform_driver_unregister(&msg_driver);
+ }
+ 
+ module_init(mi_thermal_interface_init);
