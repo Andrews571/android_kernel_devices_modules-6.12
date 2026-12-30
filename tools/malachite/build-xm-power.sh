@@ -29,6 +29,11 @@ for unit in mtk_pe mtk_pe2 mtk_pe4 mtk_pe4_5 mtk_pd mtk_chg_type_det mt6375-char
     grep -Eq '^static int [a-zA-Z0-9_]+_remove\(struct platform_device' "$b/$unit.c"
     sed -i -E '/^static int [a-zA-Z0-9_]+_remove\(struct platform_device/,/^}/ { s/^static int/static void/; s/return 0;/return;/; }' "$b/$unit.c"
 done
+# USB type lists became bitmasks. Retain all four advertised source types.
+sed -i '/^static enum power_supply_usb_type mt6375_chg_psy_usb_types\[\] = {/,/^};/d
+s/\.usb_types = mt6375_chg_psy_usb_types,/.usb_types = BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN) | BIT(POWER_SUPPLY_USB_TYPE_SDP) | BIT(POWER_SUPPLY_USB_TYPE_CDP) | BIT(POWER_SUPPLY_USB_TYPE_DCP),/
+/\.num_usb_types = ARRAY_SIZE(mt6375_chg_psy_usb_types),/d' "$b/mt6375-charger.c"
+audit="$PWD/tools/malachite/drm/audit.py"
 cat > "$b/Kbuild" <<EOF
 LINUXINCLUDE := -I$b/xm-lbat -I$work/include -I$PWD/include -I$PWD/include/uapi \$(LINUXINCLUDE)
 ccflags-y += -I$tc -I$tc/inc -I$m/include -I$m/include/mt-plat -I$m/power_throttling -I$b
@@ -115,5 +120,7 @@ if len(graph) != 17:
 print("Isolated Xiaomi dependency order", list(TopologicalSorter(graph).static_order()))
 print("Verified Xiaomi imports", checked)
 PY
+    mkdir -p "$MALACHITE_EXPORTS/xiaomi"
+    MALACHITE_EXPORTS="$MALACHITE_EXPORTS/xiaomi" python3 "$audit" collect "$b"
     cp Module.symvers "$MALACHITE_EXPORTS/xm-policy.symvers"
 fi

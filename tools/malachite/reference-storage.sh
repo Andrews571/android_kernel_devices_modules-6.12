@@ -74,3 +74,6 @@ fetch_reference modules.load.system "$dir/system"
 fetch_reference modules.load.vendor "$dir/vendor"
 python3 tools/malachite/partition-plan.py "$dir/list" "$dir/recovery" "$dir/system" "$dir/vendor"
 python3 tools/malachite/check-image-pair.py "$dir"
+if [[ -f "$MALACHITE_EXPORTS/xiaomi/evidence/snd_soc_mt6878_afe.json" ]]; then
+    python3 tools/malachite/stage-xiaomi.py "${1:-/tmp/k}" "$dir/list" "$dir/recovery" "$dir/system" "$dir/vendor"
+fi

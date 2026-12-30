@@ -112,6 +112,7 @@ on:
       - tools/malachite/check-ffa.py
       - tools/malachite/reference-storage.sh
       - tools/malachite/check-image-pair.py
+      - tools/malachite/stage-xiaomi.py
       - tools/malachite/stage-ramdisk.py
       - tools/malachite/test-vendor-boot.sh
       - tools/malachite/link-iommu.sh
@@ -257,3 +258,14 @@ jobs:
       - name: Inspect pinned FMIUI first-stage module metadata
         if: ${{ !cancelled() && env.MALACHITE_EXPORTS != '' }}
         run: bash tools/malachite/reference-storage.sh
+      - name: Retain unsigned module test inputs for offline layout checks
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: xm-layout-inputs-test-only
+          retention-days: 2
+          if-no-files-found: error
+          path: |
+            ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/modules.cpio.lz4
+            ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/manifest.json
+            ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/vendor_dlkm.img
+            ${{ env.MALACHITE_EXPORTS }}/xiaomi/evidence/*.json

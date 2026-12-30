@@ -272,6 +272,14 @@ for key in MTK_TINYSYS_VCP_SUPPORT MTK_TINYSYS_SCP_SUPPORT MTK_TINYSYS_SSPM_SUPP
     grep -qx "CONFIG_$key=m" "$cfg"
     echo "ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
+# Preserve only the adapted AFE sources for a separate Xiaomi audio build.
+afe="$MALACHITE_EXPORTS/xm-afe"
+mkdir -p "$afe/sound/soc/mediatek"
+cp -r "$out"/sound/soc/mediatek/{mt6878,common,audio_dsp,audio_scp} "$afe/sound/soc/mediatek/"
+cp -r "$snd/ultrasound" "$afe/sound/soc/mediatek/"
+grep -E '^(LINUXINCLUDE|ccflags-y|snd-soc-mt6878-afe-y)' "$out/Kbuild" | sed "s|$out/|$afe/|g" > "$afe/Kbuild"
+echo 'obj-m := snd-soc-mt6878-afe.o' >> "$afe/Kbuild"
+echo 'ccflags-y += -DCONFIG_MTK_ULTRASND_PROXIMITY_MODULE=1' >> "$afe/Kbuild"
 providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,xm-auth,cpufreq,blocktag}.symvers)
 make -C "$kernel" ARCH=arm64 LLVM=1 -j3 -k M="$out" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
 for mod in "${mods[@]}"; do

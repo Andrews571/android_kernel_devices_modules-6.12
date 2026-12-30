@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Validate a second, internally consistent Xiaomi charging and audio graph."""
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import sys
+
+here = Path(__file__).resolve().parent
+root = Path(os.environ["MALACHITE_EXPORTS"])
+xm = root / "xiaomi"
+kernel = Path(sys.argv[1])
+audit = runpy.run_path(str(here / "drm/audit.py"))
+stage = runpy.run_path(str(here / "stage-ramdisk.py"))
+plan = runpy.run_path(str(here / "partition-plan.py"))
+generic = stage["inventory"](root)
+changed = stage["inventory"](xm)
+if len(changed) != 20 or not {"mi_thermal_interface", "elliptic_ultrasound",
+        "snd_soc_mt6878_afe", "mtk_charger_framework", "mt6375_battery",
+        "mt6375_charger", "pd_single_cp_manager"} <= changed.keys():
+    raise ValueError(sorted(changed))
+print("Xiaomi additional drivers", sorted(changed.keys() - generic.keys()))
+for name, ko in generic.items():
+    if name not in changed:
+        for src in (ko, ko.with_suffix(".ko.sha256"), root/"evidence"/(name+".json")):
+            os.link(src, xm/src.parent.name/src.name)
+shutil.copytree(root/"standard", xm/"standard", copy_function=os.link)
+mods = stage["evidence"](xm)
+ack = (kernel/"Module.symvers").read_text()
+for profile in ("standard", "ISE"):
+    current = dict(mods)
+    if profile == "standard":
+        for n in ("ise_lpm", "mtk_ise_mailbox"):
+            del current[n]
+        current.update(stage["evidence"](xm/"standard"))
+    graph = audit["verify"](current, ack)
+    for client, required in {
+            "mi_thermal_interface": {"mediatek_drm","mtk_charger_framework"},
+            "elliptic_ultrasound": {"scp","mtk_tinysys_ipi"},
+            "snd_soc_mt6878_afe": {"elliptic_ultrasound","snd_soc_mtk_scp_ultra"},
+            "mt6375_battery": {"mtk_charger_framework","xm_lbat_policy"},
+            "pd_single_cp_manager": {"charger_class","mtk_charger_framework","adapter_class"},
+    }.items():
+        if not required <= graph[client]:
+            raise ValueError((client, graph[client]))
+    print("Verified Xiaomi graph", profile, len(graph))
+requests = {label: plan["read"](Path(arg)) for label,arg in zip(plan["labels"],sys.argv[2:],strict=True)}
+for profile in ("standard","ISE"):
+    stage["build"](xm, profile, {k: requests[k] for k in plan["labels"][:2]}, kernel)
+    plan["build"](xm, profile, requests)
+    folder = xm/("test-"+profile)
+    data = json.loads((folder/"partition-plan/manifest.json").read_text())
+    pending = set(data["unresolved"]["vendor"])
+    if pending != {"migt", "fpsgo"} or data["flashable"] is not False:
+        raise ValueError(pending)
+    print("Xiaomi staging only", profile, "unresolved vendor", sorted(pending))

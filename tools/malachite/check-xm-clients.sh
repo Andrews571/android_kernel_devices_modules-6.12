@@ -99,4 +99,12 @@ else:
         print(n, imports[n])
 print("Verified isolated client", ko.name, len(imports), "imports")
 PY
+    MALACHITE_EXPORTS="$MALACHITE_EXPORTS/xiaomi" python3 tools/malachite/drm/audit.py collect "$dir"
 done
+afe="$MALACHITE_EXPORTS/xm-afe"
+providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,xm-auth,cpufreq,blocktag}.symvers "$el/Module.symvers")
+make -s -C "$kernel" ARCH=arm64 LLVM=1 -j4 M="$afe" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+audio="$afe/snd-soc-mt6878-afe.ko"
+llvm-nm -u "$audio" | grep -w elliptic_add_platform_controls
+modinfo -F depends "$audio"
+MALACHITE_EXPORTS="$MALACHITE_EXPORTS/xiaomi" python3 tools/malachite/drm/audit.py collect "$afe"
