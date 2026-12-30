@@ -9,6 +9,8 @@ fhctl.ko
 clk-dbg-mt6878.ko
 mtk-vmm-notifier.ko
 gz_trusty_mod.ko
+gz_irq_mod.ko
+gz_virtio_mod.ko
 gz_ipc_mod.ko
 gz_tz_system.ko
 cmdq-sec-drv.ko
@@ -90,6 +92,8 @@ wifi_cooling.ko
 cpudvfs.ko
 vcp.ko
 iommu_gz.ko
+apu_top.ko
+apusys.ko
 tmem_ffa.ko
 mtk_sec_heap.ko
 cpufreq_sugov_ext.ko
@@ -147,8 +151,6 @@ mtk-composite.ko
 flashlight.ko
 lm3644.ko
 flashlights-led191.ko
-gz_irq_mod.ko
-gz_virtio_mod.ko
 gz_main_mod.ko
 gz_log_mod.ko
 camera_af_media.ko
@@ -177,8 +179,6 @@ mtk_usb_f_rndis.ko
 clk-disable-unused.ko
 mtk-pm-domain-disable-unused.ko
 hbt.ko
-apu_top.ko
-apusys.ko
 widevine_driver.ko
 task_turbo.ko
 mtk_perf_common.ko

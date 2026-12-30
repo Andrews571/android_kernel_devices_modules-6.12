@@ -112,13 +112,13 @@ blocktag.ko
 cqhci.ko
 mtk-mmc-dbg.ko
 rpmb.ko
+phy-mtk-ufs.ko
 ise_lpm.ko
 mtk-ise-mailbox.ko
 ufs-mediatek-dbg.ko
 ufs-mediatek-mod.ko
 rpmb-mtk.ko
 mtk-mmc.ko
-phy-mtk-ufs.ko
 pidmap.ko
 mtk-pmic-keys.ko
 regulator-vibrator.ko
