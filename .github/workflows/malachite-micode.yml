@@ -10,23 +10,29 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Compare public 6.12 and stock trees without executing donor code
+      - name: Inspect MiCode 6.12 CFI objects and scheduler interfaces without executing donor code
         shell: bash
         run: |
           set -euo pipefail
-          for repo in Xiaomi_Kernel_OpenSource MTK_kernel_device_modules MTK_kernel_modules; do
-            git init -q "$repo"
-            cd "$repo"
-            git remote add origin "https://github.com/MiCode/$repo.git"
-            for ref in tanzanite-w-oss bsp-prague-w-oss yili-w-oss malachite-u-oss; do
-              git fetch -q --depth=1 --filter=blob:none origin "refs/heads/$ref"
-              echo "TREE $repo $ref $(git rev-parse FETCH_HEAD)"
-              git ls-tree -r --name-only FETCH_HEAD > ../paths
-              wc -l ../paths
-              grep -Ei '(^|[/_.-])(mi_?sched(ule)?|metis|migt|sla|mi_?perf|mi_?game|smart_cache|xm_chg_dfs|mi_?ev|mi_?binder|millet|mi_?memory|mi_?boost|mi_?net|mi_?guard|mi_?tuning|mi_?task|mi_?turbo|fpsgo)([/_.-]|$)' ../paths | grep -viE '/fpsgo[^/]*/' | head -100 || :
-              grep -i 'fpsgo' ../paths | cut -d/ -f1-5 | sort | uniq -c | head -20 || :
-              grep -Ei '/(xiaomi|miui)/' ../paths | cut -d/ -f1-4 | sort -u | head -40 || :
-              if grep -qx Makefile ../paths; then git show FETCH_HEAD:Makefile | head -6 || :; fi
+          git init -q modules
+          cd modules
+          git remote add origin https://github.com/MiCode/MTK_kernel_modules.git
+          for rev in 9fe8054b021c59e1abfc9c8ca52a9e6c19156749 e0b14d8ce52287d8527bbe88f7df88d3838a9251 d551f998612de82a72054885798654be82ae72b4; do
+            git fetch -q --depth=1 --filter=blob:none origin "$rev"
+            git checkout -q FETCH_HEAD -- fpsgo_cus
+            cd fpsgo_cus/src
+            echo "REV $rev"
+            sha256sum *no_ini.o fpsgo_main.c
+            for obj in *no_ini.o; do
+              file "$obj"
+              readelf -SW "$obj" | grep -E 'kcfi|__versions|modinfo' || :
+              nm -u "$obj" | awk '{print "NEED", $NF}'
+              nm -g --defined-only "$obj" | awk '{print "HAVE", $NF}'
             done
-            cd ..
+            cd ../..
           done
+          cd ..
+          git init -q dev
+          cd dev
+          git fetch -q --depth=1 --filter=blob:none https://github.com/MiCode/MTK_kernel_device_modules.git aca93549aa3b88cc2f271818ca7c071efc475e5a
+          git ls-tree -r --name-only FETCH_HEAD | grep -Ei 'mihw|mi_sched|turbosched|pkg_stat|fpsgo_v8/.*/xgf.*\.h|miuser' | head -100 || :
