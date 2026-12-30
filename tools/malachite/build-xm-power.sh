@@ -104,4 +104,5 @@ if len(graph) != 10:
 print("Isolated Xiaomi dependency order", list(TopologicalSorter(graph).static_order()))
 print("Verified Xiaomi imports", checked)
 PY
+    cp Module.symvers "$MALACHITE_EXPORTS/xm-policy.symvers"
 fi

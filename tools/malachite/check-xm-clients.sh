@@ -45,4 +45,58 @@ for pair in "$th:mi_thermal_interface" "$el:elliptic-ultrasound"; do
     echo "Non-ACK imports for $mod"
     comm -23 "$work/imports" "$work/ack"
 done
-exit "$failed"
+test "$failed" = 0
+[[ ${2:-} == --strict ]] || exit 0
+# Keep the Xiaomi charger ABI out of generic images. These modules remain
+# isolated until board routing and charger ownership have been verified.
+for pair in "$th:mi_thermal_interface" "$el:elliptic-ultrasound"; do
+    dir=${pair%:*}
+    mod=${pair#*:}
+    if [[ $dir == "$th" ]]; then
+        providers=("$MALACHITE_EXPORTS"/{drm,xm-policy}.symvers)
+    else
+        providers=("$MALACHITE_EXPORTS"/{gpu,modem}.symvers)
+    fi
+    make -s -C "$kernel" ARCH=arm64 LLVM=1 -j4 M="$dir" KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+    ko="$dir/$mod.ko"
+    test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+    echo "$mod.ko depends on $(modinfo -F depends "$ko")"
+    python3 - "$ko" "$kernel/Module.symvers" "${providers[@]}" <<'PY'
+from pathlib import Path
+from subprocess import check_output
+import sys
+ko = Path(sys.argv[1])
+exports = {}
+for path in sys.argv[2:]:
+    for line in Path(path).read_text().splitlines():
+        crc, sym, owner, *_ = line.split()
+        if sym in exports:
+            raise ValueError(sym)
+        exports[sym] = (int(crc, 16), Path(owner).name.replace("-", "_"))
+imports = {}
+deps = set()
+for row in check_output(["modprobe","--show-modversions",ko], text=True).splitlines():
+    crc, name = row.split()
+    expected, owner = exports[name]
+    if expected != int(crc,16):
+        raise ValueError(name)
+    imports[name] = owner
+    if owner != "vmlinux":
+        deps.add(owner)
+declared = check_output(["modinfo","-F","depends",ko],text=True).strip().replace("-","_").split(",")
+if not imports or deps != set(declared):
+    raise ValueError((deps, declared))
+if ko.stem == "mi_thermal_interface":
+    if imports["charger_notifier_call_cnain"] != "mtk_charger_framework":
+        raise ValueError("incorrect charger provider")
+    for n in ("mi_disp_register_client","mi_disp_unregister_client","thermal_zone_device",
+              "freq_qos_add_request","freq_qos_remove_request","freq_qos_update_request",
+              "power_supply_reg_notifier","power_supply_unreg_notifier"):
+        print(n, imports[n])
+else:
+    for n in ("scp_ipidev", "mtk_ipi_register","mtk_ipi_unregister","mtk_ipi_send",
+              "scp_get_reserve_mem_size"):
+        print(n, imports[n])
+print("Verified isolated client", ko.name, len(imports), "imports")
+PY
+done
