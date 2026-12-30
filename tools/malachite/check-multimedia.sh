@@ -32,6 +32,12 @@ git -C "$cam" apply "$base/tools/malachite/isp7sp-612.patch"
 sed -i 's/return vcp_ao;/return is_vcp_ao_ex();/' "$v/mtk_vcodec_dec.c"
 for side in dec enc; do
     id="V${side^^}_FEATURE_ID"
+    # vcp_status is loaded before the provider finishes probe. Its accessor
+    # returns NULL until vcp_set_fp(), but the IPI subsystem expects a device.
+    drv="$v/mtk_vcodec_${side}_drv.c"
+    test "$(grep -c 'dev = devm_kzalloc(mtk_smmu_get_shared_device' "$drv")" = 1
+    sed -i "/dev = devm_kzalloc(mtk_smmu_get_shared_device/i\\
+\\tif (!vcp_get_ipidev($id))\\n\\t\\treturn -EPROBE_DEFER;\\n" "$drv"
     sed -i -E "
         s/VCP_IOMMU_256MB1/VCP_IOMMU_VCP/g
         s/VCP_IOMMU_WORK_256MB2/VCP_IOMMU_WORK/g
