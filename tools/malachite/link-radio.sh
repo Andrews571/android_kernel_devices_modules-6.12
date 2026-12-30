@@ -41,7 +41,7 @@ cat > "$out/Kbuild" <<EOF
 subdir-ccflags-y += -I$out -I$PWD/include -I$PWD/include/uapi -I$PWD/drivers/misc/mediatek/include -I$PWD/drivers/misc/mediatek/include/mt-plat
 subdir-ccflags-y += -DCONFIG_CFG80211_MODULE=1 -DCONFIG_MAC80211_MODULE=1 -DCONFIG_MAC80211_RC_MINSTREL=1 -DCONFIG_MAC80211_RC_DEFAULT='"minstrel_ht"'
 subdir-ccflags-y += -DCONFIG_CFG80211_DEFAULT_PS=1 -DCONFIG_CFG80211_REQUIRE_SIGNED_REGDB=1 -DCONFIG_CFG80211_USE_KERNEL_REGDB_KEYS=1
-obj-m := xiaomi_wifi_gpio.o cpumaxfreq.o mi_sw_sync.o wireless/ mac80211/
+obj-m := lb.o perf_helper.o xiaomi_wifi_gpio.o cpumaxfreq.o mi_sw_sync.o wireless/ mac80211/
 EOF
 if [[ $2 == --strict ]]; then
 cat >> "$out/Kbuild" <<EOF
@@ -72,7 +72,7 @@ make -s -C "$kernel" ARCH=arm64 LLVM=1 -j4 -k M="$out" KBUILD_EXTRA_SYMBOLS="${p
     CONFIG_MTK_COMBO_CHIP_CONSYS_6878=y CONFIG_MTK_GPS_SUPPORT=y CONFIG_MTK_PLATFORM=mt6878 CONFIG_MTK_FM_CHIP=MT6635_FM CONNAC_VER=2_0 modules
 cat "$out/modules.order"
 if [[ $2 == --objects ]]; then exit 0; fi
-mods=(xiaomi_wifi_gpio cpumaxfreq mi_sw_sync cfg80211 mac80211 conninfra wmt_chrdev_wifi_connac2 bt_drv_6878 fmradio_drv_connac2x gps_drv_dl_v051)
+mods=(lb perf_helper xiaomi_wifi_gpio cpumaxfreq mi_sw_sync cfg80211 mac80211 conninfra wmt_chrdev_wifi_connac2 bt_drv_6878 fmradio_drv_connac2x gps_drv_dl_v051)
 for mod in "${mods[@]}"; do
     ko=$(find "$out" -type f -name "$mod.ko")
     test -f "$ko"

@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/malachite-perf-helper.yml
       - tools/malachite/board-compat/perf_helper.c
+      - tools/malachite/board-compat/lb.c
 permissions:
   actions: read
   contents: read
@@ -64,8 +65,8 @@ jobs:
       - name: Link the memory helper against the exact ACK
         run: |
           mkdir /tmp/helper
-          cp tools/malachite/board-compat/perf_helper.c /tmp/helper/
-          echo 'obj-m := perf_helper.o' > /tmp/helper/Kbuild
+          cp tools/malachite/board-compat/{perf_helper,lb}.c /tmp/helper/
+          echo 'obj-m := perf_helper.o lb.o' > /tmp/helper/Kbuild
           make -C /tmp/k M=/tmp/helper ARCH=arm64 LLVM=1 modules
           ko=/tmp/helper/perf_helper.ko
           llvm-readelf -h "$ko" | grep AArch64
@@ -73,3 +74,7 @@ jobs:
             strings "$ko" | grep -Fx "$name"
           done
           if strings "$ko" | grep -Fx kswapd_affinity; then exit 1; fi
+          llvm-readelf -h /tmp/helper/lb.ko | grep AArch64
+          for hook in read map_pages; do
+            llvm-nm -u /tmp/helper/lb.ko | grep -w "__tracepoint_android_vh_filemap_$hook"
+          done
