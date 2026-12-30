@@ -18,6 +18,11 @@ def key(path):
     return Path(path).stem.replace("-", "_")
 
 
+# On MT6878 the UFS host consumes a DT PHY, not an exported ELF symbol.
+# Keep board ordering constraints separate from the modpost/depmod graph.
+BOARD_BEFORE = {"ufs_mediatek_mod": ("phy_mtk_ufs",)}
+
+
 def plan(requests, graph):
     # Preserve the first request for each module and insert its providers first.
     ordered, visiting, done = [], set(), set()
@@ -28,6 +33,8 @@ def plan(requests, graph):
         if name in visiting or name not in graph:
             raise ValueError(f"cycle or unavailable dependency: {name}")
         visiting.add(name)
+        for provider in BOARD_BEFORE.get(name, ()):
+            add(provider)
         for provider in sorted(graph[name]):
             add(provider)
         visiting.remove(name)
@@ -45,10 +52,32 @@ def validate(order, graph):
     for name in order:
         if name in seen or name not in graph or not graph[name] <= seen:
             raise ValueError(f"bad load sequence at {name}")
+        for provider in BOARD_BEFORE.get(name, ()):
+            if provider not in seen:
+                raise ValueError(f"{provider} must precede {name}")
         seen.add(name)
 
 
 def test_plan():
+    host, phy = "ufs_mediatek_mod", "phy_mtk_ufs"
+    storage = {host: set(), phy: {"clock"}, "clock": set()}
+    for requests in ([host, phy], [phy, host], [host]):
+        order, missing = plan(requests, storage)
+        if order != ["clock", phy, host] or missing:
+            raise AssertionError((order, missing))
+        validate(order, storage)
+    for bad in ({host: set()}, {host: set(), phy: {host}}):
+        try:
+            plan([host], bad)
+        except ValueError:
+            continue
+        raise AssertionError(bad)
+    try:
+        validate(["clock", host, phy], storage)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("host accepted before PHY")
     graph = {"host": {"bus"}, "bus": set()}
     order, missing = plan(["host", "host", "other"], graph)
     if order != ["bus", "host"] or missing != ["other"]:
