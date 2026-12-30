@@ -39,6 +39,8 @@ on:
       - tools/malachite/link-media.sh
       - tools/malachite/link-isp.sh
       - tools/malachite/link-clients.sh
+      - tools/malachite/check-multimedia.sh
+      - tools/malachite/isp7sp-612.patch
       - tools/malachite/link-radio.sh
       - tools/malachite/check-wlan.sh
       - tools/malachite/link-aputop.sh

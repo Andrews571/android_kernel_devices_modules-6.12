@@ -29,6 +29,7 @@ sed -i '/^obj-y += imgsensor-glue/d' "$sensor/Kbuild"
 sed -Ei 's/__assign_str\(([[:alnum:]_]+),.*\);/__assign_str(\1);/' "$isp/mtk_cam-trace.h"
 sed -i 's/container_of_safe(work,/container_of(work,/' "$isp/mtk_cam-seninf-tsrec.c"
 git -C "$cam" apply "$base/tools/malachite/isp7sp-612.patch"
+sed -i 's/return vcp_ao;/return is_vcp_ao_ex();/' "$v/mtk_vcodec_dec.c"
 for side in dec enc; do
     id="V${side^^}_FEATURE_ID"
     sed -i -E "
@@ -64,13 +65,31 @@ EOF
 for key in MTK_TINYSYS_VCP_SUPPORT VIDEO_MEDIATEK_VCU MTK_SLBC MTK_CMDQ_MBOX_EXT MTK_AEE_FEATURE MTK_IOMMU_MISC_DBG MTK_MMDVFS MTK_MMDVFS_VCP MTK_CCU MTK_CCD_REMOTEPROC; do
     echo "subdir-ccflags-y += -DCONFIG_${key}_MODULE=1" >> "$out/Kbuild"
 done
+if [[ ${2:-} == --strict ]]; then
+    # The same V1 common objects already supply mtk-vcu in the vendor tier.
+    sed -i '/+= mtk-vcodec-common.o$/d' "$v/Kbuild"
+    providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,xm-auth,cpufreq,blocktag,clients,vcp-status}.symvers)
+    targets=(KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules)
+else
+    targets=(legacy/drivers/media/platform/mtk-vcodec/mtk-vcodec-{common,dec-v1,enc-v1}.o \
+    vendor/mediatek/kernel_modules/mtkcam/{camsys/isp7sp/cam/mtk-cam-isp7sp,imgsensor/src-v4l2/imgsensor}.o)
+fi
 make -s -C "$kernel" M="$out" ARCH=arm64 LLVM=1 -k -j4 DEVICE_MODULES_PATH="$out/device_modules" MTK_PLATFORM=mt6878 \
     CONFIG_MTK_IMGSENSOR_PROJECT=malachite CONFIG_BUILD_XIAOMI_CAMERA_IMAGE_NAMES=malachite CONFIG_CUSTOM_KERNEL_IMGSENSOR="$drivers" \
     CONFIG_VIDEO_MTK_ISP_CAMSYS=m CONFIG_MTK_V4L2_IMGSENSOR=m CONFIG_VIDEO_MEDIATEK_VCODEC_V1=y CONFIG_MTK_TINYSYS_VCP_SUPPORT=m \
     CONFIG_DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC=m CONFIG_VIDEO_MEDIATEK_VCU=m \
-    legacy/drivers/media/platform/mtk-vcodec/mtk-vcodec-{common,dec-v1,enc-v1}.o \
-    vendor/mediatek/kernel_modules/mtkcam/{camsys/isp7sp/cam/mtk-cam-isp7sp,imgsensor/src-v4l2/imgsensor}.o
+    "${targets[@]}"
 for name in $drivers; do llvm-nm "$sensor/imgsensor.o" | grep -w "${name}_entry"; done
 llvm-nm -u "$v"/mtk-vcodec-*.o "$isp/mtk-cam-isp7sp.o" "$sensor/imgsensor.o" | awk 'NF==2{print $NF}' | sort -u > "$out/imports"
 awk '{print $2}' "$kernel/Module.symvers" | sort -u > "$out/ack"
 comm -23 "$out/imports" "$out/ack"
+
+if [[ ${2:-} == --strict ]]; then
+    for ko in "$v"/mtk-vcodec-{dec,enc}-v1.ko "$sensor/imgsensor.ko" "$isp/mtk-cam-isp7sp.ko"; do
+        llvm-readelf -h "$ko" | grep AArch64
+        test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+        echo "${ko##*/} depends on $(modinfo -F depends "$ko")"
+        cp "$ko" "$out/"
+    done
+    python3 tools/malachite/drm/audit.py collect "$out"
+fi

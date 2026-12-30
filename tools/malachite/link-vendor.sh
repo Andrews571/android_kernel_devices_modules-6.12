@@ -63,7 +63,6 @@ cp -r "sound/soc/mediatek/common" "$out/clients/common"
 cp -r "sound/soc/mediatek/vow" "$out/clients/vow"
 cp -r "sound/soc/mediatek/ultrasound/ultra_scp" "$out/clients/ultra_scp"
 cp -r "sound/soc/codecs" "$out/clients/codecs"
-cp -r "drivers/media/platform/mtk-vcodec" "$out/clients/mtk-vcodec"
 # Build the Malachite variants in the disposable tree. Keep the 6.12 GPU ABI.
 legacy="$out/legacy"
 rev=034b70b1cbe1bb56f134bcb9d462daaec89aec7b
@@ -72,6 +71,9 @@ git -C "$legacy" remote add origin https://github.com/mt6878-devs/android_kernel
 git -C "$legacy" fetch -q --depth=1 --filter=blob:none origin "$rev"
 git -C "$legacy" checkout -q "$rev" -- drivers/regulator/et5904.c include/linux/hardware_info.h \
     drivers/misc/mediatek/{aw_haptic,si_haptic,simtray,nfc/nxp-i2c,nfc/p73-spi,pbm}
+# Keep the shared types and exported callbacks consistent with both V1 drivers.
+git -C "$legacy" checkout -q "$rev" -- drivers/media/platform/{mtk-vcodec,mtk-videobuf}
+cp -r "$legacy"/drivers/media/platform/{mtk-vcodec,mtk-videobuf} "$out/clients/"
 lm="$legacy/drivers/misc/mediatek"
 # Match the speaker IDs and I2S routes used by the MT6878 machine driver.
 git -C "$legacy" checkout -q "$rev" -- sound/soc/mediatek/common/mtk-sp-spk-amp.{h,c}
@@ -178,7 +180,7 @@ mtk-lpm-plat-v1-y := $(objects 'lpm/modules/platform/v1/*.c' 'lpm/modules/platfo
 mtk_perf_common-y := $(objects 'perf_common/*.c')
 ccflags-y += -I$m/adsp/include -I$m/adsp -I$m/mcupm/v2 -I$m/mcupm/v2/include -I$m/vcp/include -I$m/vcp/rv
 ccflags-y += -I$m/sensor/2.0/sensorhub -I$m/audio_ipi/include -I$m/audio_ipi/common -I$m/audio_ipi/v4 -I$m/audio_scp -I$m/aee
-ccflags-y += -I$PWD/drivers/clk/mediatek -I$PWD/drivers/media/platform/mtk-vcodec -I$PWD/sound/soc/codecs
+ccflags-y += -I$PWD/drivers/clk/mediatek -I$out/clients/mtk-vcodec -I$out/clients/mtk-videobuf -I$PWD/sound/soc/codecs
 ccflags-y += -I$snd/audio_dsp -I$snd/audio_scp -I$snd/vow -I$snd/ultrasound -I$snd/ultrasound/ultra_scp
 ccflags-y += -I$m/ccci_util -I$m/eccci -I$m/slbc -I$m/irq_monitor -I$m/emi -I$m/emi/inc
 ccflags-y += -I$m/aee/aed -I$PWD/drivers/media/platform/mtk-vcu -DCONFIG_DEVICE_MODULES_MTK_SMI_MODULE=1 -DCONFIG_MTK_TINYSYS_SAP_SUPPORT=1
@@ -196,6 +198,7 @@ mtk-scp-vow-y := clients/vow/mtk-scp-vow.o
 snd-soc-mtk-scp-ultra-y := clients/ultra_scp/mtk-scp-ultra-pcm.o clients/ultra_scp/mtk-scp-ultra-mem-control.o clients/ultra_scp/mtk-scp-ultra-platform-driver.o clients/ultra_scp/mtk-scp-ultra-common.o clients/ultra_scp/ultra_ipi.o
 mt6369-accdet-y := clients/codecs/mt6369-accdet.o
 snd-soc-mt6369-y := clients/codecs/mt6369.o
+CFLAGS_clients/mtk-vcodec/mtk_vcodec_util.o += -include linux/vmalloc.h
 mtk-vcodec-common-y := clients/mtk-vcodec/mtk_vcodec_util.o clients/mtk-vcodec/mtk_vcodec_intr.o clients/mtk-vcodec/mtk_vcodec_fence.o
 ccflags-y += -I$legacy/include -I$out/aw_haptic -I$out/si_haptic -I$m/flashlight -I$m/flashlight/v4l2
 LINUXINCLUDE := -I$out/pbm \$(LINUXINCLUDE)
