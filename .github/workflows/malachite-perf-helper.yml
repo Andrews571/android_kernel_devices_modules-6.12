@@ -6,6 +6,8 @@ on:
       - .github/workflows/malachite-perf-helper.yml
       - tools/malachite/board-compat/perf_helper.c
       - tools/malachite/board-compat/lb.c
+      - tools/malachite/test-lb.sh
+      - tools/malachite/test-perf.sh
 permissions:
   actions: read
   contents: read
@@ -62,6 +64,10 @@ jobs:
           diff -u /tmp/metadata/.config .config
           cmp include/config/kernel.release /tmp/metadata/include/config/kernel.release
           cp /tmp/metadata/Module.symvers .
+      - name: Exercise the host fixtures under ASan and UBSan
+        run: |
+          bash tools/malachite/test-lb.sh
+          bash tools/malachite/test-perf.sh
       - name: Link the memory helper against the exact ACK
         run: |
           mkdir /tmp/helper

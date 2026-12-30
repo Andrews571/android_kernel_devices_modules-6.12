@@ -55,6 +55,8 @@ static DEFINE_SPINLOCK(event_lock);
 static struct event *events;
 static struct app active;
 static unsigned int used;
+static u32 debug_uid = U32_MAX;
+static unsigned int debug_samples;
 static unsigned long deadline;
 static struct proc_dir_entry *directory;
 static struct class *lb_class;
@@ -76,8 +78,11 @@ static void capture(struct file *file, pgoff_t first, pgoff_t last)
 		return;
 	spin_lock_irqsave(&event_lock, flags);
 	if (events && uid == active.uid && used < MAX_EVENTS &&
-	    (!active.pid || active.pid == current->tgid || active.pid == current->pid))
+	    (active.pid <= 0 || active.pid == current->tgid || active.pid == current->pid)) {
 		events[used++] = (struct event){ get_file(file), first, last };
+		if (uid == debug_uid)
+			WRITE_ONCE(debug_samples, debug_samples + 1);
+	}
 	spin_unlock_irqrestore(&event_lock, flags);
 }
 
@@ -228,6 +233,7 @@ static int finish(bool save)
 	spin_lock_irqsave(&event_lock, flags);
 	batch = events;
 	WRITE_ONCE(events, NULL);
+	debug_uid = U32_MAX;
 	nr = used;
 	used = 0;
 	spin_unlock_irqrestore(&event_lock, flags);
@@ -285,9 +291,10 @@ static long lb_ioctl(struct file *file, unsigned int op, unsigned long arg)
 	if (op != CMD(9)) {
 		if (copy_from_user(&id, user, sizeof(id)))
 			return -EFAULT;
-		if (!id.name[0] || !memchr(id.name, 0, sizeof(id.name)))
+		if (op != CMD(2) && (!id.name[0] || !memchr(id.name, 0, sizeof(id.name))))
 			return -EINVAL;
-		memset(id.name + strlen(id.name), 0, sizeof(id.name) - strlen(id.name));
+		if (op != CMD(2))
+			memset(id.name + strlen(id.name), 0, sizeof(id.name) - strlen(id.name));
 	}
 	if (op == CMD(8) && get_user(capacity, &((struct info __user *)user)->size))
 		return -EFAULT;
@@ -298,13 +305,10 @@ static long lb_ioctl(struct file *file, unsigned int op, unsigned long arg)
 		ret = start(&id);
 		break;
 	case CMD(2):
-		/* Associate the post-fork PID with the same pending launch. */
-		if (!events || !same(&id, &active)) {
-			ret = -ENOENT;
-			break;
-		}
+		/* The reference copies only the UID for diagnostics. */
 		spin_lock_irq(&event_lock);
-		active.pid = id.pid;
+		debug_uid = id.uid;
+		debug_samples = 0;
 		spin_unlock_irq(&event_lock);
 		break;
 	case CMD(3):
@@ -376,6 +380,7 @@ static int summary(struct seq_file *seq, void *unused)
 	if (!capable(CAP_SYS_ADMIN))
 		return -EPERM;
 	mutex_lock(&control);
+	seq_printf(seq, "debug samples: %u\n", READ_ONCE(debug_samples));
 	seq_printf(seq, "total memory size %zu app_num: %u\n", bytes, count);
 	list_for_each_entry(r, &history, node)
 		seq_printf(seq, "app:%s, uid:%u, file num:%u, size:%llu\n",
