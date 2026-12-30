@@ -1,0 +1,30 @@
+name: Malachite MIGT inventory
+on:
+  push:
+    branches: [malachite/6.12-integration]
+    paths: [.github/workflows/malachite-migt-inventory.yml]
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -eu
+          pat='game_migt_|migt_sched_enable|oem_freq_hook|scale_exec_time\('
+          grep -rnE "$pat" drivers/misc/mediatek/sched || :
+          for src in yamaizano/MewType-kernel_device_modules-EX6.12 MiCode/MTK_kernel_device_modules; do
+            d=$(mktemp -d)
+            rev=1790233566c0179245afbf10a513e777691e3147
+            if [[ "$src" == MiCode/* ]]; then rev=aca93549aa3b88cc2f271818ca7c071efc475e5a; fi
+            git init -q "$d"
+            git -C "$d" remote add origin "https://github.com/$src.git"
+            git -C "$d" fetch -q --depth=1 --filter=blob:none origin "$rev"
+            git -C "$d" checkout -q FETCH_HEAD -- drivers/misc/mediatek/sched drivers/misc/xiaomi include/linux
+            echo "SOURCE $src"
+            (cd "$d"; grep -rnE "$pat" drivers/misc/mediatek/sched drivers/misc/xiaomi include/linux | head -180)
+          done
