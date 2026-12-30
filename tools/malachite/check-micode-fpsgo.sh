@@ -34,6 +34,13 @@ for obj in power_rl_k612_no_ini.o xgf_v8_ko_k612_no_ini.o; do
 done
 cd "$out"
 cat > Kbuild <<'EOF'
+# Use if_changed for both pinned inputs so modpost can read real copy
+# commands. The generic _shipped rule does not record a .cmd file.
+targets += xgf_v8_ko_k612_no_ini.o power_rl_k612_no_ini.o
+$(obj)/xgf_v8_ko_k612_no_ini.o: $(src)/xgf_v8_ko_k612_no_ini.o_shipped FORCE
+	$(call if_changed,copy)
+$(obj)/power_rl_k612_no_ini.o: $(src)/power_rl_k612_no_ini.o_shipped FORCE
+	$(call if_changed,copy)
 obj-m := fpsgo.o
 fpsgo-y := fpsgo_main.o xgf_v8_ko_k612_no_ini.o power_rl_k612_no_ini.o
 ccflags-y += -DCONFIG_MTK_FPSGO_V3_MODULE=1 -DCONFIG_MTK_POWER_RL_V2_MODULE=1
