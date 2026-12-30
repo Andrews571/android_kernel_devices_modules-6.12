@@ -20,7 +20,12 @@ def key(path):
 
 # On MT6878 the UFS host consumes a DT PHY, not an exported ELF symbol.
 # Keep board ordering constraints separate from the modpost/depmod graph.
-BOARD_BEFORE = {"ufs_mediatek_mod": ("phy_mtk_ufs",)}
+BOARD_BEFORE = {
+    "ufs_mediatek_mod": ("phy_mtk_ufs",),
+    # Explicit pre: softdeps that have matching providers on this board.
+    "gz_tz_system": ("gz_irq_mod", "gz_virtio_mod"),
+    "mtk_sec_heap": ("apusys",),
+}
 
 
 def plan(requests, graph):
@@ -59,6 +64,12 @@ def validate(order, graph):
 
 
 def test_plan():
+    for client, providers in BOARD_BEFORE.items():
+        isolated = {n: set() for n in (client, *providers)}
+        actual, pending = plan([client, *providers], isolated)
+        if actual != [*providers, client] or pending:
+            raise AssertionError((client, actual, pending))
+        validate(actual, isolated)
     host, phy = "ufs_mediatek_mod", "phy_mtk_ufs"
     storage = {host: set(), phy: {"clock"}, "clock": set()}
     for requests in ([host, phy], [phy, host], [host]):
