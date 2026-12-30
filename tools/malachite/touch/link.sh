@@ -44,3 +44,21 @@ done
 if [[ -n ${MALACHITE_EXPORTS:-} ]]; then
     python3 tools/malachite/drm/audit.py collect "$out"
 fi
+
+if [[ -n ${4:-} && -n ${MALACHITE_EXPORTS:-} ]]; then
+    ft=$out/ft3683g
+    python3 tools/malachite/touch/focal.py "$ft"
+    cat > "$ft/Kbuild" <<EOF
+LINUXINCLUDE := -I$PWD/include -I$PWD/include/uapi -I$ref/include -I$ref/include/uapi \$(LINUXINCLUDE)
+ccflags-y += -DCONFIG_MI_DISP=1 -DCONFIG_MI_DISP_NOTIFIER=1 -I$out -I$out/xiaomi_touch -I$ft
+include $ft/Makefile
+EOF
+    make -C "$kernel" M="$ft" ARCH=arm64 LLVM=1 -j3 -k KBUILD_EXTRA_SYMBOLS="$symbols $out/Module.symvers" modules
+    modinfo -F depends "$ft/ft3683g.ko" | tr ',' '\n' > "$ft/deps"
+    for provider in xiaomi_touch_common tp_get_lcd_name mediatek-drm; do
+        grep -Fx "$provider" "$ft/deps"
+    done
+    modinfo -F alias "$ft/ft3683g.ko" | grep -F 'Cfocaltech_ts'
+    mkdir -p "$MALACHITE_EXPORTS/xiaomi"
+    MALACHITE_EXPORTS="$MALACHITE_EXPORTS/xiaomi" python3 tools/malachite/drm/audit.py collect "$ft"
+fi

@@ -18,7 +18,7 @@ stage = runpy.run_path(str(here / "stage-ramdisk.py"))
 plan = runpy.run_path(str(here / "partition-plan.py"))
 generic = stage["inventory"](root)
 changed = stage["inventory"](xm)
-if len(changed) != 19 or not {"mi_thermal_interface", "elliptic_ultrasound",
+if len(changed) != 20 or not {"ft3683g", "mi_thermal_interface", "elliptic_ultrasound",
         "snd_soc_mt6878_afe", "mtk_charger_framework", "mt6375_battery",
         "mt6375_charger", "pd_single_cp_manager"} <= changed.keys():
     raise ValueError(sorted(changed))
@@ -38,6 +38,7 @@ for profile in ("standard", "ISE"):
         current.update(stage["evidence"](xm/"standard"))
     graph = audit["verify"](current, ack)
     for client, required in {
+            "ft3683g": {"xiaomi_touch_common", "tp_get_lcd_name", "mediatek_drm"},
             "mi_thermal_interface": {"mediatek_drm","mtk_charger_framework"},
             "elliptic_ultrasound": {"scp","mtk_tinysys_ipi"},
             "snd_soc_mt6878_afe": {"elliptic_ultrasound","snd_soc_mtk_scp_ultra"},
@@ -53,6 +54,9 @@ for profile in ("standard","ISE"):
     plan["build"](xm, profile, requests, xiaomi=True)
     folder = xm/("test-"+profile)
     data = json.loads((folder/"partition-plan/manifest.json").read_text())
+    for context in ("vendor_ramdisk", "recovery"):
+        if "ft3683g" not in data["load"][context]:
+            raise ValueError(("missing FocalTech", profile, context))
     pending = set(data["unresolved"]["vendor"])
     if pending != {"migt", "fpsgo"} or data["flashable"] is not False:
         raise ValueError(pending)
