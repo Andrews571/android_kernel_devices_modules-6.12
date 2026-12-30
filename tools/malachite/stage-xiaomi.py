@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import runpy
 import shutil
+import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
@@ -17,7 +18,7 @@ stage = runpy.run_path(str(here / "stage-ramdisk.py"))
 plan = runpy.run_path(str(here / "partition-plan.py"))
 generic = stage["inventory"](root)
 changed = stage["inventory"](xm)
-if len(changed) != 20 or not {"mi_thermal_interface", "elliptic_ultrasound",
+if len(changed) != 19 or not {"mi_thermal_interface", "elliptic_ultrasound",
         "snd_soc_mt6878_afe", "mtk_charger_framework", "mt6375_battery",
         "mt6375_charger", "pd_single_cp_manager"} <= changed.keys():
     raise ValueError(sorted(changed))
@@ -40,7 +41,7 @@ for profile in ("standard", "ISE"):
             "mi_thermal_interface": {"mediatek_drm","mtk_charger_framework"},
             "elliptic_ultrasound": {"scp","mtk_tinysys_ipi"},
             "snd_soc_mt6878_afe": {"elliptic_ultrasound","snd_soc_mtk_scp_ultra"},
-            "mt6375_battery": {"mtk_charger_framework","xm_lbat_policy"},
+            "mt6375_battery": {"mtk_charger_framework","mtk_low_battery_throttling"},
             "pd_single_cp_manager": {"charger_class","mtk_charger_framework","adapter_class"},
     }.items():
         if not required <= graph[client]:
@@ -55,4 +56,14 @@ for profile in ("standard","ISE"):
     pending = set(data["unresolved"]["vendor"])
     if pending != {"migt", "fpsgo"} or data["flashable"] is not False:
         raise ValueError(pending)
+    plan_dir = folder / "partition-plan"
+    image = plan_dir / "vendor_dlkm.lz4.img"
+    readback = plan_dir / "lz4-readback"
+    subprocess.run(["mkfs.erofs", "-T", "0", "-zlz4", image, plan_dir/"vendor_dlkm"], check=True)
+    subprocess.run(["fsck.erofs", "--extract="+str(readback), image], check=True)
+    def contents(directory):
+        return {p.name:stage["digest"](p) for p in (directory/"lib/modules").iterdir() if p.is_file()}
+    if contents(readback) != contents(plan_dir/"vendor_dlkm"):
+        raise ValueError("compressed vendor readback")
+    print("Compressed vendor layout", profile, image.stat().st_size)
     print("Xiaomi staging only", profile, "unresolved vendor", sorted(pending))

@@ -16,6 +16,38 @@ framework=(mtk_adapter_switch mtk_basic_charger mtk_charger mtk_charger_intf mtk
 for unit in "${tc_units[@]}" pd_dbg_info tcpc_mt6375 tcpci_late_sync rt_pd_manager; do
     cp "$tc/$unit.c" "$out/"
 done
+# Mirror the single-port MT6878 policy-engine state for the Xiaomi MT6375
+# BC1.2 worker. Never infer a PD contract from USB data capability.
+python3 - "$out/pd_policy_engine.c" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+s = path.read_text()
+entry = 'static inline void pd_pe_state_change('
+transition = 'if (new_state < PE_IDLE1 && new_state != PE_ERROR_RECOVERY)'
+if s.count(entry) != 1 or s.count(transition) != 1:
+    raise ValueError("PD state transition changed")
+s = s.replace(entry, '''static int xm_pd_ready;
+int get_pd_usb_connected(void);
+int get_pd_usb_connected(void)
+{
+	return READ_ONCE(xm_pd_ready);
+}
+EXPORT_SYMBOL_GPL(get_pd_usb_connected);
+
+'''+entry)
+s = s.replace(transition, '''if (new_state >= PE_IDLE1)
+		WRITE_ONCE(xm_pd_ready, 0);
+	else if (new_state == PE_SNK_READY)
+		WRITE_ONCE(xm_pd_ready, 1);
+#if CONFIG_USB_PD_PE_SOURCE
+	else if (new_state == PE_SRC_READY)
+		WRITE_ONCE(xm_pd_ready, 2);
+#endif
+
+	'''+transition)
+path.write_text(s)
+PY
 for unit in "${gauge[@]}" "${framework[@]}" adapter_class charger_class mtk_charger_algorithm_class mtk_chg_type_det mtk_pd_adapter mtk_pd mtk_pd_hal mt6375-charger mtk-battery-manager; do
     cp "$b/$unit.c" "$out/"
 done

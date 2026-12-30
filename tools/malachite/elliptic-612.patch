@@ -8,11 +8,16 @@
  #include <linux/types.h>
  #include <linux/kdev_t.h>
  #include <linux/device.h>
-@@ -620,12 +621,14 @@
+@@ -620,12 +621,19 @@
  	up(&dev->sem);
  }
  
 +static bool io_ready;
++bool elliptic_io_ready(void);
++bool elliptic_io_ready(void)
++{
++	return io_ready;
++}
  static void elliptic_driver_cleanup(int devices_to_destroy)
  {
  	int i;
@@ -24,18 +29,20 @@
  
  		for (i = 0; i < devices_to_destroy; ++i) {
  			elliptic_data_cleanup(&elliptic_devices[i].el_data);
-@@ -696,6 +699,10 @@
+@@ -696,6 +704,12 @@
  	int devices_to_destroy;
  	dev_t device_number;
  
 +	/* A mailbox number alone does not identify its firmware owner. */
-+	if (!of_property_read_bool(of_root, "xiaomi,elliptic-scp-verified"))
-+		return -ENODEV;
++	if (!of_property_read_bool(of_root, "xiaomi,elliptic-scp-verified")) {
++		pr_warn("Elliptic inactive: SCP resource ownership not confirmed\n");
++		return 0;
++	}
 +
  	err = alloc_chrdev_region(&device_number, 0, ELLIPTIC_NUM_DEVICES,
  		ELLIPTIC_DEVICENAME);
  
-@@ -707,51 +714,45 @@
+@@ -707,51 +721,45 @@
  	}
  
  	elliptic_major = MAJOR(device_number);
@@ -111,7 +118,7 @@
  
  #ifdef ELLIPTIC_LOAD_CALIBRATION_DATA_FROM_FILESYSTEM
  	/* Code to send calibration to engine */
-@@ -766,15 +767,16 @@
+@@ -766,15 +774,18 @@
  
  fail:
  	elliptic_driver_cleanup(devices_to_destroy);
@@ -124,6 +131,8 @@
  {
 -	wakeup_source_unregister(wake_source);
 -
++	if (!io_ready)
++		return;
  	elliptic_cleanup_sysfs();
  	elliptic_driver_cleanup(ELLIPTIC_NUM_DEVICES);
 +	wakeup_source_unregister(wake_source);
@@ -229,3 +238,20 @@
      kfifo_free(&elliptic_ipi_handler_data.fifo);
  	return 0;
  }
+--- a/drivers/misc/mediatek/elliptic/elliptic_mixer_controls.c
++++ b/drivers/misc/mediatek/elliptic/elliptic_mixer_controls.c
+@@ -1413,11 +1413,14 @@
+ 
+ };
+ 
++extern bool elliptic_io_ready(void);
+ unsigned int elliptic_add_platform_controls(void *component)
+ {
+ 	const unsigned int num_controls =
+ 		ARRAY_SIZE(ultrasound_filter_mixer_controls);
+ 
++	if (!elliptic_io_ready())
++		return 0;
+ 	if (component != NULL) {
+ #ifdef LINUX_5X  /*Using the component instead of platform from linux5.x. For old platform, changes to 0 HERE*/
+ 		snd_soc_add_component_controls(

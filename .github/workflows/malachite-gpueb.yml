@@ -267,5 +267,5 @@ jobs:
           path: |
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/modules.cpio.lz4
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/manifest.json
-            ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/vendor_dlkm.img
+            ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/vendor_dlkm.lz4.img
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/evidence/*.json

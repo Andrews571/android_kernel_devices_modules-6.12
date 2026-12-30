@@ -20,6 +20,42 @@ cp drivers/thermal/thermal-generic-adc.c "$out/"
 cp drivers/nvmem/mt635x-efuse.c "$out/nvmem-mt635x-efuse.c"
 cp drivers/soc/mediatek/{mtk-pm-domain-disable-unused,mtk-dvfsrc-start}.c "$out/"
 cp "$m"/power_throttling/{mtk_low_battery_throttling,mtk_bp_thl}.c "$out/"
+# Share one callback table across Xiaomi fuel gauge and native 6.12 users.
+# A cold-charge request cannot override a stricter voltage-derived limit.
+cat >> "$out/mtk_low_battery_throttling.c" <<'C'
+
+int xm_cold_throttle(unsigned int level);
+int xm_cold_throttle(unsigned int level)
+{
+	unsigned int voltage, system;
+	int ret = 0;
+
+	if (level != 1 && level != 3)
+		return -EINVAL;
+	mutex_lock(&exe_thr_lock);
+	if (!lbat_data || lbat_data->lbat_thl_stop || lbat_data->ppb_mode ||
+	    lbat_data->hpt_mode) {
+		ret = -EAGAIN;
+		goto out;
+	}
+	if (level == 1 && lbat_data->cur_thl_lv <= 1)
+		goto out;
+	voltage = convert_to_thl_lv(LBAT_INTR_1, lbat_data->temp_cur_stage,
+				    lbat_data->l_lbat_lv);
+	system = convert_to_thl_lv(LVSYS_INTR, lbat_data->temp_cur_stage,
+				   lbat_data->lvsys_lv);
+	level = MAX(level, MAX(voltage, system));
+	if (level >= LOW_BATTERY_LEVEL_NUM) {
+		ret = -ERANGE;
+		goto out;
+	}
+	exec_throttle(level, voltage >= system ? LBAT_INTR_1 : LVSYS_INTR, 0, level);
+out:
+	mutex_unlock(&exe_thr_lock);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(xm_cold_throttle);
+C
 mods+=(thermal-generic-adc nvmem-mt635x-efuse mtk-pm-domain-disable-unused mtk-dvfsrc-start mtk_low_battery_throttling mtk_bp_thl)
 cp drivers/leds/{leds-mtk-disp,leds-mtk-pwm,regulator-vibrator}.c "$out/"
 cp drivers/clocksource/timer-mediatek.c "$m/vmm_spm/mtk-vmm-spm.c" "$out/"
@@ -100,6 +136,8 @@ strings "$out/vtskin_temp.ko" | grep -Fx mediatek,mt6878-virtual-tskin
 strings "$out/mtk-vmm-spm.ko" | grep -Fx mediatek,vmm_spm_mt6878
 strings "$out/leds-mtk-disp.ko" | grep -Fx mediatek,disp-leds
 strings "$out/leds-mtk-pwm.ko" | grep -Fx mediatek,pwm-leds
+awk '$2 == "xm_cold_throttle" {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/xm-cold.symvers"
+test -s "$MALACHITE_EXPORTS/xm-cold.symvers"
 awk '$3 ~ /\/(pmic_lvsys_notify)$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/xm-lvsys.symvers"
 python3 tools/malachite/drm/audit.py collect "$out"
 awk '$3 ~ /\/connadp$/ {print}' "$out/Module.symvers" > "$MALACHITE_EXPORTS/connadp.symvers"
