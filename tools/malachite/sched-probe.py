@@ -100,4 +100,12 @@ for f in [*root.glob('*.h'), *root.glob('*.c')]:
         v = v.replace('fortify_panic("strcpy");', 'break;')
         v = v.replace('/* Stock leaks allocation on these malformed-input failures. */','')
         v = v.replace('if (!token || sscanf(token, "%d ", &tid) != 1)\n\t\treturn -EINVAL;', 'if (!token || sscanf(token, "%d ", &tid) != 1) {\n\t\tkfree(allocation);\n\t\treturn -EINVAL;\n\t}')
+    # XR-QI is optional on this target. Its QoS exclusions apply only
+    # when the provider is actually configured and reachable.
+    if f.name in ('metis-final-link.c','metis-final-link-spin.c','metis-lock-wait.c'):
+        v = re.sub(r'\b(is_qi_feat_enabled|is_qos_task)\(([^()]*)\)',
+                   r'(IS_REACHABLE(CONFIG_XIAOMI_XR_QI) && \1(\2))', v)
+        v = v.replace('if ((IS_REACHABLE(CONFIG_XIAOMI_XR_QI) && is_qi_feat_enabled(5)))','if (IS_REACHABLE(CONFIG_XIAOMI_XR_QI) && (is_qi_feat_enabled(5) & 1))')
+        v = re.sub(r'\(IS_REACHABLE\(CONFIG_XIAOMI_XR_QI\) && is_qi_feat_enabled\((\d)\)\) & 1',
+                   r'(IS_REACHABLE(CONFIG_XIAOMI_XR_QI) && (is_qi_feat_enabled(\1) & 1))', v)
     f.write_text(v)
