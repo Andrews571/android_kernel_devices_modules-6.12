@@ -59,12 +59,18 @@ Os [testes de lógica](https://github.com/Andrews571/android_kernel_devices_modu
 
 A [compilação de multimídia](../check-multimedia.sh) verificou as entradas IMX355, IMX882, OV02B10, OV20B e S5KHP3 do malachite. Os dois perfis incluem imgsensor, mtk-cam-isp7sp e os codecs V1 de decodificação e codificação. O teste cobre 32 dependências diretas desses quatro módulos. A identificação dos sensores instalados e a captura e reprodução de vídeo exigem testes no aparelho.
 
+### Validação isolada dos módulos Xiaomi
+
+O [teste de integração](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52743664436) confirmou as versões de 51 importações de mi_thermal_interface e 68 de elliptic-ultrasound. Os dois módulos ficam fora das listas genéricas. O primeiro usa a variante de carregamento Xiaomi. O segundo exige confirmação explícita de propriedade dos recursos SCP. A árvore de teste não ativa esse recurso.
+
+A [verificação de pares](../check-image-pair.py) compara os módulos extraídos com o manifesto, a ordem de carregamento e os hashes dos dois perfis. As imagens de layout contêm apenas o fragmento de módulos e não reproduzem o ambiente de recuperação de uma ROM instalada.
+
 ### Pendências antes das imagens finais
 
 | Módulos | Próxima verificação |
 | --- | --- |
-| mi_thermal_interface | Avaliar thermal_zone_device() sem acessar dados privados de kernfs e validar os limites por política de CPU e a notificação de temperatura na variante Xiaomi de carregamento. |
-| elliptic-ultrasound | Confirmar no firmware o uso dos canais 50 e 51 e da região 20. O cabeçalho SCP do 6.12 atribui os canais à câmera e a memória a DBI. |
+| mi_thermal_interface | Validar a criação de thermal_message, a resposta dos limites por política de CPU e o recebimento da temperatura pelo carregador Xiaomi no aparelho. |
+| elliptic-ultrasound | Confirmar a propriedade exclusiva dos canais 50 e 51 e da região 20 pelo firmware antes de permitir a ativação. O cabeçalho SCP do 6.12 atribui os canais à câmera e a memória a DBI. |
 | fpsgo | Obter fonte ou versão compatível de xgf_v3_ko_quark.o. O módulo mtk_fpsgo já está no conjunto. |
 | migt | Verificar as interfaces de escalonamento de metis e mi_schedule. |
 

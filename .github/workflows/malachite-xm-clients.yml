@@ -7,6 +7,7 @@ on:
       - tools/malachite/mi-thermal-612.patch
       - tools/malachite/elliptic-612.patch
       - tools/malachite/check-xm-clients.sh
+      - tools/malachite/test-xm-limits.py
 permissions:
   actions: read
   contents: read
@@ -63,5 +64,14 @@ jobs:
           diff -u /tmp/metadata/.config .config
           cmp include/config/kernel.release /tmp/metadata/include/config/kernel.release
           cp /tmp/metadata/Module.symvers .
+      - name: Simulate thermal policy updates against the patched selector
+        run: |
+          set -euo pipefail
+          git init -q /tmp/xm-test
+          git -C /tmp/xm-test fetch -q --depth=1 --filter=blob:none https://github.com/mt6878-devs/android_kernel_device_modules 034b70b1cbe1bb56f134bcb9d462daaec89aec7b
+          path=drivers/thermal/xiaomi/mi_thermal_interface.c
+          git -C /tmp/xm-test checkout -q FETCH_HEAD -- "$path"
+          git -C /tmp/xm-test apply "$PWD/tools/malachite/mi-thermal-612.patch"
+          python3 tools/malachite/test-xm-limits.py "/tmp/xm-test/$path"
       - name: Check Xiaomi thermal and Elliptic objects
         run: bash tools/malachite/check-xm-clients.sh /tmp/k
