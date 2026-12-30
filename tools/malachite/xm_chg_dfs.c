@@ -50,10 +50,10 @@ static int xm_cp_event(struct notifier_block *nb, unsigned long code, void *ptr)
 {
 	struct xm_dfs *d = container_of(nb, struct xm_dfs, cp_nb);
 
+	if (!ptr || ptr != d->cp)
+		return NOTIFY_DONE;
 	switch (code) {
 	case CHARGER_DEV_NOTIFY_VBUS_OVP:
-		if (!ptr || !((struct chgdev_notify *)ptr)->vbusov_stat)
-			return NOTIFY_DONE;
 		xm_report(d, 909002004, "CpVbusOVP", false, 0, false);
 		break;
 	case CHARGER_DEV_NOTIFY_IBUSOCP:
@@ -125,7 +125,7 @@ static int xm_probe(struct platform_device *pdev)
 	INIT_WORK(&d->sample, xm_sample);
 	d->cp_nb.notifier_call = xm_cp_event;
 	d->psy_nb.notifier_call = xm_psy_event;
-	ret = register_charger_device_notifier(d->cp, &d->cp_nb);
+	ret = xm_cp_register_fault(&d->cp_nb);
 	if (ret)
 		goto put_cp;
 	ret = power_supply_reg_notifier(&d->psy_nb);
@@ -136,7 +136,7 @@ static int xm_probe(struct platform_device *pdev)
 	return 0;
 
 unreg_cp:
-	unregister_charger_device_notifier(d->cp, &d->cp_nb);
+	xm_cp_unregister_fault(&d->cp_nb);
 put_cp:
 	put_device(&d->cp->dev);
 put_bat:
@@ -149,7 +149,7 @@ static void xm_remove(struct platform_device *pdev)
 	struct xm_dfs *d = platform_get_drvdata(pdev);
 
 	power_supply_unreg_notifier(&d->psy_nb);
-	unregister_charger_device_notifier(d->cp, &d->cp_nb);
+	xm_cp_unregister_fault(&d->cp_nb);
 	cancel_work_sync(&d->sample);
 	put_device(&d->cp->dev);
 	power_supply_put(d->battery);

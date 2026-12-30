@@ -13,6 +13,10 @@ git -C "$work" checkout -q "$rev" -- drivers/power/supply \
     drivers/misc/mediatek/power_throttling include/linux/hardware_info.h drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_notifier.h
 git -C "$work" apply --whitespace=error "$PWD/tools/malachite/xiaomi-power.patch"
 b="$work/drivers/power/supply"
+if [[ ${2:-} == --strict ]]; then
+    python3 tools/malachite/test-charge.py
+    python3 tools/malachite/charge-diagnostics.py "$b"
+fi
 m="$PWD/drivers/misc/mediatek"
 tc="$m/typec/tcpc"
 ln -s "$m/typec" "$work/drivers/misc/mediatek/typec"

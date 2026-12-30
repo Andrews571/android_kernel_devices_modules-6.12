@@ -37,6 +37,12 @@ for profile in ("standard", "ISE"):
             del current[n]
         current.update(stage["evidence"](xm/"standard"))
     graph = audit["verify"](current, ack)
+    for client, symbol in (("sc8541_charger", "xm_cp_report_fault"),
+                           ("bq25960_charger", "xm_cp_report_fault"),
+                           ("xm_chg_dfs", "xm_cp_register_fault"),
+                           ("xm_chg_dfs", "xm_cp_unregister_fault")):
+        if symbol not in current[client]["imports"]:
+            raise ValueError((client, symbol))
     for client, required in {
             "xm_chg_dfs": {"charger_class", "miev"},
             "ft3683g": {"xiaomi_touch_common", "tp_get_lcd_name", "mediatek_drm"},
