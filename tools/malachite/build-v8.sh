@@ -15,6 +15,7 @@ cat > "$out/Kbuild" <<EOF
 obj-m := mtk_fpsgo.o frs.o
 mtk_fpsgo-y := fpsgo_v8/fpsgo_main.o fpsgo_v8/base/src/fpsgo_base.o fpsgo_v8/base/src/fpsgo_sysfs.o fpsgo_v8/base/src/fpsgo_cpu_policy.o fpsgo_v8/composer/src/fps_composer.o fpsgo_v8/composer/src/fpsgo_adpf.o fpsgo_v8/fbt/src/fbt_cpu.o fpsgo_v8/fbt/src/fbt_cpu_ctrl.o fpsgo_v8/fbt/src/xgf.o fpsgo_v8/fbt/platform/fbt_cpu_platform.o fpsgo_v8/fbt/src/mini_top.o fpsgo_v8/fstb/fstb.o
 frs-y := frs/frs.o
+ccflags-y += -DCONFIG_MTK_OPP_CAP_INFO=1 -DCONFIG_NONLINEAR_FREQ_CTL=1
 ccflags-y += -I$PWD/include -I$kernel -I$m/cache-auditor/cpuqos_v3 -I$perf/game/kernel_core_ctrl
 ccflags-y += -I$fps/fstb/include -I$m/base/power/include -I$m/cm_mgr -I$m/video/include -I$m/dfrc
 ccflags-y += -I$drm/../dpc -I$drm/mi_disp -I$m/sspm -I$m/mmqos -I$m/mminfra -I$kernel/drivers/gpu/drm -I$kernel/drivers/gpu/drm/display
