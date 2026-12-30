@@ -82,3 +82,5 @@ for mod in "${mods[@]}"; do
     if [[ $ko != "$out/$mod.ko" ]]; then cp "$ko" "$out/"; fi
 done
 python3 tools/malachite/drm/audit.py collect "$out"
+cp "$out/Module.symvers" "$MALACHITE_EXPORTS/radio.symvers"
+bash tools/malachite/check-wlan.sh "$kernel" --strict

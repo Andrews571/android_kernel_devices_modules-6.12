@@ -24,9 +24,22 @@ subdir-ccflags-y += -DCONFIG_MTK_ECCCI_DRIVER_MODULE=1 -DCONFIG_MTK_AEE_FEATURE_
 subdir-ccflags-y += -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_PMIC_DUAL_LBAT_SERVICE_MODULE=1
 obj-m := $drv/
 EOF
-make -s -C "$kernel" ARCH=arm64 LLVM=1 -j4 -k M="$out" DEVICE_MODULES_PATH="$PWD" TOP="$out" TARGET_BUILD_VARIANT=user \
-    CONFIG_ARCH_MEDIATEK=y CONFIG_CFG80211=m CONFIG_MAC80211=m CONFIG_MTK_MDDP_SUPPORT=m CONFIG_MTK_COMBO_WIFI=m \
-    CONFIG_MTK_COMBO_CHIP_CONSYS_6878=y CONFIG_MTK_PLATFORM=mt6878 "$drv/wlan_drv_gen4m_6878.o"
+providers=()
+target="$drv/wlan_drv_gen4m_6878.o"
+if [[ $# == 2 ]]; then
+    providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,clients,radio,xm-auth,cpufreq,blocktag}.symvers)
+    target=modules
+fi
+make -s -C "$kernel" KBUILD_EXTRA_SYMBOLS="${providers[*]}" ARCH=arm64 LLVM=1 -j4 -k M="$out" DEVICE_MODULES_PATH="$PWD" TOP="$out" TARGET_BUILD_VARIANT=user \
+    CONFIG_ARCH_MEDIATEK=y CONFIG_PMIC_LBAT_SERVICE=m CONFIG_MTK_ECCCI_DRIVER=m CONFIG_CFG80211=m CONFIG_MAC80211=m CONFIG_MTK_MDDP_SUPPORT=m CONFIG_MTK_COMBO_WIFI=m \
+    CONFIG_MTK_COMBO_CHIP_CONSYS_6878=y CONFIG_MTK_PLATFORM=mt6878 "$target"
 llvm-nm -u "$out/$drv/wlan_drv_gen4m_6878.o" | awk '{print $NF}' | sort > "$out/imports"
 awk '{print $2}' "$kernel/Module.symvers" | sort > "$out/ack"
 comm -23 "$out/imports" "$out/ack"
+if [[ $# == 1 ]]; then exit 0; fi
+ko="$out/$drv/wlan_drv_gen4m_6878.ko"
+llvm-readelf -h "$ko" | grep AArch64
+test "$(modinfo -F vermagic "$ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
+echo "wlan_drv_gen4m_6878.ko depends on $(modinfo -F depends "$ko")"
+cp "$ko" "$out/"
+python3 tools/malachite/drm/audit.py collect "$out"

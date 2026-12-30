@@ -40,6 +40,7 @@ on:
       - tools/malachite/link-isp.sh
       - tools/malachite/link-clients.sh
       - tools/malachite/link-radio.sh
+      - tools/malachite/check-wlan.sh
       - tools/malachite/link-aputop.sh
       - tools/malachite/check-apusys.sh
       - tools/malachite/radio-port.py
