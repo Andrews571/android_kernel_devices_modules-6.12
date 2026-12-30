@@ -125,6 +125,15 @@ def main(kernel, reference, tmp):
           "versioned imports",image.stat().st_size,"bytes")
     print("Additional providers", sorted(set(order)-set(requests)))
     print("System order", *names.splitlines())
+    import os
+    if os.getenv("XM_TEST_OUTPUT"):
+        compressed = Path(os.environ["XM_TEST_OUTPUT"]) / "system_dlkm.lz4.test"
+        restored = tmp / "lz4-check"
+        subprocess.run(["mkfs.erofs", "-T", "0", "-zlz4", compressed, tmp / "system_dlkm"], check=True)
+        subprocess.run(["fsck.erofs", "--extract="+str(restored), compressed], check=True)
+        if hashes(folder) != hashes(restored / "lib/modules"):
+            raise ValueError("LZ4 EROFS readback failed")
+        print("Verified compressed system layout", compressed.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":

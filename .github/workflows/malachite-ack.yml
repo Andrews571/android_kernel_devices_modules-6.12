@@ -68,6 +68,10 @@ jobs:
           modinfo /tmp/vmm/mtk-vmm-spm.ko
           llvm-readelf -SW /tmp/vmm/mtk-vmm-spm.ko | grep __versions
           strings /tmp/vmm/mtk-vmm-spm.ko | grep -F 'mediatek,vmm_spm_mt6878'
+      - name: Prepare test-only layout output
+        run: |
+          mkdir /tmp/xm-layout
+          echo 'XM_TEST_OUTPUT=/tmp/xm-layout' >> "$GITHUB_ENV"
       - name: Validate unsigned GKI boot image in temporary storage
         run: bash tools/malachite/test-boot.sh /tmp/k
       - name: Stage and read back unsigned system_dlkm EROFS
@@ -77,6 +81,13 @@ jobs:
           curl --retry 3 -fsSL "$url/modules.load.system" -o /tmp/system.list
           test "$(git hash-object /tmp/system.list)" = d76b9b03b4cf3828fb29a55fc613c6ae3b1831b7
           python3 tools/malachite/system-dlkm.py /tmp/k /tmp/system.list
+      - name: Retain unsigned layout fixtures separately from the ACK metadata
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ack-layout-test-only
+          path: /tmp/xm-layout/
+          retention-days: 2
+          if-no-files-found: error
       - name: Retain build metadata only
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

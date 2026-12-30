@@ -33,3 +33,6 @@ if Path("restored").read_bytes()[56:60] != b"ARMd":
 print("Verified GKI boot v4 round trip", len(data), "bytes")
 PY
 sha256sum Image.lz4 boot.img
+if [[ -n ${XM_TEST_OUTPUT:-} ]]; then
+    cp boot.img "$XM_TEST_OUTPUT/boot-v4.unsigned.test"
+fi
