@@ -18,7 +18,7 @@ stage = runpy.run_path(str(here / "stage-ramdisk.py"))
 plan = runpy.run_path(str(here / "partition-plan.py"))
 generic = stage["inventory"](root)
 changed = stage["inventory"](xm)
-if len(changed) != 25 or not {"miev", "sc", "xm_chg_dfs", "binder_prio", "lpm_gov_MHSP", "ft3683g", "mi_thermal_interface", "elliptic_ultrasound",
+if len(changed) != 26 or not {"sla", "miev", "sc", "xm_chg_dfs", "binder_prio", "lpm_gov_MHSP", "ft3683g", "mi_thermal_interface", "elliptic_ultrasound",
         "snd_soc_mt6878_afe", "mtk_charger_framework", "mt6375_battery",
         "mt6375_charger", "pd_single_cp_manager"} <= changed.keys():
     raise ValueError(sorted(changed))
@@ -37,7 +37,8 @@ for profile in ("standard", "ISE"):
             del current[n]
         current.update(stage["evidence"](xm/"standard"))
     graph = audit["verify"](current, ack)
-    for client, symbol in (("sc8541_charger", "xm_cp_report_fault"),
+    for client, symbol in (("sla", "remap_vmalloc_range"), ("sla", "nf_unregister_net_hooks"),
+                           ("sc8541_charger", "xm_cp_report_fault"),
                            ("bq25960_charger", "xm_cp_report_fault"),
                            ("xm_chg_dfs", "xm_cp_register_fault"),
                            ("xm_chg_dfs", "xm_cp_unregister_fault")):
@@ -67,7 +68,7 @@ for label in plan["labels"][:2]:
         early.insert(early.index(after)+1, name)
 vendor = requests["vendor"]
 vendor.insert(vendor.index("mtk_lpm_dbg_mt6878")+1, "lpm_gov_MHSP")
-vendor.append("binder_prio")
+vendor.extend(["binder_prio", "sla"])
 for profile in ("standard","ISE"):
     stage["build"](xm, profile, {k: requests[k] for k in plan["labels"][:2]}, kernel)
     plan["build"](xm, profile, requests, xiaomi=True)
@@ -76,7 +77,7 @@ for profile in ("standard","ISE"):
     for context in ("vendor_ramdisk", "recovery"):
         if not {"ft3683g","sc","miev","xm_chg_dfs"} <= set(data["load"][context]):
             raise ValueError(("missing FocalTech", profile, context))
-    if not {"binder_prio","lpm_gov_MHSP"} <= set(data["load"]["vendor"]):
+    if not {"binder_prio","lpm_gov_MHSP","sla"} <= set(data["load"]["vendor"]):
         raise ValueError("vendor placement")
     pending = set(data["unresolved"]["vendor"])
     if pending != {"migt", "fpsgo"} or data["flashable"] is not False:

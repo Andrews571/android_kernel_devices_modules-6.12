@@ -13,12 +13,15 @@ fetch_source() {
     test "$(git -C "$dir" rev-parse FETCH_HEAD)" = "$rev"
 }
 fetch_source "$tmp/x" yamaizano/MewType-kernel_device_modules-EX6.12 1790233566c0179245afbf10a513e777691e3147 \
-    drivers/misc/xiaomi/{miev,sla} drivers/staging/binder_prio include/miev &
+    drivers/misc/xiaomi/miev drivers/staging/binder_prio include/miev &
 pid=$!
 fetch_source "$tmp/z" Project-Hikari-Liella/MTK_kernel_device_modules-50da8b3c19a331c676dcaa1334fa3b49e4b1a531 430688007431c0c69a3c5782c1766b3aee66c8cd \
     drivers/block/zram/{internal.h,smart_cache.c,mctrl.h,mctrl.c}
 wait "$pid"
 x=$tmp/x/drivers/misc/xiaomi
+python3 tools/malachite/test-sla.py
+mkdir "$x/sla"
+cp tools/malachite/sla.c "$x/sla/"
 cp -r "$tmp/x/drivers/staging/binder_prio" "$x/"
 sed -i 's|<../../../../kernel-6.12/|<|g' "$x/binder_prio/binder_prio.c"
 sed -i 's|^#define TRACE_INCLUDE_PATH .*|#define TRACE_INCLUDE_PATH .|' "$x/binder_prio/binder_prio_trace.h"
@@ -79,9 +82,7 @@ done
 
 if [[ ${2:-} == --strict ]]; then
     modinfo -F alias "$x/xm_chg_dfs.ko" | grep -F 'xiaomi,xm-chg-dfs'
-    # The reconstructed SLA network collector retains unsafe stock behavior.
-    # Never include it in the test inventory.
     mkdir "$tmp/selected"
-    cp "$x"/{Module.symvers,sc.ko,miev.ko,xm_chg_dfs.ko,binder_prio.ko,lpm-gov-MHSP.ko} "$tmp/selected/"
+    cp "$x"/{Module.symvers,sla.ko,sc.ko,miev.ko,xm_chg_dfs.ko,binder_prio.ko,lpm-gov-MHSP.ko} "$tmp/selected/"
     MALACHITE_EXPORTS="$MALACHITE_EXPORTS/xiaomi" python3 tools/malachite/drm/audit.py collect "$tmp/selected"
 fi
