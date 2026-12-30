@@ -116,3 +116,11 @@ for f in [*game.glob('*.h'), *game.glob('*.c')]:
     v = v.replace('cpu_rq(policy->cpu)->cpu_capacity_orig', 'arch_scale_cpu_capacity(policy->cpu)')
     v = re.sub(r'(?<!const )struct ctl_table \*', 'const struct ctl_table *', v)
     f.write_text(v)
+
+f = game / 'user-api.c'
+v = f.read_text()
+old = '\tmutex_lock(&proc_glk_dointvec_mutex);\n\tif (table->maxlen != 12)\n\t\ttable->maxlen = 12;'
+assert v.count(old) == 1
+v = v.replace(old, '\tif (!data || table->maxlen != 3 * sizeof(int))\n\t\treturn -EINVAL;\n\tmutex_lock(&proc_glk_dointvec_mutex);')
+v = re.sub(r'^\s*BUG_ON\(\(u32\)table->maxlen > 12\);$', '', v, flags=re.M)
+f.write_text(v)
