@@ -70,3 +70,34 @@ section('static void __exit mi_sched_exit', 'module_init(mi_sched_init);', '')
 s = s.replace('module_exit(mi_sched_exit);','').replace('static void delete_runtimeproc(', 'static void __maybe_unused delete_runtimeproc(')
 assert 'u->android_oem' not in s and 'zero_user' not in s
 p.write_text(s)
+
+s = s.replace('printk("mi user struct is null\\n");', 'free_uid(u);')
+section('\t\t/* Keep the stock NULL dereference', '\n\t\tuid++;', '')
+p.write_text(s)
+
+# Isolated ABI build only. Use native declarations from the exact ACK checkout.
+import re
+root = p.parents[1] / 'metis'
+rw = (Path(sys.argv[2]) / 'kernel/locking/rwsem.c').read_text()
+parts = [re.search(r'(?ms)^' + tag + r' \{.*?^\};', rw)[0]
+         for tag in ['enum rwsem_waiter_type', 'struct rwsem_waiter']]
+(root / 'ack-waiter.h').write_text('\n'.join(parts) + '\n')
+for f in [*root.glob('*.h'), *root.glob('*.c')]:
+    v = f.read_text()
+    v = v.replace('<kernel/locking/rwsem.h>', '"ack-waiter.h"')
+    v = re.sub(r'cpu_rq\((\w+)\)->cpu_capacity_orig', r'arch_scale_cpu_capacity(\1)', v)
+    v = v.replace('check_preempt_curr(rq, task, 0);', 'wakeup_preempt(rq, task, 0);')
+    v = re.sub(r'(proc_viptask_cpus_set\(\s*)struct ctl_table', r'\1const struct ctl_table', v)
+    v = re.sub(r'(probe_android_vh_cgroup_set_task\(void \*unused, int result,\s*)struct task_struct \*task\)',
+               r'\1struct cgroup *cgrp, struct task_struct *task, bool threadgroup)', v)
+    if f.name == 'metis-io.c':
+        v = re.sub(r'extern void fortify_panic.*?;\n', '', v)
+        v = re.sub(r'\tif \(length > sizeof\(VERITY_WORK_NAME\)\).*?;\n\tif \(length == sizeof\(VERITY_WORK_NAME\)\).*?;', '\tif (length >= sizeof(VERITY_WORK_NAME))\n\t\treturn;', v, flags=re.S)
+    if f.name == 'metis-wakeup.c':
+        i = v.index('/* Stock FORTIFY')
+        j = v.index('if (!length)', i)
+        v = v[:i] + 'length = strnlen(pattern, min_t(size_t, remaining, 16));\n\t\tif (length >= 16 || length >= remaining)\n\t\t\tbreak;\n\t\t' + v[j:]
+        v = v.replace('fortify_panic("strcpy");', 'break;')
+        v = v.replace('/* Stock leaks allocation on these malformed-input failures. */','')
+        v = v.replace('if (!token || sscanf(token, "%d ", &tid) != 1)\n\t\treturn -EINVAL;', 'if (!token || sscanf(token, "%d ", &tid) != 1) {\n\t\tkfree(allocation);\n\t\treturn -EINVAL;\n\t}')
+    f.write_text(v)
