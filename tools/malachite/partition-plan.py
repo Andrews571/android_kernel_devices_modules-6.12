@@ -131,7 +131,7 @@ def verify_vendor(out, graph, orders):
     print("Verified vendor_dlkm EROFS", len(deps), "modules", image.stat().st_size, "bytes")
 
 
-def build(root, profile, requests):
+def build(root, profile, requests, *, xiaomi=False):
     files = api["inventory"](root)
     mods = api["evidence"](root)
     if profile == "standard":
@@ -182,7 +182,12 @@ def build(root, profile, requests):
             raise ValueError(path)
     # The two-gauge manager registers "battery" independently. The board
     # check rejects an active binding. Keep the module for build testing only.
-    if held != ["mtk_battery_manager"]:
+    # The Xiaomi power stack no longer imports Motorola factory commands.
+    # Require the unused driver to stay outside every Xiaomi load context.
+    expected = ["mtk_battery_manager"]
+    if xiaomi:
+        expected.insert(0, "moto_chg_tcmd")
+    if held != expected:
         raise ValueError(("review partition ownership", held))
     # FMIUI requests CPUFreq in normal boot only. Follow recovery independently.
     if "mediatek_cpufreq_hw" not in orders["vendor_ramdisk"]:

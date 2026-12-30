@@ -50,7 +50,7 @@ for profile in ("standard", "ISE"):
 requests = {label: plan["read"](Path(arg)) for label,arg in zip(plan["labels"],sys.argv[2:],strict=True)}
 for profile in ("standard","ISE"):
     stage["build"](xm, profile, {k: requests[k] for k in plan["labels"][:2]}, kernel)
-    plan["build"](xm, profile, requests)
+    plan["build"](xm, profile, requests, xiaomi=True)
     folder = xm/("test-"+profile)
     data = json.loads((folder/"partition-plan/manifest.json").read_text())
     pending = set(data["unresolved"]["vendor"])
