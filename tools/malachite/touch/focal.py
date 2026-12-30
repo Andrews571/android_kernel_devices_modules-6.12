@@ -38,3 +38,16 @@ static int fts_ts_probe(struct spi_device *spi)
     focal_fw_name = ret;""")
 edit("focaltech_test/focaltech_test.c", r'strlcpy\(info->name, name, TEST_ITEM_NAME_MAX - 1\);',
      'strscpy(info->name, name, TEST_ITEM_NAME_MAX - 1);')
+
+edit("focaltech_core.c", r'#include <linux/of_gpio.h>',
+     "#include <linux/of_gpio.h>\n#include <linux/pinctrl/consumer.h>")
+# Reset uses raw levels. IRQ flags are explicitly set at registration.
+for line in ("irq", "reset"):
+    edit("focaltech_core.c",
+         rf'of_get_named_gpio_flags\(np, "focaltech,{line}-gpio",\s*0, &pdata->{line}_gpio_flags\);\s*if \(pdata->{line}_gpio < 0\)\s*FTS_ERROR\("Unable to get {line}_gpio"\);',
+         f'of_get_named_gpio(np, "focaltech,{line}-gpio", 0);\n'
+         f'    if (pdata->{line}_gpio < 0)\n        return pdata->{line}_gpio;')
+edit("focaltech_core.c", r'FTS_ERROR\("device-tree parse fail"\);',
+     'kfree(ts_data->pdata);\n            return ret;')
+edit("focaltech_core.c", r'FTS_ERROR\("Touch Screen\(SPI BUS\) driver probe fail"\);',
+     'spi_set_drvdata(spi, NULL);\n        fts_data = NULL;')
