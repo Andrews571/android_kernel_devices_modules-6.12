@@ -68,7 +68,7 @@ done
 if [[ ${2:-} == --strict ]]; then
     # The same V1 common objects already supply mtk-vcu in the vendor tier.
     sed -i '/+= mtk-vcodec-common.o$/d' "$v/Kbuild"
-    providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,xm-auth,cpufreq,blocktag,clients,vcp-status}.symvers)
+    providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,thermal,modem,peripherals,ffa,mobicore,iommu,mmqos,charging,vendor,media,isp,xm-auth,cpufreq,blocktag,clients}.symvers)
     targets=(KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules)
 else
     targets=(legacy/drivers/media/platform/mtk-vcodec/mtk-vcodec-{common,dec-v1,enc-v1}.o \
