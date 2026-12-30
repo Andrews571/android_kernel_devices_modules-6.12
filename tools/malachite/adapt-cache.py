@@ -28,8 +28,8 @@ section("	if (!(mapping->host->i_state", "/* TODO: need hook mem_cgroup", """
 	{
 		void *entry = xa_load(&sc_levels, (unsigned long)mapping->host);
 
-		if (entry)
-			xa_insert(&sc_pending, (unsigned long)folio, entry, GFP_NOWAIT);
+		if (entry && xa_insert(&sc_pending, (unsigned long)folio, entry, GFP_NOWAIT))
+			return;
 	}
 }
 
