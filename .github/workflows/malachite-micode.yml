@@ -34,5 +34,21 @@ jobs:
           cd ..
           git init -q dev
           cd dev
-          git fetch -q --depth=1 --filter=blob:none https://github.com/MiCode/MTK_kernel_device_modules.git aca93549aa3b88cc2f271818ca7c071efc475e5a
-          git ls-tree -r --name-only FETCH_HEAD | grep -Ei 'mihw|mi_sched|turbosched|pkg_stat|fpsgo_v8/.*/xgf.*\.h|miuser' | head -100 || :
+          git remote add origin https://github.com/MiCode/MTK_kernel_device_modules.git
+          for ref in bsp-chagall-w-oss bsp-dali-v-oss bsp-duchamp-u-oss bsp-goya-v-oss bsp-klee-w-oss bsp-prague-w-oss bsp-rodin-v-oss bsp-warhol-w-oss dash-w-oss dew-v-oss flare-w-oss lapis-v-oss malachite-u-oss spark-w-oss tanzanite-w-oss yili-w-oss; do
+            git fetch -q --depth=1 --filter=blob:none origin "refs/heads/$ref"
+            echo "BOARD $ref $(git rev-parse FETCH_HEAD)"
+            git ls-tree FETCH_HEAD drivers/mihw
+            git ls-tree -r --name-only FETCH_HEAD > ../paths
+            grep -Ei '(^|/)(mi_?sched(ule)?|metis|migt|sla|mi_?perf|mi_?game|mi_?user|turbo_?sched|pkg_stat|mi_?net|mi_?turbo)([/_.-]|$)' ../paths | cut -d/ -f1-5 | sort -u | head -25 || :
+            if [ "$ref" = tanzanite-w-oss ]; then
+              git show FETCH_HEAD:.gitmodules 2>/dev/null | grep -i -A2 mihw || :
+              if [ "$(git cat-file -t FETCH_HEAD:drivers/mihw)" = blob ]; then
+                git show FETCH_HEAD:drivers/mihw | head -c 150 || :
+              fi
+            fi
+          done
+          git init -q ../mew
+          cd ../mew
+          git fetch -q --depth=1 --filter=blob:none https://github.com/yamaizano/MewType-kernel_device_modules-EX6.12.git 1790233566c0179245afbf10a513e777691e3147
+          git ls-tree -r --name-only FETCH_HEAD | grep -Ei '(mi_?sched|metis|migt|pkg_stat)' | head -50 || :
