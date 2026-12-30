@@ -114,6 +114,11 @@ on:
       - tools/malachite/check-image-pair.py
       - 'tools/malachite/candidates/**'
       - tools/malachite/stage-xiaomi.py
+      - tools/malachite/build-supplement.sh
+      - tools/malachite/adapt-cache.py
+      - tools/malachite/supplement-lifecycle.py
+      - tools/malachite/xm_chg_dfs.c
+      - tools/malachite/smart-cache.c
       - tools/malachite/stage-ramdisk.py
       - tools/malachite/test-vendor-boot.sh
       - tools/malachite/link-iommu.sh
@@ -256,6 +261,8 @@ jobs:
         run: bash tools/malachite/build-xm-power.sh /tmp/k --strict
       - name: Verify isolated thermal and proximity clients against real providers
         run: bash tools/malachite/check-xm-clients.sh /tmp/k --strict
+      - name: Link additional ramdisk and vendor clients
+        run: bash tools/malachite/build-supplement.sh /tmp/k --strict
       - name: Inspect pinned FMIUI first-stage module metadata
         if: ${{ !cancelled() && env.MALACHITE_EXPORTS != '' }}
         run: bash tools/malachite/reference-storage.sh

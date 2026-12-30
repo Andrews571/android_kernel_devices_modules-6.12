@@ -52,6 +52,7 @@ PY
 python3 tools/malachite/adapt-cache.py "$x/sc"
 lpm=$PWD/drivers/misc/mediatek/lpm
 cp -r "$lpm/governors/MHSP" "$x/gov"
+python3 tools/malachite/supplement-lifecycle.py "$x"
 cat > "$x/Kbuild" <<EOF
 ccflags-y += -I$kernel -I$kernel/kernel -I$tmp/x/include -I$x/binder_prio -I$x/gov
 ccflags-y += -I$lpm -I$lpm/inc -I$lpm/mtk_lpm_fs -I$lpm/modules/include
@@ -63,8 +64,24 @@ binder_prio-y := binder_prio/binder_prio.o
 sla-y := sla/sla.o
 lpm-gov-MHSP-y := gov/lpm-mhsp.o gov/lpm_gov_dbg_fs.o
 EOF
-make -C "$kernel" M="$x" ARCH=arm64 LLVM=1 -k -j3 modules
+extra=()
+if [[ ${2:-} == --strict ]]; then
+    cp "$MALACHITE_EXPORTS/charger_class.h" "$x/"
+    cp tools/malachite/xm_chg_dfs.c "$x/"
+    echo 'obj-m += xm_chg_dfs.o' >> "$x/Kbuild"
+    extra+=("KBUILD_EXTRA_SYMBOLS=$MALACHITE_EXPORTS/xm-policy.symvers")
+fi
+make -C "$kernel" "${extra[@]}" M="$x" ARCH=arm64 LLVM=1 -k -j3 modules
 for m in miev sc binder_prio sla lpm-gov-MHSP; do
     modinfo "$x/$m.ko" | grep -E '^(name|depends|vermagic):'
     test "$(modinfo -F vermagic "$x/$m.ko" | cut -d' ' -f1)" = "$(cat "$kernel/include/config/kernel.release")"
 done
+
+if [[ ${2:-} == --strict ]]; then
+    modinfo -F alias "$x/xm_chg_dfs.ko" | grep -F 'xiaomi,xm-chg-dfs'
+    # The reconstructed SLA network collector retains unsafe stock behavior.
+    # Never include it in the test inventory.
+    mkdir "$tmp/selected"
+    cp "$x"/{Module.symvers,sc.ko,miev.ko,xm_chg_dfs.ko,binder_prio.ko,lpm-gov-MHSP.ko} "$tmp/selected/"
+    MALACHITE_EXPORTS="$MALACHITE_EXPORTS/xiaomi" python3 tools/malachite/drm/audit.py collect "$tmp/selected"
+fi

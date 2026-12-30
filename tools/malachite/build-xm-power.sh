@@ -125,4 +125,5 @@ PY
     mkdir -p "$MALACHITE_EXPORTS/xiaomi"
     MALACHITE_EXPORTS="$MALACHITE_EXPORTS/xiaomi" python3 "$audit" collect "$b"
     cp Module.symvers "$MALACHITE_EXPORTS/xm-policy.symvers"
+    cp charger_class.h "$MALACHITE_EXPORTS/charger_class.h"
 fi

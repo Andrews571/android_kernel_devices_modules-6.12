@@ -18,7 +18,7 @@ stage = runpy.run_path(str(here / "stage-ramdisk.py"))
 plan = runpy.run_path(str(here / "partition-plan.py"))
 generic = stage["inventory"](root)
 changed = stage["inventory"](xm)
-if len(changed) != 20 or not {"ft3683g", "mi_thermal_interface", "elliptic_ultrasound",
+if len(changed) != 25 or not {"miev", "sc", "xm_chg_dfs", "binder_prio", "lpm_gov_MHSP", "ft3683g", "mi_thermal_interface", "elliptic_ultrasound",
         "snd_soc_mt6878_afe", "mtk_charger_framework", "mt6375_battery",
         "mt6375_charger", "pd_single_cp_manager"} <= changed.keys():
     raise ValueError(sorted(changed))
@@ -38,6 +38,7 @@ for profile in ("standard", "ISE"):
         current.update(stage["evidence"](xm/"standard"))
     graph = audit["verify"](current, ack)
     for client, required in {
+            "xm_chg_dfs": {"charger_class", "miev"},
             "ft3683g": {"xiaomi_touch_common", "tp_get_lcd_name", "mediatek_drm"},
             "mi_thermal_interface": {"mediatek_drm","mtk_charger_framework"},
             "elliptic_ultrasound": {"scp","mtk_tinysys_ipi"},
@@ -49,14 +50,28 @@ for profile in ("standard", "ISE"):
             raise ValueError((client, graph[client]))
     print("Verified Xiaomi graph", profile, len(graph))
 requests = {label: plan["read"](Path(arg)) for label,arg in zip(plan["labels"],sys.argv[2:],strict=True)}
+# Keep the generic FMIUI baseline unchanged and add the MT6878 Xiaomi
+# clients only to the alternative, non-flashable image tests.
+for label in plan["labels"][:2]:
+    early = requests[label]
+    for after, name in (("zram","sc"), ("sc","miev"),
+                        ("pd_single_cp_manager","xm_chg_dfs")):
+        if name in early:
+            raise ValueError(("duplicate request", name))
+        early.insert(early.index(after)+1, name)
+vendor = requests["vendor"]
+vendor.insert(vendor.index("mtk_lpm_dbg_mt6878")+1, "lpm_gov_MHSP")
+vendor.append("binder_prio")
 for profile in ("standard","ISE"):
     stage["build"](xm, profile, {k: requests[k] for k in plan["labels"][:2]}, kernel)
     plan["build"](xm, profile, requests, xiaomi=True)
     folder = xm/("test-"+profile)
     data = json.loads((folder/"partition-plan/manifest.json").read_text())
     for context in ("vendor_ramdisk", "recovery"):
-        if "ft3683g" not in data["load"][context]:
+        if not {"ft3683g","sc","miev","xm_chg_dfs"} <= set(data["load"][context]):
             raise ValueError(("missing FocalTech", profile, context))
+    if not {"binder_prio","lpm_gov_MHSP"} <= set(data["load"]["vendor"]):
+        raise ValueError("vendor placement")
     pending = set(data["unresolved"]["vendor"])
     if pending != {"migt", "fpsgo"} or data["flashable"] is not False:
         raise ValueError(pending)
