@@ -47,9 +47,9 @@ s = s[:a] + """static int mctrl_stat_show(struct seq_file *m, void *v)
 """ + s[b:]
 p.write_text(s)
 p = p.with_name('smart_cache.c')
-p.write_text(p.read_text().replace('f.file', 'fd_file(f)').replace('if (ret)\\n\\t\\tpr_err("add smart_cache sysfs fail %d\\\\n", ret);',
-                                    'if (ret)\\n\\t\\treturn ret;'))
+p.write_text(p.read_text().replace('f.file', 'fd_file(f)'))
 PY
+python3 tools/malachite/adapt-cache.py "$x/sc"
 lpm=$PWD/drivers/misc/mediatek/lpm
 cp -r "$lpm/governors/MHSP" "$x/gov"
 cat > "$x/Kbuild" <<EOF

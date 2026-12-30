@@ -6,6 +6,7 @@ on:
       - .github/workflows/malachite-supplement.yml
       - tools/malachite/build-supplement.sh
       - tools/malachite/smart-cache.c
+      - tools/malachite/adapt-cache.py
 permissions:
   actions: read
   contents: read
