@@ -1,0 +1,32 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+kernel=$(realpath "$1")
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+top="$out/vendor/mediatek/kernel_modules"
+mkdir -p "$top"
+git init -q "$top"
+git -C "$top" fetch -q --no-tags --depth=1 https://github.com/mt6878-devs/android_vendor_mediatek_kernel_modules.git ce0e09550e0952ede49a10b602aa0198f52d625f
+git -C "$top" checkout -q FETCH_HEAD -- connectivity/{conninfra,connfem,wlan/adaptor}
+git -C "$top" fetch -q --no-tags --depth=1 https://github.com/drtechn27/android_vendor_mediatek_kernel_modules-6.12.git b0f5d61fd12ac927c0f2c5d0375c18b31f921d73
+git -C "$top" checkout -q FETCH_HEAD -- connectivity/wlan/core/gen4m
+conn=vendor/mediatek/kernel_modules/connectivity
+drv=$conn/wlan/core/gen4m
+cp include/linux/soc/mediatek/mtk_sip_svc.h "$out/malachite_sip.h"
+python3 tools/malachite/radio-port.py "$top/connectivity"
+grep -F 'CONNAC2X2_SOC7_0' "$out/$drv/Kbuild.6878"
+cat > "$out/Kbuild" <<EOF
+subdir-ccflags-y += -I$out -I$PWD/include -I$PWD/include/uapi -I$PWD/drivers/misc/mediatek/include -I$PWD/drivers/misc/mediatek/include/mt-plat
+subdir-ccflags-y += -DCONFIG_CFG80211_MODULE=1 -DCONFIG_MAC80211_MODULE=1 -DCONFIG_MAC80211_RC_MINSTREL=1 -DCONFIG_MAC80211_RC_DEFAULT='"minstrel_ht"'
+subdir-ccflags-y += -DCONFIG_CFG80211_DEFAULT_PS=1 -DCONFIG_CFG80211_REQUIRE_SIGNED_REGDB=1 -DCONFIG_CFG80211_USE_KERNEL_REGDB_KEYS=1
+subdir-ccflags-y += -DCONFIG_MTK_ECCCI_DRIVER_MODULE=1 -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_MDDP_SUPPORT_MODULE=1
+subdir-ccflags-y += -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_PMIC_DUAL_LBAT_SERVICE_MODULE=1
+obj-m := $drv/
+EOF
+make -s -C "$kernel" ARCH=arm64 LLVM=1 -j4 -k M="$out" DEVICE_MODULES_PATH="$PWD" TOP="$out" TARGET_BUILD_VARIANT=user \
+    CONFIG_ARCH_MEDIATEK=y CONFIG_CFG80211=m CONFIG_MAC80211=m CONFIG_MTK_MDDP_SUPPORT=m CONFIG_MTK_COMBO_WIFI=m \
+    CONFIG_MTK_COMBO_CHIP_CONSYS_6878=y CONFIG_MTK_PLATFORM=mt6878 "$drv/wlan_drv_gen4m_6878.o"
+llvm-nm -u "$out/$drv/wlan_drv_gen4m_6878.o" | awk '{print $NF}' | sort > "$out/imports"
+awk '{print $2}' "$kernel/Module.symvers" | sort > "$out/ack"
+comm -23 "$out/imports" "$out/ack"
