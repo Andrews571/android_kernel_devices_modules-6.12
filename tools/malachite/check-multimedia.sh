@@ -28,6 +28,7 @@ sed -i 's|$(srctree)/$(src)|$(src)|g' "$isp/Kbuild"
 sed -i '/^obj-y += imgsensor-glue/d' "$sensor/Kbuild"
 sed -Ei 's/__assign_str\(([[:alnum:]_]+),.*\);/__assign_str(\1);/' "$isp/mtk_cam-trace.h"
 sed -i 's/container_of_safe(work,/container_of(work,/' "$isp/mtk_cam-seninf-tsrec.c"
+git -C "$cam" apply "$base/tools/malachite/isp7sp-612.patch"
 for side in dec enc; do
     id="V${side^^}_FEATURE_ID"
     sed -i -E "
@@ -50,7 +51,7 @@ cp "$v/Makefile" "$v/Kbuild"
 echo 'ccflags-y += -include vcp_status.h' >> "$v/Kbuild"
 cat > "$out/Kbuild" <<EOF
 LINUXINCLUDE := -I$base/include -I$base/include/uapi \$(LINUXINCLUDE)
-subdir-ccflags-y += -include linux/vmalloc.h -I$m/geniezone/public -I$m/geniezone/include -DCONFIG_HAVE_MTK_ENABLE_GENIEZONE=1 -DCONFIG_MTK_ENABLE_GENIEZONE_MODULE=1
+subdir-ccflags-y += -include linux/vmalloc.h -include linux/of_platform.h -include linux/io.h -I$m/geniezone/public -I$m/geniezone/include -DCONFIG_HAVE_MTK_ENABLE_GENIEZONE=1 -DCONFIG_MTK_ENABLE_GENIEZONE_MODULE=1
 subdir-ccflags-y += -I$m/mmdvfs -I$m/mmdebug -I$m/cmdq/mailbox -I$m/mmp -I$m/slbc -I$m/flashlight
 subdir-ccflags-y += -I$legacy/include -I$legacy/drivers/misc/mediatek/imgsensor/inc -I$src/include -I$src -I$src/imgsensor/inc
 subdir-ccflags-y += -I$m/include -I$m/include/mt-plat -I$m/mtk-interconnect -I$m/iommu -I$m/smi -I$m/vcp/rv -I$m/vcp/include

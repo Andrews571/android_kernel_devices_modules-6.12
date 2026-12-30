@@ -1,0 +1,689 @@
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-ctrl.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-ctrl.c
+@@ -1090,7 +1090,7 @@
+ 
+ static u64 query_interval_from_sensor(struct v4l2_subdev *sensor)
+ {
+-	struct v4l2_subdev_frame_interval fi; /* in seconds */
++	struct v4l2_subdev_frame_interval fi = { .which = V4L2_SUBDEV_FORMAT_ACTIVE }; /* in seconds */
+ 	u64 frame_interval_ns;
+ 
+ 	if (!sensor) {
+@@ -1101,7 +1101,7 @@
+ 	memset(&fi, 0, sizeof(fi));
+ 
+ 	fi.pad = 0;
+-	v4l2_subdev_call(sensor, video, g_frame_interval, &fi);
++	v4l2_subdev_call(sensor, pad, get_frame_interval, NULL, &fi);
+ 
+ 	if (fi.interval.denominator)
+ 		frame_interval_ns = (fi.interval.numerator * 1000000000ULL) /
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-larb.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-larb.c
+@@ -70,9 +70,7 @@
+ 	}
+ 
+ 	if (dev->dma_parms) {
+-		ret = dma_set_max_seg_size(dev, UINT_MAX);
+-		if (ret)
+-			dev_info(dev, "Failed to set DMA segment size\n");
++		dma_set_max_seg_size(dev, UINT_MAX);
+ 	}
+ 
+ 	ret = of_property_read_u32(dev->of_node, "mediatek,larb-id",
+@@ -88,14 +86,14 @@
+ 	return component_add(dev, &mtk_cam_pm_component_ops);
+ }
+ 
+-static int mtk_cam_larb_remove(struct platform_device *pdev)
++static void mtk_cam_larb_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 
+ 	pm_runtime_disable(dev);
+ 
+ 	component_del(dev, &mtk_cam_pm_component_ops);
+-	return 0;
++	return;
+ }
+ 
+ static const struct of_device_id mtk_cam_larb_match[] = {
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-mraw.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-mraw.c
+@@ -1716,7 +1716,7 @@
+ 	return ret;
+ }
+ 
+-static int mtk_mraw_remove(struct platform_device *pdev)
++static void mtk_mraw_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mtk_mraw_device *mraw_dev = dev_get_drvdata(dev);
+@@ -1729,7 +1729,7 @@
+ 	mtk_cam_qos_remove(&mraw_dev->qos);
+ 
+ 	component_del(dev, &mtk_mraw_component_ops);
+-	return 0;
++	return;
+ }
+ 
+ static int mtk_mraw_runtime_suspend(struct device *dev)
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-mraw_pipeline.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-mraw_pipeline.c
+@@ -62,7 +62,7 @@
+ 		container_of(sd, struct mtk_mraw_pipeline, subdev);
+ 
+ 	for (i = 0; i < sd->entity.num_pads; i++) {
+-		mf = v4l2_subdev_get_try_format(sd, state, i);
++		mf = v4l2_subdev_state_get_format(state, i);
+ 		*mf = mraw_mfmt_default;
+ 		pipe->pad_cfg[i].mbus_fmt = mraw_mfmt_default;
+ 
+@@ -115,7 +115,7 @@
+ {
+ 	/* format invalid and return default format */
+ 	if (which == V4L2_SUBDEV_FORMAT_TRY)
+-		return v4l2_subdev_get_try_format(&pipe->subdev, state, padid);
++		return v4l2_subdev_state_get_format(state, padid);
+ 
+ 	if (WARN_ON(padid >= pipe->subdev.entity.num_pads))
+ 		return &pipe->pad_cfg[0].mbus_fmt;
+@@ -181,7 +181,7 @@
+ 	struct v4l2_mbus_framefmt *mf;
+ 
+ 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY)
+-		mf = v4l2_subdev_get_try_format(sd, state, fmt->pad);
++		mf = v4l2_subdev_state_get_format(state, fmt->pad);
+ 	else {
+ 		if (WARN_ON(fmt->pad >= sd->entity.num_pads))
+ 			mf = &pipe->pad_cfg[0].mbus_fmt;
+@@ -229,9 +229,12 @@
+ 	.s_stream =  mtk_mraw_sd_s_stream,
+ };
+ 
++static const struct v4l2_subdev_internal_ops pipeline_ops = {
++	.init_state = mtk_mraw_init_cfg,
++};
+ static const struct v4l2_subdev_pad_ops mtk_mraw_subdev_pad_ops = {
+ 	.link_validate = mtk_cam_mraw_link_validate,
+-	.init_cfg = mtk_mraw_init_cfg,
++
+ 	.set_fmt = mtk_mraw_set_fmt,
+ 	.get_fmt = mtk_mraw_get_fmt,
+ };
+@@ -387,6 +390,7 @@
+ 
+ 	/* initialize subdev */
+ 	v4l2_subdev_init(sd, &mtk_mraw_subdev_ops);
++	sd->internal_ops = &pipeline_ops;
+ 	sd->entity.function = MEDIA_ENT_F_PROC_VIDEO_PIXEL_FORMATTER;
+ 	sd->entity.ops = &mtk_mraw_media_entity_ops;
+ 	sd->flags = V4L2_SUBDEV_FL_HAS_DEVNODE | V4L2_SUBDEV_FL_HAS_EVENTS;
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-raw.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-raw.c
+@@ -1506,9 +1506,7 @@
+ 	}
+ 
+ 	if (dev->dma_parms) {
+-		ret = dma_set_max_seg_size(dev, UINT_MAX);
+-		if (ret)
+-			dev_info(dev, "Failed to set DMA segment size\n");
++		dma_set_max_seg_size(dev, UINT_MAX);
+ 	}
+ 
+ 	/* base outer register */
+@@ -1718,7 +1716,7 @@
+ 	return ret;
+ }
+ 
+-static int mtk_raw_remove(struct platform_device *pdev)
++static void mtk_raw_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mtk_raw_device *raw_dev = dev_get_drvdata(dev);
+@@ -1733,7 +1731,7 @@
+ 	for (i = 0; i < raw_dev->num_clks; i++)
+ 		clk_put(raw_dev->clks[i]);
+ 
+-	return 0;
++	return;
+ }
+ 
+ static int mtk_raw_runtime_suspend(struct device *dev)
+@@ -1960,9 +1958,7 @@
+ 	}
+ 
+ 	if (dev->dma_parms) {
+-		ret = dma_set_max_seg_size(dev, UINT_MAX);
+-		if (ret)
+-			dev_info(dev, "Failed to set DMA segment size\n");
++		dma_set_max_seg_size(dev, UINT_MAX);
+ 	}
+ 
+ 	/* base outer register */
+@@ -2139,7 +2135,7 @@
+ 	return ret;
+ }
+ 
+-static int mtk_yuv_remove(struct platform_device *pdev)
++static void mtk_yuv_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mtk_yuv_device *drvdata = dev_get_drvdata(dev);
+@@ -2154,7 +2150,7 @@
+ 	for (i = 0; i < drvdata->num_clks; i++)
+ 		clk_put(drvdata->clks[i]);
+ 
+-	return 0;
++	return;
+ }
+ 
+ /* driver for yuv part */
+@@ -2567,7 +2563,7 @@
+ 	return ret;
+ }
+ 
+-static int mtk_rms_remove(struct platform_device *pdev)
++static void mtk_rms_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mtk_rms_device *drvdata = dev_get_drvdata(dev);
+@@ -2582,7 +2578,7 @@
+ 	for (i = 0; i < drvdata->num_clks; i++)
+ 		clk_put(drvdata->clks[i]);
+ 
+-	return 0;
++	return;
+ }
+ 
+ static int mtk_rms_runtime_suspend(struct device *dev)
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-raw_pipeline.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-raw_pipeline.c
+@@ -1350,8 +1350,8 @@
+ 	unsigned int i;
+ 
+ 	for (i = 0; i < sd->entity.num_pads; i++) {
+-		mf = v4l2_subdev_get_try_format(sd, state, i);
+-		crop = v4l2_subdev_get_try_crop(sd, state, i);
++		mf = v4l2_subdev_state_get_format(state, i);
++		crop = v4l2_subdev_state_get_crop(state, i);
+ 
+ 		*mf = pipe->pad_cfg[i].mbus_fmt;
+ 		*crop = pipe->pad_cfg[i].crop;
+@@ -1364,7 +1364,7 @@
+ 		   struct v4l2_subdev_state *state,
+ 		   unsigned int pad)
+ {
+-	return v4l2_subdev_get_try_format(sd, state, pad);
++	return v4l2_subdev_state_get_format(state, pad);
+ }
+ 
+ static struct v4l2_rect *
+@@ -1372,7 +1372,7 @@
+ 		    struct v4l2_subdev_state *state,
+ 		    unsigned int pad)
+ {
+-	return v4l2_subdev_get_try_crop(sd, state, pad);
++	return v4l2_subdev_state_get_crop(state, pad);
+ }
+ 
+ static struct v4l2_mbus_framefmt *
+@@ -1826,7 +1826,7 @@
+ }
+ 
+ static int
+-mtk_raw_s_frame_interval(struct v4l2_subdev *sd,
++mtk_raw_s_frame_interval(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
+ 			 struct v4l2_subdev_frame_interval *interval)
+ {
+ 	return 0;
+@@ -1839,12 +1839,13 @@
+ 
+ static const struct v4l2_subdev_video_ops mtk_raw_subdev_video_ops = {
+ 	.s_stream =  mtk_raw_sd_s_stream,
+-	.s_frame_interval = mtk_raw_s_frame_interval,
++
+ };
+ 
+ static const struct v4l2_subdev_pad_ops mtk_raw_subdev_pad_ops = {
++	.set_frame_interval = mtk_raw_s_frame_interval,
+ 	.link_validate = mtk_cam_link_validate,
+-	.init_cfg = mtk_raw_init_cfg,
++
+ 	.set_fmt = mtk_raw_set_fmt,
+ 	.get_fmt = mtk_raw_get_fmt,
+ 	.set_selection = mtk_raw_set_pad_selection,
+@@ -3727,6 +3728,7 @@
+ }
+ 
+ static const struct v4l2_subdev_internal_ops mtk_raw_internal_ops = {
++	.init_state = mtk_raw_init_cfg,
+ 	.open = mtk_raw_open,
+ 	.close = mtk_raw_close,
+ };
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-seninf-drv.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-seninf-drv.c
+@@ -1237,7 +1237,7 @@
+ 	return 0;
+ }
+ 
+-static int seninf_core_remove(struct platform_device *pdev)
++static void seninf_core_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct seninf_core *core = dev_get_drvdata(dev);
+@@ -1256,7 +1256,7 @@
+ 
+ 	g_seninf_ops->_uninit_irq_fifo(core);
+ 
+-	return 0;
++	return;
+ }
+ 
+ static const struct of_device_id seninf_core_of_match[] = {
+@@ -1455,7 +1455,7 @@
+ 	unsigned int i;
+ 
+ 	for (i = 0; i < sd->entity.num_pads; i++) {
+-		mf = v4l2_subdev_get_try_format(sd, state, i);
++		mf = v4l2_subdev_state_get_format(state, i);
+ 		*mf = fmt_default;
+ 	}
+ 
+@@ -1476,7 +1476,7 @@
+ 	format = &ctx->fmt[fmt->pad].format;
+ 
+ 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
+-		*v4l2_subdev_get_try_format(sd, state, fmt->pad) = fmt->format;
++		*v4l2_subdev_state_get_format(state, fmt->pad) = fmt->format;
+ 		dev_dbg(ctx->dev, "s_fmt pad %d code/res 0x%x/%dx%d which %d=> 0x%x/%dx%d\n",
+ 			fmt->pad,
+ 			fmt->format.code,
+@@ -1527,7 +1527,7 @@
+ 	format = &ctx->fmt[fmt->pad].format;
+ 
+ 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
+-		fmt->format = *v4l2_subdev_get_try_format(sd, state, fmt->pad);
++		fmt->format = *v4l2_subdev_state_get_format(state, fmt->pad);
+ 	} else {
+ 		fmt->format.code = format->code;
+ 		fmt->format.width = format->width;
+@@ -1812,7 +1812,7 @@
+ 	int ret;
+ 	struct v4l2_ctrl *ctrl;
+ 	struct v4l2_subdev_format fmt;
+-	struct v4l2_subdev_frame_interval fi;
++	struct v4l2_subdev_frame_interval fi = { .which = V4L2_SUBDEV_FORMAT_ACTIVE };
+ 	s64 width, height, hblank, vblank;
+ #if AOV_GET_PARAM
+ 	struct seninf_core *core = ctx->core;
+@@ -1832,7 +1832,7 @@
+ 	memset(&fi, 0, sizeof(fi));
+ 	fi.pad = sd_pad_idx;
+ 	fi.reserved[0] = V4L2_SUBDEV_FORMAT_ACTIVE;
+-	ret = v4l2_subdev_call(sd, video, g_frame_interval, &fi);
++	ret = v4l2_subdev_call(sd, pad, get_frame_interval, NULL, &fi);
+ 	if (ret) {
+ 		dev_info(ctx->dev, "no g_frame_interval in %s\n", sd->name);
+ 		return ret;
+@@ -2429,7 +2429,7 @@
+ 
+ static const struct v4l2_subdev_pad_ops seninf_subdev_pad_ops = {
+ 	.link_validate = mtk_cam_seninf_link_validate,
+-	.init_cfg = mtk_cam_seninf_init_cfg,
++
+ 	.set_fmt = mtk_cam_seninf_set_fmt,
+ 	.get_fmt = mtk_cam_seninf_get_fmt,
+ };
+@@ -2490,7 +2490,7 @@
+ 
+ static int seninf_notifier_bound(struct v4l2_async_notifier *notifier,
+ 				 struct v4l2_subdev *sd,
+-					 struct v4l2_async_subdev *asd)
++					 struct v4l2_async_connection *asd)
+ {
+ 	struct seninf_ctx *ctx = notifier_to_ctx(notifier);
+ 	int ret;
+@@ -2523,7 +2523,7 @@
+ 
+ static void seninf_notifier_unbind(struct v4l2_async_notifier *notifier,
+ 				   struct v4l2_subdev *sd,
+-					   struct v4l2_async_subdev *asd)
++					   struct v4l2_async_connection *asd)
+ {
+ 	struct seninf_ctx *ctx = notifier_to_ctx(notifier);
+ 
+@@ -2877,6 +2877,7 @@
+ }
+ 
+ static const struct v4l2_subdev_internal_ops seninf_internal_ops = {
++	.init_state = mtk_cam_seninf_init_cfg,
+ 	.open = seninf_open,
+ 	.close = seninf_close,
+ };
+@@ -3037,14 +3038,24 @@
+ 		return ret;
+ 	}
+ 
+-	v4l2_async_nf_init(notifier);
+-	ret = v4l2_async_nf_parse_fwnode_endpoints
+-		(dev, notifier, sizeof(struct v4l2_async_subdev), NULL);
+-	if (ret < 0)
+-		dev_info(dev, "no endpoint\n");
+-
++	v4l2_async_nf_init(notifier, v4l2_dev);
++	{
++		struct fwnode_handle *ep = NULL;
++
++		while ((ep = fwnode_graph_get_next_endpoint(dev_fwnode(dev), ep))) {
++			struct v4l2_async_connection *asc;
++
++			asc = v4l2_async_nf_add_fwnode_remote(notifier, ep,
++							      struct v4l2_async_connection);
++			if (IS_ERR(asc)) {
++				fwnode_handle_put(ep);
++				ret = PTR_ERR(asc);
++				goto err_unregister_subdev;
++			}
++		}
++	}
+ 	notifier->ops = &seninf_async_ops;
+-	ret = v4l2_async_nf_register(v4l2_dev, notifier);
++	ret = v4l2_async_nf_register(notifier);
+ 	if (ret < 0) {
+ 		dev_info(dev, "failed to register notifier\n");
+ 		goto err_unregister_subdev;
+@@ -3858,7 +3869,7 @@
+ 	SET_RUNTIME_PM_OPS(runtime_suspend, runtime_resume, NULL)
+ };
+ 
+-static int seninf_remove(struct platform_device *pdev)
++static void seninf_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct seninf_ctx *ctx = dev_get_drvdata(dev);
+@@ -3877,7 +3888,7 @@
+ 
+ 	mutex_destroy(&ctx->mutex);
+ 
+-	return 0;
++	return;
+ }
+ 
+ static const struct of_device_id seninf_of_match[] = {
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-sv.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-sv.c
+@@ -951,7 +951,7 @@
+ void mtk_cam_update_sensor_resource(struct mtk_cam_ctx *ctx)
+ {
+ 	struct mtk_camsv_device *sv_dev;
+-	struct v4l2_subdev_frame_interval fi;
++	struct v4l2_subdev_frame_interval fi = { .which = V4L2_SUBDEV_FORMAT_ACTIVE };
+ 	struct v4l2_ctrl *ctrl;
+ 	struct v4l2_subdev_format sd_fmt;
+ 	unsigned long vblank = 0;
+@@ -967,7 +967,7 @@
+ 	if (ctx->sensor) {
+ 		fi.pad = 0;
+ 		fi.reserved[0] = V4L2_SUBDEV_FORMAT_ACTIVE;
+-		v4l2_subdev_call(ctx->sensor, video, g_frame_interval, &fi);
++		v4l2_subdev_call(ctx->sensor, pad, get_frame_interval, NULL, &fi);
+ 
+ 		ctrl = v4l2_ctrl_find(ctx->sensor->ctrl_handler, V4L2_CID_VBLANK);
+ 		if (!ctrl)
+@@ -2272,7 +2272,7 @@
+ 	return ret;
+ }
+ 
+-static int mtk_camsv_remove(struct platform_device *pdev)
++static void mtk_camsv_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mtk_camsv_device *sv_dev = dev_get_drvdata(dev);
+@@ -2285,7 +2285,7 @@
+ 	mtk_cam_qos_remove(&sv_dev->qos);
+ 
+ 	component_del(dev, &mtk_camsv_component_ops);
+-	return 0;
++	return;
+ }
+ 
+ static int mtk_camsv_runtime_suspend(struct device *dev)
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-sv_pipeline.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-sv_pipeline.c
+@@ -65,7 +65,7 @@
+ 		container_of(sd, struct mtk_camsv_pipeline, subdev);
+ 
+ 	for (i = 0; i < sd->entity.num_pads; i++) {
+-		mf = v4l2_subdev_get_try_format(sd, state, i);
++		mf = v4l2_subdev_state_get_format(state, i);
+ 		*mf = sv_mfmt_default;
+ 		pipe->pad_cfg[i].mbus_fmt = sv_mfmt_default;
+ 
+@@ -118,7 +118,7 @@
+ {
+ 	/* format invalid and return default format */
+ 	if (which == V4L2_SUBDEV_FORMAT_TRY)
+-		return v4l2_subdev_get_try_format(&pipe->subdev, state, padid);
++		return v4l2_subdev_state_get_format(state, padid);
+ 
+ 	if (WARN_ON(padid >= pipe->subdev.entity.num_pads))
+ 		return &pipe->pad_cfg[0].mbus_fmt;
+@@ -174,7 +174,7 @@
+ 	struct v4l2_mbus_framefmt *mf;
+ 
+ 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY)
+-		mf = v4l2_subdev_get_try_format(sd, state, fmt->pad);
++		mf = v4l2_subdev_state_get_format(state, fmt->pad);
+ 	else {
+ 		if (WARN_ON(fmt->pad >= sd->entity.num_pads))
+ 			mf = &pipe->pad_cfg[0].mbus_fmt;
+@@ -222,9 +222,12 @@
+ 	.s_stream =  mtk_camsv_sd_s_stream,
+ };
+ 
++static const struct v4l2_subdev_internal_ops pipeline_ops = {
++	.init_state = mtk_camsv_init_cfg,
++};
+ static const struct v4l2_subdev_pad_ops mtk_camsv_subdev_pad_ops = {
+ 	.link_validate = mtk_cam_sv_link_validate,
+-	.init_cfg = mtk_camsv_init_cfg,
++
+ 	.set_fmt = mtk_camsv_set_fmt,
+ 	.get_fmt = mtk_camsv_get_fmt,
+ };
+@@ -719,6 +722,7 @@
+ 
+ 	/* initialize subdev */
+ 	v4l2_subdev_init(sd, &mtk_camsv_subdev_ops);
++	sd->internal_ops = &pipeline_ops;
+ 	sd->entity.function = MEDIA_ENT_F_PROC_VIDEO_PIXEL_FORMATTER;
+ 	sd->entity.ops = &mtk_camsv_media_entity_ops;
+ 	sd->flags = V4L2_SUBDEV_FL_HAS_DEVNODE | V4L2_SUBDEV_FL_HAS_EVENTS;
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam-video.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam-video.c
+@@ -958,7 +958,7 @@
+ 		q->timestamp_flags |= V4L2_BUF_FLAG_TSTAMP_SRC_SOE;
+ 
+ 	/* No minimum buffers limitation */
+-	q->min_buffers_needed = 0;
++	q->min_queued_buffers = 0;
+ 
+ 	ret = vb2_queue_init(q);
+ 	if (ret < 0) {
+@@ -1303,9 +1303,9 @@
+ {
+ 	struct vb2_buffer *vb;
+ 
+-	if (b->index >= q->num_buffers) {
++	if (b->index >= vb2_get_num_buffers(q)) {
+ 		dev_info(q->dev, "%s: buffer index out of range (idx/num: %d/%d)\n",
+-			 __func__, b->index, q->num_buffers);
++			 __func__, b->index, vb2_get_num_buffers(q));
+ 		return NULL;
+ 	}
+ 
+--- a/mtkcam/camsys/isp7sp/cam/mtk_cam.c
++++ b/mtkcam/camsys/isp7sp/cam/mtk_cam.c
+@@ -4063,9 +4063,7 @@
+ 	}
+ 
+ 	if (alloc_dev->dma_parms) {
+-		ret = dma_set_max_seg_size(alloc_dev, UINT_MAX);
+-		if (ret)
+-			dev_err(dev, "%s: Failed to set DMA segment size\n", __func__);
++		dma_set_max_seg_size(alloc_dev, UINT_MAX);
+ 	}
+ 
+ 	cam_dev->base =  devm_platform_ioremap_resource_byname(pdev, "base");
+@@ -4153,7 +4151,7 @@
+ 	return ret;
+ }
+ 
+-static int mtk_cam_remove(struct platform_device *pdev)
++static void mtk_cam_remove(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct mtk_cam_device *cam_dev = dev_get_drvdata(dev);
+@@ -4172,7 +4170,7 @@
+ 	platform_driver_unregister(&seninf_core_pdrv);
+ 	platform_driver_unregister(&seninf_pdrv);
+ 
+-	return 0;
++	return;
+ }
+ 
+ #define SHUTDOWN_TIMEOUT 10000
+--- a/mtkcam/imgsensor/src-v4l2/adaptor-drv.c
++++ b/mtkcam/imgsensor/src-v4l2/adaptor-drv.c
+@@ -642,7 +642,7 @@
+ {
+ 	struct adaptor_ctx *ctx = to_ctx(sd);
+ 	struct v4l2_mbus_framefmt *try_fmt =
+-		v4l2_subdev_get_try_format(sd, fh->state, 0);
++		v4l2_subdev_state_get_format(fh->state, 0);
+ #if IMGSENSOR_LOG_MORE
+ 	adaptor_logd(ctx, "E!\n");
+ #endif
+@@ -802,7 +802,7 @@
+ 				   struct v4l2_subdev_format *fmt)
+ {
+ 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY)
+-		fmt->format = *v4l2_subdev_get_try_format(&ctx->sd, state,
++		fmt->format = *v4l2_subdev_state_get_format(state,
+ 							  fmt->pad);
+ 	else
+ 		update_pad_format(ctx, ctx->cur_mode, fmt);
+@@ -862,7 +862,7 @@
+ 
+ 	update_pad_format(ctx, mode, fmt);
+ 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
+-		framefmt = v4l2_subdev_get_try_format(sd, state, fmt->pad);
++		framefmt = v4l2_subdev_state_get_format(state, fmt->pad);
+ 		*framefmt = fmt->format;
+ 
+ 		ctx->try_format_mode = mode;
+@@ -1011,7 +1011,7 @@
+ 	return 0;
+ }
+ 
+-static int imgsensor_get_frame_interval(struct v4l2_subdev *sd,
++static int imgsensor_get_frame_interval(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
+ 		struct v4l2_subdev_frame_interval *fi)
+ {
+ 	struct adaptor_ctx *ctx = to_ctx(sd);
+@@ -1029,14 +1029,14 @@
+ 	return 0;
+ }
+ 
+-static int imgsensor_set_frame_interval(struct v4l2_subdev *sd,
++static int imgsensor_set_frame_interval(struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
+ 		struct v4l2_subdev_frame_interval *fi)
+ {
+ 	struct adaptor_ctx *ctx = to_ctx(sd);
+ 
+ 	adaptor_logi(ctx, "E! set_frame_interval:%u\n", fi->interval.denominator);
+ 
+-	return imgsensor_get_frame_interval(sd, fi);
++	return imgsensor_get_frame_interval(sd, state, fi);
+ }
+ 
+ static int imgsensor_set_stream(struct v4l2_subdev *sd, int enable)
+@@ -1226,12 +1226,14 @@
+ };
+ 
+ static const struct v4l2_subdev_video_ops imgsensor_video_ops = {
+-	.g_frame_interval = imgsensor_get_frame_interval,
+-	.s_frame_interval = imgsensor_set_frame_interval,
++
++
+ 	.s_stream = imgsensor_set_stream,
+ };
+ 
+ static const struct v4l2_subdev_pad_ops imgsensor_pad_ops = {
++	.set_frame_interval = imgsensor_set_frame_interval,
++	.get_frame_interval = imgsensor_get_frame_interval,
+ 	.enum_mbus_code = imgsensor_enum_mbus_code,
+ 	.get_fmt = imgsensor_get_pad_format,
+ 	.set_fmt = imgsensor_set_pad_format,
+@@ -1258,7 +1260,7 @@
+ 
+ static int imgsensor_get_temp(struct thermal_zone_device *tz, int *temperature)
+ {
+-	struct adaptor_ctx *ctx = tz->devdata;
++	struct adaptor_ctx *ctx = thermal_zone_device_priv(tz);
+ 
+ #ifdef IMGSENSOR_USE_PM_FRAMEWORK
+ 	if (pm_runtime_get_if_in_use(ctx->dev) == 0) {
+@@ -1816,26 +1818,25 @@
+ 	}
+ 
+ 	//request gpio
+-	ret = gpio_request_one(gpio1, GPIOF_DIR_IN, "imgsensor_gpio1");
++	ret = gpio_request_one(gpio1, GPIOF_IN, "imgsensor_gpio1");
++	if (ret) {
++		return;
++	}
++
++	ret = gpio_request_one(gpio2, GPIOF_IN, "imgsensor_gpio2");
+ 	if (ret) {
+ 		goto err_gpio1;
+ 	}
+ 
+-	ret = gpio_request_one(gpio2, GPIOF_DIR_IN, "imgsensor_gpio2");
++	ret = gpio_request_one(gpio3, GPIOF_IN, "imgsensor_gpio3");
+ 	if (ret) {
+ 		goto err_gpio2;
+-	}
+-
+-	ret = gpio_request_one(gpio3, GPIOF_DIR_IN, "imgsensor_gpio3");
+-	if (ret) {
+-		goto err_gpio3;
+ 	}
+ 
+ 	//getHwlevel
+ 	hwLevel = (gpio_get_value(gpio1) << 0) | (gpio_get_value(gpio2) << 1) | (gpio_get_value(gpio3) << 2) ;
+ 	printk("%s get hwLevel:%d", __func__, hwLevel);
+ 
+-err_gpio3:
+ 	gpio_free(gpio3);
+ err_gpio2:
+ 	gpio_free(gpio2);
+@@ -1977,7 +1978,7 @@
+ 	}
+ 
+ 	/* init subdev name */
+-	ret = snprintf(ctx->sd.name, V4L2_SUBDEV_NAME_SIZE, "%s%d",
++	ret = snprintf(ctx->sd.name, sizeof(ctx->sd.name), "%s%d",
+ 		OF_SENSOR_NAME_PREFIX, ctx->idx);
+ 	if (ret <= 0) {
+ 		dev_err(dev, "failed to snprintf subdev name\n");
+@@ -2158,7 +2159,7 @@
+ 		.pm = &imgsensor_pm_ops,
+ #endif
+ 	},
+-	.probe_new = imgsensor_probe,
++	.probe = imgsensor_probe,
+ 	.remove = imgsensor_remove,
+ 	.shutdown = imgsensor_shutdown,
+ 	.id_table = imgsensor_id,

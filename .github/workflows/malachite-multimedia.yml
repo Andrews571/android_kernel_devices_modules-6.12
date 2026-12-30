@@ -4,6 +4,7 @@ on:
     branches: [malachite/6.12-integration]
     paths:
       - .github/workflows/malachite-multimedia.yml
+      - tools/malachite/isp7sp-612.patch
       - tools/malachite/check-multimedia.sh
 permissions:
   actions: read
