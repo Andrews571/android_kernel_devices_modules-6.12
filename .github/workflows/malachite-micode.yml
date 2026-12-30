@@ -1,0 +1,32 @@
+name: Malachite MiCode inventory
+on:
+  push:
+    branches: [malachite/6.12-integration]
+    paths: [.github/workflows/malachite-micode.yml]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Compare public 6.12 and stock trees without executing donor code
+        shell: bash
+        run: |
+          set -euo pipefail
+          for repo in Xiaomi_Kernel_OpenSource MTK_kernel_device_modules MTK_kernel_modules; do
+            git init -q "$repo"
+            cd "$repo"
+            git remote add origin "https://github.com/MiCode/$repo.git"
+            for ref in tanzanite-w-oss bsp-prague-w-oss yili-w-oss malachite-u-oss; do
+              git fetch -q --depth=1 --filter=blob:none origin "refs/heads/$ref"
+              echo "TREE $repo $ref $(git rev-parse FETCH_HEAD)"
+              git ls-tree -r --name-only FETCH_HEAD > ../paths
+              wc -l ../paths
+              grep -Ei '(^|[/_.-])(mi_?sched(ule)?|metis|migt|sla|mi_?perf|mi_?game|smart_cache|xm_chg_dfs|mi_?ev|mi_?binder|millet|mi_?memory|mi_?boost|mi_?net|mi_?guard|mi_?tuning|mi_?task|mi_?turbo|fpsgo)([/_.-]|$)' ../paths | grep -viE '/fpsgo[^/]*/' | head -100 || :
+              grep -i 'fpsgo' ../paths | cut -d/ -f1-5 | sort | uniq -c | head -20 || :
+              grep -Ei '/(xiaomi|miui)/' ../paths | cut -d/ -f1-4 | sort -u | head -40 || :
+              if grep -qx Makefile ../paths; then git show FETCH_HEAD:Makefile | head -6 || :; fi
+            done
+            cd ..
+          done
