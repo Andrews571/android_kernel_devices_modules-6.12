@@ -1,0 +1,14 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+k=$(realpath "$1")
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+here=$(dirname "$0")
+cp "$here/cpq.c" "$out/"
+cat > "$out/Kbuild" <<END
+ccflags-y += -I$k/block -I$k/drivers/ufs/core
+obj-m := cpq.o
+END
+make -C "$k" ARCH=arm64 LLVM=1 -j3 -k M="$out" modules
+python3 "$here/verify.py" "$k" "$out" "$2"
