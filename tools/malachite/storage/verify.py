@@ -16,6 +16,8 @@ for line in (kernel/"Module.symvers").read_text().splitlines():
         symbols[name] = int(crc,16)
 required = {"cpq":{"elv_register","elv_unregister","blk_mq_run_hw_queues",
                    "blk_mq_sched_try_insert_merge","hrtimer_cancel","kernfs_path_from_node"}}
+required["mi_memory"] = {"ufshcd_query_descriptor_retry","pm_runtime_get_if_active",
+                         "device_create_with_groups","proc_create_single_data","proc_remove"}
 data = {"flashable":False,"release":release,"modules":{}}
 for name,needs in required.items():
     info,versions = inspect(build/(name+".ko"),release)
