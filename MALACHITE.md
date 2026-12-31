@@ -6,6 +6,14 @@
 
 **48/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 46 under the same criteria. Reopen points if a regression invalidates a check.
 
+### Checkpoint · 2026-12-31
+
+The branch head is `d4e54176e029bee3b4fcaaeae77f77a3d4c5db43`. The scheduler probe at [run 52906632931](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52906632931) passed on that revision. Its ARM64 object and link work also passed in [run 52906632962](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52906632962). The private temporary tree produced 150 MIGT object imports, exercised 783,360 candidate masks and 3,000 frequency requests, and completed the host fixtures with 19 initialization-failure paths, 12 proc-input cases and 140 worker cases. The new [offline scheduler safety audit](tools/malachite/audit-sched-safety.py) reports 30 invariants covering load-event gates and callback arguments, RCU hook lifetime, UID bounds, task reference release, proc permissions and privileged controls.
+
+These are source-coverage and ARM64 build results. They do not add name coverage, a production image, a signed image set or boot evidence. The overall estimate stays at **48/100**. Current image evidence remains temporary unsigned EROFS and boot-v4 fixtures, with final partition assignments, load-list reconciliation, production signing and recovery replay still open. No phone, flash or proprietary ROM material was used.
+
+**Next resumption step:** finish the offline image/recovery pass with the reconciled first-stage, system_dlkm and vendor_dlkm load lists, then verify the complete unsigned set and its recovery variant together. Device access is required only after that gate for cold-boot, peripheral, suspend, charging and thermal validation.
+
 | Milestone | Points earned | Evidence or remaining gate |
 | --- | ---: | --- |
 | ARM64 kernel baseline | 10/10 | Pinned 4K ACK image, configuration and reproducible build checks |
