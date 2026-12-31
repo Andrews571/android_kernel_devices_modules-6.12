@@ -202,12 +202,22 @@ def trial(xm, root, d, modules, led, reports, display, system):
 
 
 if __name__=="__main__":
-    kernel,xm,report,display,image = map(Path,sys.argv[1:])
+    staging = sys.argv[1:2] == ["--stage"]
+    if staging:
+        kernel,xm,out = map(Path,sys.argv[2:])
+    else:
+        kernel,xm,report,display,image = map(Path,sys.argv[1:])
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         prepare(xm,root)
         d = build(kernel,root)
         data = verify(kernel,root,d)
+        if staging:
+            out.mkdir()
+            for path in d.glob("*.ko"):
+                shutil.copyfile(path,out/path.name)
+            (out/"verified.json").write_text(json.dumps(data,indent=2)+"\n")
+            sys.exit(0)
         data["baseline"] = "Xiaomi with display and MMInfra, independent of JOINT vendor"
         mm["main"](kernel,xm,root/"mm")
         system = mm["layout"]["extract"](image,root/"system")

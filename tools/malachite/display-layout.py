@@ -52,7 +52,7 @@ def inventory(folder):
     return index
 
 
-def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, control=None):
+def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, control=None, extended=False):
     base = xm/("test-"+profile)
     plan = joint_plan or base/"partition-plan"
     meta = json.loads((plan/"manifest.json").read_text())
@@ -76,6 +76,13 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, contr
         mm = inventory(linked/"mm")
         require(set(mm)==set(pair), "incomplete MMInfra input")
         additions.extend(mm.values())
+    candidates = ["rt4831a_drv","aee_rs","mtk_wp","aee_hangdet","isee_ffa"]
+    if extended:
+        extra = inventory(linked/"early")
+        verified = json.loads((linked/"early/verified.json").read_text())
+        require(verified["flashable"] is False and
+                set(extra)==set(candidates)==set(verified["modules"]), "early inventory")
+        additions.extend(extra.values())
     for path in additions:
         require(not (raw/path.name).exists(), path)
         target = raw/path.name
@@ -89,13 +96,27 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, contr
     orders = {}
     for label in roles:
         before = meta["load"][label]
-        targets = ["mtk_dpc_v2"] + (pair[-1:] if control is not None else [])
-        order, missing = stage["plan"](before+targets,graph)
+        if extended:
+            prior = control["load"][label]
+            require(prior[:len(before)]==before and prior[-2:]==pair, "MM control")
+            requests = prior + candidates[1:]
+            requests.insert(prior.index("leds_mtk_disp"), candidates[0])
+        else:
+            requests = before + ["mtk_dpc_v2"] + (pair[-1:] if control is not None else [])
+        order, missing = stage["plan"](requests,graph)
         stage["validate"](order,graph)
-        require(not missing and order[:len(before)] == before, "changed baseline prefix")
+        require(not missing, missing)
+        if extended:
+            require(order == requests and [n for n in order if n not in candidates]==prior,
+                    (label,"changed MM-JOINT ordering"))
+            for n in candidates:
+                require(set(verified["modules"][n]["dependencies"]) <= graph[n],n)
+        else:
+            require(order[:len(before)]==before,"changed baseline prefix")
+            if control is not None:
+                require(order==control["load"][label]+pair, ("MMInfra order",label))
         if control is not None:
-            require(order == control["load"][label]+pair, ("MMInfra order",label))
-            for n in pair:
+            for n in pair + (candidates if extended else []):
                 deps = inspect(early[n],release)[0].get("depends","")
                 needed = {k.replace("-","_") for k in deps.split(",") if k}
                 require(needed <= graph[n] <= set(order[:order.index(n)]), (label,n))
@@ -162,13 +183,18 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, contr
         require(vb.read_bytes() == fixture, "vendor_boot readback")
         record.update(vendor_boot=digest(vb), vendor_boot_bytes=len(fixture))
     if control is not None:
+        delta = candidates if extended else pair
         for role in ("system","vendor"):
-            require(orders[role] == control["load"][role] and not set(pair).intersection(orders[role]),role)
-        require(len(normal)==control["normal_unique"]+2 and
+            require(orders[role] == control["load"][role] and not set(delta).intersection(orders[role]),role)
+        require(len(normal)==control["normal_unique"]+len(delta) and
                 record["fragment"] != control["fragment"] and
-                record["vendor_boot"] != control["vendor_boot"], "MMInfra delta")
-        record["control"] = "DISPLAY-JOINT"
-        record["added"] = pair
+                record["vendor_boot"] != control["vendor_boot"], "first-stage delta")
+        record["control"] = "MM-JOINT" if extended else "DISPLAY-JOINT"
+        record["added"] = delta
+        if extended:
+            record["modules"] = verified["modules"]
+            record["filenames"] = {n:all_files[n].name for n in normal}
+            record["filenames"].update({n:early[n].name for n in orders["recovery"]})
     report.mkdir(parents=True,exist_ok=True)
     (report/(profile+".json")).write_text(json.dumps(record,indent=2)+"\n")
     print("DISPLAY_LAYOUT",profile,len(normal),len(orders["recovery"]),img.stat().st_size)
@@ -215,6 +241,13 @@ def joint(work, plan, fixtures, linked, profile):
         result = json.loads(mm_path.read_text())
         result.update(boot=digest(boot),system_dlkm=digest(system))
         mm_path.write_text(json.dumps(result,indent=2)+"\n")
+        full = report.parent/"EARLY-JOINT"
+        stage_profile(work.parent,profile,ack,linked,root/("early-"+profile),full,plan,result,True)
+        final = json.loads((full/path.name).read_text())
+        final.update(boot=digest(boot),system_dlkm=digest(system))
+        require(all(final[k]==result[k] for k in ("boot","system_dlkm")), "ACK changed")
+        (full/path.name).write_text(json.dumps(final,indent=2)+"\n")
+        print("EARLY_JOINT",profile,final["normal_unique"],final["vendor_boot_bytes"])
 
 
 def main(xm, linked, system, report):
