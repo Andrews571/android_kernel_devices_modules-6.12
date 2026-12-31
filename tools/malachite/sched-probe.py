@@ -1,79 +1,80 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Compile probe only. Do not package the reconstructed scheduler.
-The MiCode tanzanite mi_sched.h user layout ends in a user pointer,
-but ACK has no OEM user_struct slots. Bound and pin entries for the
-duration of this isolated prototype. Reclamation and task ownership
-must be designed before any runtime trial.
-"""
+"""Generate isolated ACK build inputs from the pinned donor."""
 from pathlib import Path
-import sys
+import re, sys
 p = Path(sys.argv[1])
 s = p.read_text()
-def section(a, b, body):
-    global s
-    i = s.index(a)
-    j = s.index(b,i)
-    s = s[:i] + body + s[j:]
-
-section('static struct user_struct zero_user', 'static struct user_struct *user_zero', """
-#include <linux/xarray.h>
-static DEFINE_XARRAY(mi_uid_table);
-static unsigned int tracked_users;
-static struct user_struct mi_fallback_user = {
-	.__count = REFCOUNT_INIT(1),
-};
-""")
-section('\tif (u->android_oem_data1[0] == MI_USER_OEM_MAGIC)', '\n}', """
-	struct mi_user_struct *mu;
-
-	if (!u)
-		return NULL;
-	if (u == &mi_fallback_user)
-		return &zero_mi_user;
-	mu = xa_load(&mi_uid_table, __kuid_val(u->uid));
-	return mu && mu->user == u ? mu : NULL;""")
-section('\t\tif (u->android_oem_data1[0] != MI_USER_OEM_MAGIC)', '\n\t\tuid++;', """
-		/* Only the single roll work item publishes new entries. */
-		if (!mu && tracked_users < 4096) {
-			mu = kmem_cache_zalloc(mi_user_struct_cachep, GFP_KERNEL);
-			if (mu) {
-				init_mi_user(mu, u);
-				if (xa_insert(&mi_uid_table, __kuid_val(u->uid), mu, GFP_KERNEL)) {
-					free_uid(u);
-					kmem_cache_free(mi_user_struct_cachep, mu);
-					mu = NULL;
-				} else {
-					tracked_users++;
-				}
-			}
+init = s[s.index('static void init_mi_task('):s.index('void mi_task_fork(')]
+assert 'RB_CLEAR_NODE' in init
+p.with_name('mal-task-init.inc').write_text(init)
+v = s[s.index('static int *get_curr_runtime_items'):s.index('/* .text+0x24c..0x368')]
+v = re.sub(r'^.*(?:get_user_zero|get_package_runtime_info|struct user_struct \*u;|free_uid\(u\);).*\n', '', v, flags=re.M)
+i = v.index('u = find_user(')
+v = v[:i] + 'mu = xa_load(&mi_users, uid);\n\t\tif (!mu)\n\t\t\tgoto next;\n\t\t' + v[v.index('if (mu->sup_runtime[5]', i):]
+i = v.index('u = find_user(')
+v = v[:i] + """mu = xa_load(&mi_users, uid);
+		if (mu) {
+			unsigned long flags;
+			write_lock_irqsave(&mu->lock, flags);
+			mu->sup_runtime[5] = mu->sup_runtime[slot];
+			mu->big_runtime[5] = mu->big_runtime[slot];
+			mu->little_runtime[5] = mu->little_runtime[slot];
+			write_unlock_irqrestore(&mu->lock, flags);
 		}
-		if (mu)
-			snapshot_user(mu, curr_runtime_items);
-		free_uid(u);""")
-s = s.replace('&zero_user', '&mi_fallback_user')
-s = s.replace('MI_FIELD(mu, u64, 0x10) = 0;', 'rwlock_init(&mu->lock);')
-s = s.replace('memset(mu->sup_runtime, 0, 0x90);', '''memset(mu->sup_runtime, 0, sizeof(mu->sup_runtime));
-	memset(mu->big_runtime, 0, sizeof(mu->big_runtime));
-	memset(mu->little_runtime, 0, sizeof(mu->little_runtime));''')
-s = s.replace('struct mi_task_struct *t, *next;\n\tint uid = 0, max', 'int uid = 0, max')
-s = s.replace('SLAB_ACCOUNT | SLAB_PANIC |', 'SLAB_ACCOUNT |')
-s = s.replace('sched_wq = alloc_workqueue', '''if (!mi_task_struct_cachep || !mi_user_struct_cachep) {
-		if (mi_task_struct_cachep)
-			kmem_cache_destroy(mi_task_struct_cachep);
-		if (mi_user_struct_cachep)
-			kmem_cache_destroy(mi_user_struct_cachep);
-		return -ENOMEM;
+		uid++;
 	}
-	sched_wq = alloc_workqueue''').replace('return 0;\n\t}\n\tcreate_runtime_proc();','return -ENOMEM;\n\t}\n\tcreate_runtime_proc();')
-section('static void __exit mi_sched_exit', 'module_init(mi_sched_init);', '')
-s = s.replace('module_exit(mi_sched_exit);','').replace('static void delete_runtimeproc(', 'static void __maybe_unused delete_runtimeproc(')
-assert 'u->android_oem' not in s and 'zero_user' not in s
-p.write_text(s)
+	""" + v[v.index('package_runtime_info[5] = jiffies;', i):]
+v = v.replace('min(*get_uid_max_value() + 1, 99999)', 'min(READ_ONCE(uid_max_value) + 1, UID_LIMIT)')
+v = v.replace('slot %= 4;', 'slot &= 3;').replace('BUG_ON((unsigned int)slot > 5);', '')
+v = v.replace('int uid = *(int *)m->private;', 'int uid = READ_ONCE(*(int *)m->private);')
+writes = ''
+for name, target, upper in [
+    ('trace_package_write','*(int *)((struct seq_file *)file->private_data)->private','UID_LIMIT - 1'),
+    ('traced_window_write','traced_window',3),
+    ('develop_mode_set','develop_mode',1),
+    ('pause_mode_set','pause_mode',1),
+]:
+    writes += f"""static ssize_t {name}(struct file *file, const char __user *buffer,
+		size_t count, loff_t *pos)
+{{
+	char text[32];
+	int ret, value;
 
-s = s.replace('printk("mi user struct is null\\n");', 'free_uid(u);')
-section('\t\t/* Keep the stock NULL dereference', '\n\t\tuid++;', '')
-p.write_text(s)
+	if (!count)
+		return 0;
+	if (count >= sizeof(text))
+		return -E2BIG;
+	if (copy_from_user(text, buffer, count))
+		return -EFAULT;
+	if (memchr(text, 0, count))
+		return -EINVAL;
+	text[count] = 0;
+	ret = kstrtoint(text, 10, &value);
+	if (ret)
+		return ret;
+	if ((unsigned int)value > {upper})
+		return -ERANGE;
+	WRITE_ONCE({target}, value);
+	return count;
+}}
+"""
+v = v[:v.index('/* .text+0xe10')] + writes + v[v.index('#define MI_OPEN'):]
+v, tail = v.split('static void create_runtime_proc(void)')
+tail = tail.replace('return;', 'return -ENOMEM;', 1).replace('return;', 'goto fail;')
+tail = re.sub('066[46]', '0600', tail)
+tail, n = re.subn(r'(\t(\w+) = proc_create\(.*?;)', r'\1\n\tif (!\2)\n\t\tgoto fail;', tail)
+assert n == 12
+v += 'static int create_runtime_proc(void)' + tail[:tail.rindex('}')] + """	return 0;
+fail:
+	proc_remove(package_rootdir);
+	package_rootdir = NULL;
+	return -ENOMEM;
+}
+"""
+assert not re.search(r'BUG_ON|find_user|free_uid|0666|simple_strtol', v)
+p.with_name('mal-proc.inc').write_text(v)
+p.write_text(Path(__file__).with_name('mal-accounting.c').read_text())
 
 # Isolated ABI build only. Use native declarations from the exact ACK checkout.
 import re

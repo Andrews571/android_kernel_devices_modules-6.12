@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/malachite-sched-probe.yml
       - tools/malachite/sched-probe.py
+      - tools/malachite/mal-accounting.c
       - tools/malachite/mal-game.*
       - tools/malachite/adapt-game.py
       - tools/malachite/game-objects.sh
