@@ -150,3 +150,5 @@ jobs:
         run: bash tools/malachite/display/build.sh /tmp/ref61 /tmp/k
       - name: Build composite MT6878 DRM with Xiaomi display callbacks
         run: bash tools/malachite/drm/build.sh /tmp/ref61 /tmp/k
+      - name: Check MT6878 first-stage DPC, VDISP and MDP registration objects
+        run: bash tools/malachite/check-dpc.sh /tmp/k /tmp/check/Kbuild
