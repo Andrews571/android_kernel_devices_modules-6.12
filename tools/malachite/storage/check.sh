@@ -13,6 +13,8 @@ obj-m := cpq.o mi_memory.o
 END
 make -C "$k" ARCH=arm64 LLVM=1 -j3 -k M="$out" modules
 python3 "$here/verify.py" "$k" "$out" "$2"
-if [[ $# == 5 ]]; then
+if [[ $# == 3 && $3 == --stage ]]; then
+    cp "$out"/{cpq,mi_memory}.ko "$(dirname "$2")/"
+elif [[ $# == 5 ]]; then
     python3 "$here/ramdisk.py" "$k" "$3" "$2" "$4" "$5" "$out"
 fi

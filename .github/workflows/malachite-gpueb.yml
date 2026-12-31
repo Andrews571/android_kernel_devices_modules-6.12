@@ -8,6 +8,7 @@ on:
       - tools/malachite/layout-v8.py
       - tools/malachite/consolidate.py
       - tools/malachite/display-layout.py
+      - tools/malachite/storage/**
       - tools/malachite/early-candidates.py
       - tools/malachite/test-rt4831.py
       - drivers/leds/leds-mtk-disp.c
@@ -308,6 +309,9 @@ jobs:
           python3 tools/malachite/mm-first-stage.py --stage /tmp/k "$MALACHITE_EXPORTS/xiaomi" "$MALACHITE_DISPLAY_KO/mm"
           python3 tools/malachite/test-rt4831.py
           python3 tools/malachite/early-candidates.py --stage /tmp/k "$MALACHITE_EXPORTS/xiaomi" "$MALACHITE_DISPLAY_KO/early"
+          storage="$MALACHITE_DISPLAY_KO/storage"
+          mkdir "$storage"
+          bash tools/malachite/storage/check.sh /tmp/k "$storage/verified.json" --stage
           echo "MALACHITE_DISPLAY_KO=$MALACHITE_DISPLAY_KO" >> "$GITHUB_ENV"
       - name: Check disposable V8 and MiCode 6.12 vendor images (no binary upload)
         run: bash tools/malachite/check-micode-fpsgo.sh /tmp/k
