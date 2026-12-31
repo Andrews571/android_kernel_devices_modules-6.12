@@ -6,6 +6,25 @@
 
 **48/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 46 under the same criteria. Reopen points if a regression invalidates a check.
 
+### STORAGE-JOINT and the exclusive MT6878 DPC v1 trial · 2026-12-31
+
+[Full assembly](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53019700962), [isolated display and FF-A tests](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53019700900) and [ARM64 checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53019700902) ran at fc770d2. An [independent storage run](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53018218540) checked the two storage modules at b893f24. Both JOINT variants now include cpq and mi_memory in the normal and recovery lists, with 50 and 31 versioned imports respectively. Keep CPQ opt-in and the memory telemetry read-only.
+
+| Assembly | Profile | Early boot | Recovery | Unique normal boot | OxygenOS names missing per list |
+|---|---|---:|---:|---:|---:|
+| STORAGE-JOINT | standard | 208 | 211 | 477 | 17 |
+| STORAGE-JOINT | ISE | 210 | 213 | 479 | 17 |
+| DPC1-JOINT | standard | 207 | 210 | 476 | 16 |
+| DPC1-JOINT | ISE | 209 | 212 | 478 | 16 |
+
+The storage control preserves EARLY-JOINT order and appends the pair after the UFS host. The alternative removes mtk_dpc_v2 and mtk_vdisp_v2 and inserts mtk_dpc in place of the former DPC. It covers 193/209 requested boot names and 199/215 recovery names. Both variants preserve the 61 system and 210 vendor entries and fit the vendor budget at 16,744,448 bytes. The rebuilds check EROFS file contents on readback. Whole-image digests can differ. The single-fragment v4 fixture tests layout only.
+
+* **DPC**. The [isolated patch](tools/malachite/dpc-mt6878.patch) binds only MT6878, checks each mapping and propagates both IRQ failures and platform registration errors. All eight named register regions in the inspected board match v1. Only two matched the v2 requests. The [host test](tools/malachite/test-dpc1.py) covers 17 resource and 10 IRQ cases. The 81 imports include MMDVFS/VCP interfaces. Leave the vendor MT6878 settings count at zero pending runtime evidence. Confirm panel idle, display power transitions, suspend, wake, VCP recovery and MML use before accepting this replacement.
+* **FF-A**. Keep ffa_v11 as the only provider. All five legacy export names remain available with different CRCs. The assembled graph checks the actual provider against mitee, mcDrvModule_ffa, isee_ffa, gz_main_mod and tmem_ffa. [Host simulations](tools/malachite/ffa-partitions.py) exercise 1.0 and 1.1 RX discovery, descriptor stride, release behavior and UUID fallback. Live firmware, notifications, shared memory and client probe remain open.
+* **Other names**. Twelve alternate panel modules and two generic display drivers had no active matching OF nodes in the inspected overlay. The UART Hub was disabled. The load plans retain all five O16U routes, RT4831A before display LEDs and 8250_mtk without a hard UART Hub dependency. Keep these exclusions conditional on the board and bootloader selection.
+
+The 48/100 estimate stays unchanged. The local image audit still reports a boot descriptor/footer length mismatch, an init_boot backup difference and three unmatched mapped DLKM roots. Keep private inputs out of CI and reconcile the image set before considering an installation.
+
 ### EARLY-JOINT and read-only memory telemetry · 2026-12-31
 
 The [full partition run](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52980459106) at 887d1ef checked 275 versioned imports for aee_hangdet, aee_rs, rt4831a_drv, mtk_wp and isee_ffa. Both EARLY-JOINT profiles place rt4831a_drv before leds_mtk_disp. Removing the five additions restores MM-JOINT order. Both retain 61 system and 210 vendor entries and a 16,744,448-byte vendor EROFS.
