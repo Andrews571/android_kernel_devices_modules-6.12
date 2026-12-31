@@ -98,4 +98,5 @@ if [[ ${3:-} == --strict ]]; then
     mkdir "$out/graph"
     MALACHITE_EXPORTS="$out/graph" python3 tools/malachite/drm/audit.py collect "$out" "$x/mi_schedule" "$x/metis" "$x/migt"
     python3 tools/malachite/verify-game.py "$kernel" "$out/graph"
+    bash tools/malachite/check-micode-fpsgo.sh "$kernel" "$out/graph"
 fi

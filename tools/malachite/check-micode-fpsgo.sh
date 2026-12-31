@@ -73,4 +73,7 @@ stat -c 'FPSGO bytes %s' fpsgo.ko
 
 cd "$project"
 MALACHITE_EXPORTS="$tmp/check" python3 tools/malachite/drm/audit.py collect "$tmp/provider" "$out"
+if [[ -n ${2:-} ]]; then
+    cp -r "$2"/{binaries,evidence} "$tmp/check/"
+fi
 python3 tools/malachite/layout-v8.py "$kernel" "$tmp/check"

@@ -12,7 +12,10 @@ stage = runpy.run_path(str(here / "stage-ramdisk.py"))
 plan = runpy.run_path(str(here / "partition-plan.py"))
 audit = runpy.run_path(str(here / "drm/audit.py"))
 new = stage["inventory"](root)
-assert set(new) == {"mtk_fpsgo", "fpsgo", "frs"}
+game = {"mi_schedule", "metis", "migt"} if "migt" in new else set()
+extra = game | {"scheduler", "cpufreq_sugov_ext", "mtk_core_ctl"} if game else set()
+assert set(new) == {"mtk_fpsgo", "fpsgo", "frs"} | extra
+tag = "JOINT" if game else "V8"
 for n, path in stage["inventory"](src).items():
     if n in new:
         continue
@@ -40,15 +43,22 @@ for profile in ("standard", "ISE"):
     assert set(prev["unresolved"]["vendor"]) == {"migt","fpsgo"}
     vendor = requests["vendor"]
     vendor.insert(vendor.index("mtk_fpsgo")+1, "fpsgo")
+    if game:
+        assert graph["migt"] == extra - {"migt"}
+        assert graph["metis"] == {"mi_schedule"}
+        vendor.extend(["mi_schedule", "metis"])
     vendor.append("migt")
     plan["build"](root,profile,requests,xiaomi=True)
     out = work/"partition-plan"
     now = json.loads((out/"manifest.json").read_text())
-    assert not now["flashable"] and now["unresolved"]["vendor"] == ["migt"]
+    assert not now["flashable"] and now["unresolved"]["vendor"] == ([] if game else ["migt"])
     for name in ("vendor_ramdisk","recovery","system"):
         assert prev["load"][name] == now["load"][name]
     order = now["load"]["vendor"]
-    assert set(order) == set(prev["load"]["vendor"]) | {"fpsgo"}
+    assert set(order) == set(prev["load"]["vendor"]) | {"fpsgo"} | game
+    if game:
+        assert order.index("mi_schedule") < order.index("metis") < order.index("migt")
+        assert all(order.index(n) < order.index("migt") for n in graph["migt"])
     assert order.index("mtk_fpsgo") < min(order.index("frs"),order.index("fpsgo"))
     folder = out/"vendor_dlkm"
     def hashes(base):
@@ -61,6 +71,6 @@ for profile in ("standard", "ISE"):
         assert hashes(unpacked) == hashes(folder)
         margin = 18087936-368640-image.stat().st_size
         assert margin >= 0
-        print("V8_LAYOUT",profile,len(graph),len(order),cluster,image.stat().st_size,margin,
+        print(tag+"_LAYOUT",profile,len(graph),len(order),cluster,image.stat().st_size,margin,
               *(order.index(n)+1 for n in ("mtk_fpsgo","fpsgo","frs")))
-    print("V8_ORDER",profile," ".join(order))
+    print(tag+"_ORDER",profile," ".join(order))

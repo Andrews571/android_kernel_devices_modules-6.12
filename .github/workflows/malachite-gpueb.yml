@@ -282,7 +282,7 @@ jobs:
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/evidence/*.json
       - name: Check disposable V8 and MiCode 6.12 vendor images (no binary upload)
         run: bash tools/malachite/check-micode-fpsgo.sh /tmp/k
-      - name: Link isolated game scheduler modules and verify provider CRCs (no upload)
+      - name: Verify MIGT provider CRCs and disposable combined V8 vendor images (no upload)
         run: |
           set -euo pipefail
           d=$(mktemp -d)
