@@ -6,6 +6,17 @@
 
 **48/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 46 under the same criteria. Reopen points if a regression invalidates a check.
 
+### Isolated MMInfra check · 2026-12-31
+
+[Display and MMInfra at de5d722](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52973002305) passed on the Xiaomi display baseline. The [replay](tools/malachite/mm-first-stage.py) checks provider exports, versioned imports, dependency order and compressed fragment contents. It appends mtk_mminfra_util and then mtk_mminfra_debug. All eight direct module dependencies of mtk_mminfra_debug precede it in both modes. The trial leaves HWCCF and optional MMInfra debug controls off.
+
+| Profile | Early | Recovery | LZ4 fragment bytes |
+| --- | ---: | ---: | ---: |
+| standard | 201 | 204 | 9,607,427 |
+| ISE | 203 | 206 | 9,632,971 |
+
+The preceding entries match the DISPLAY-JOINT early and recovery lists. This run did not rebuild the JOINT vendor image or verify device probe, runtime PM or recovery startup. Keep the partition results below separate until a combined build passes.
+
 ### Partition checkpoint · 2026-12-31
 
 [Integration at d13eeb9](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52956079187) passed. The combined report binds the Xiaomi module fragment in each vendor_boot fixture, the pinned ACK boot, the full 61-module system_dlkm and two compressed vendor_dlkm readbacks. The revision retains unresolved requests when deriving V8 and JOINT plans. The previous replay kept only the successfully placed early and system names, which could make pending requests disappear.
