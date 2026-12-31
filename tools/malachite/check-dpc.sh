@@ -32,17 +32,27 @@ cd "$out"
 for file in "${objects[@]}"; do
     llvm-readelf -h "$file" | grep AArch64
     llvm-nm -u -j "$file" | LC_ALL=C sort -u > "$file.imports"
-    llvm-nm --defined-only -j "$file" > "$file.defined"
+    # Before modpost, ACK 6.12 records exports in .export_symbol.
+    llvm-nm --defined-only -j "$file" | sed -n 's/^__export_symbol_//p' > "$file.exports"
+    test -s "$file.exports"
 done
 for pair in mdp_drv_mt6878:mdp_dpc_register mtk_vdisp_v2:mtk_vdisp_dpc_register; do
     grep -Fx "${pair#*:}" mtk_dpc_v2.o.imports
-    grep -Fx "${pair#*:}" "${pair%:*}.o.defined"
+    grep -Fx "${pair#*:}" "${pair%:*}.o.exports"
 done
 for sym in mtk_vidle_register mml_dpc_register mtk_smi_dbg_register_pwr_ctrl_cb; do
     grep -Fx "$sym" mtk_dpc_v2.o.imports
 done
+for sym in mtk_vdisp_avs_dbg_opt mtk_vdisp_avs_vcp_notifier; do
+    grep -Fx "$sym" mtk_dpc_v2.o.imports
+    grep -Fx "$sym" mtk_vdisp_v2.o.exports
+done
+for sym in cmdqCoreRegisterCB cmdq_clients cmdq_core_save_first_dump cmdq_core_should_print_msg cmdq_ctx cmdq_debug_cb cmdq_group_cb mdp_funcs; do
+    grep -Fx "$sym" mdp_drv_mt6878.o.imports
+    grep -Fx "$sym" cmdq_helper_inf.o.exports
+done
 echo "DPC v2 ARM64 object imports only. Full provider and board validation pending."
 for file in "${objects[@]}"; do
     awk -v obj="$file" '{print "DISPLAY_NEED", obj, $1}' "$file.imports"
-    awk -v obj="$file" '/^__ksymtab_/ {sub(/^__ksymtab_/, ""); print "DISPLAY_HAVE", obj, $1}' "$file.defined"
+    awk -v obj="$file" '{print "DISPLAY_HAVE", obj, $1}' "$file.exports"
 done
