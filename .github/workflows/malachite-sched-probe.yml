@@ -6,6 +6,8 @@ on:
       - .github/workflows/malachite-sched-probe.yml
       - tools/malachite/sched-probe.py
       - tools/malachite/mal-accounting.c
+      - tools/malachite/test-sched-host.py
+      - tools/malachite/test-worker-host.c
       - tools/malachite/mal-game.*
       - tools/malachite/adapt-game.py
       - tools/malachite/game-objects.sh
@@ -91,3 +93,4 @@ jobs:
           awk '{print $2}' /tmp/k/Module.symvers "$x"/{mi_schedule,metis}/Module.symvers | sort -u > "$d/have"
           comm -23 "$d/needs" "$d/have" | awk '{ print "MIGT_EXTERNAL", $1 }'
           bash tools/malachite/game-objects.sh /tmp/k "$x"
+          python3 tools/malachite/test-sched-host.py "$x"
