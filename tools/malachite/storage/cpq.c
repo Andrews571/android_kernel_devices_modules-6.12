@@ -392,7 +392,7 @@ static void cpq_update_group_cost(const struct request * rq, struct cpq_per_grou
  */
 static struct request *__cpq_dispatch_request(struct cpq_data *cpqd,
 					     struct cpq_per_prio *per_prio,
-					     unsigned long latest_start)
+					     unsigned long latest_start, bool only_aged)
 {
 	struct request *rq, *next_rq;
 	enum cpq_data_dir data_dir;
@@ -405,7 +405,7 @@ static struct request *__cpq_dispatch_request(struct cpq_data *cpqd,
 	if (!list_empty(&per_prio->dispatch)) {
 		rq = list_first_entry(&per_prio->dispatch, struct request,
 				      queuelist);
-		if (started_after(cpqd, rq, latest_start))
+		if (only_aged && started_after(cpqd, rq, latest_start))
 			return NULL;
 		list_del_init(&rq->queuelist);
 		goto done;
@@ -480,7 +480,7 @@ dispatch_find_request:
 	cpqd->batching = 0;
 
 dispatch_request:
-	if (started_after(cpqd, rq, latest_start))
+	if (only_aged && started_after(cpqd, rq, latest_start))
 		return NULL;
 
 	/*
@@ -524,7 +524,7 @@ static struct request *cpq_dispatch_prio_aged_requests(struct cpq_data *cpqd,
 
 	for (prio = CPQ_BE_PRIO; prio <= CPQ_PRIO_MAX; prio++) {
 		rq = __cpq_dispatch_request(cpqd, &cpq_group->per_prio[prio],
-					   now - cpqd->prio_aging_expire);
+					   now - cpqd->prio_aging_expire, true);
 		if (rq)
 			return rq;
 	}
@@ -615,7 +615,10 @@ static struct cpq_per_group *cpq_select_group(struct cpq_data *cpqd)
 		if(!cpqd->in_service_group && cpqd->wait_request){
 			goto keep_group;
 		}
-		if(!cpqd->in_service_group && !cpqd->wait_request && READ_ONCE(cpqd->cpq_slice_idle) && cpqd->timer_flag && (cpqd->rq_in_driver[0] + cpqd->rq_in_driver[1]) >= cpqd->io_threshold){
+		if (!cpqd->in_service_group && !cpqd->wait_request &&
+		    READ_ONCE(cpqd->cpq_slice_idle) && cpqd->timer_flag &&
+		    !cpq_group_no_more_request(cpq_off_service_group) &&
+		    cpqd->rq_in_driver[0] + cpqd->rq_in_driver[1] >= cpqd->io_threshold) {
 			//start timer only if there is a lot I/O pressure in the whole system
 			cpq_arm_slice_timer(cpqd);
 			cpqd->timer_flag = 0;
@@ -659,7 +662,7 @@ static struct request *cpq_fb_dispatch_request(struct cpq_data *cpqd, struct cpq
 	 * requests if any higher priority requests are pending.
 	 */
 	for (prio = 0; prio <= CPQ_PRIO_MAX; prio++) {
-		rq = __cpq_dispatch_request(cpqd, &cpq_group->per_prio[prio], now);
+		rq = __cpq_dispatch_request(cpqd, &cpq_group->per_prio[prio], now, false);
 		if (rq || cpq_queued(cpqd, cpq_group, prio))
 			return rq;
 	}
@@ -712,7 +715,7 @@ static void cpq_limit_depth(blk_opf_t opf, struct blk_mq_alloc_data *data)
 	 * Throttle asynchronous requests and writes such that these requests
 	 * do not block the allocation of synchronous requests.
 	 */
-	data->shallow_depth = cpqd->async_depth;
+	data->shallow_depth = READ_ONCE(cpqd->async_depth);
 }
 
 /* Called by blk_mq_update_nr_requests(). */
@@ -722,7 +725,7 @@ static void cpq_depth_updated(struct blk_mq_hw_ctx *hctx)
 	struct cpq_data *cpqd = q->elevator->elevator_data;
 	struct blk_mq_tags *tags = hctx->sched_tags;
 
-	cpqd->async_depth = max_t(unsigned int, 1, 3 * q->nr_requests / 4);
+	WRITE_ONCE(cpqd->async_depth, max_t(unsigned int, 1, 3 * q->nr_requests / 4));
 
 	sbitmap_queue_min_shallow_depth(&tags->bitmap_tags, 1);
 }
@@ -1062,6 +1065,7 @@ static ssize_t __FUNC(struct elevator_queue *e, char *page)		\
 {									\
 	struct cpq_data *cpqd = e->elevator_data;			\
 									\
+	guard(spinlock_irqsave)(&cpqd->lock); \
 	return sysfs_emit(page, "%d\n", __VAR);				\
 }
 #define SHOW_JIFFIES(__FUNC, __VAR) SHOW_INT(__FUNC, jiffies_to_msecs(__VAR))
@@ -1092,7 +1096,8 @@ static ssize_t __FUNC(struct elevator_queue *e, const char *page, size_t count)	
 		__data = (MIN);						\
 	else if (__data > (MAX))					\
 		__data = (MAX);						\
-	*(__PTR) = __CONV(__data);					\
+	guard(spinlock_irqsave)(&cpqd->lock); \
+	WRITE_ONCE(*(__PTR), __CONV(__data));					\
 	return count;							\
 }
 #define STORE_INT(__FUNC, __PTR, MIN, MAX)				\

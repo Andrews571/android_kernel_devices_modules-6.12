@@ -5,6 +5,7 @@ k=$(realpath "$1")
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 here=$(dirname "$0")
+python3 "$here/test-host.py"
 cp "$here"/{cpq.c,mi_memory.c,mi_format.h} "$out/"
 cat > "$out/Kbuild" <<END
 ccflags-y += -I$k/block -I$k/drivers/ufs/core
