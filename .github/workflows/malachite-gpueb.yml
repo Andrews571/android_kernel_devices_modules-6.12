@@ -6,6 +6,7 @@ on:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/build-v8.sh
       - tools/malachite/layout-v8.py
+      - tools/malachite/consolidate.py
       - tools/malachite/mal-accounting.c
       - tools/malachite/sched-probe.py
       - tools/malachite/adapt-game.py
@@ -193,6 +194,8 @@ jobs:
           run=${run:-51870553732}
           echo "ACK metadata from run $run"
           gh run download "$run" -n ack-build-metadata -D /tmp/metadata
+          gh run download "$run" -n ack-layout-test-only -D "$RUNNER_TEMP/ack-layout"
+          echo "MALACHITE_ACK_FIXTURES=$RUNNER_TEMP/ack-layout" >> "$GITHUB_ENV"
           cd /tmp/metadata
           echo '3b8b5e1b0af92abfe35697a694c4b6665c9a265a20ed274d3712079419f600e8  .config' | sha256sum -c -
           echo 'e16dc14737aa8fef5384e0b218df0585ae409849c0483e094c538bd488c9fb78  Module.symvers' | sha256sum -c -
@@ -305,3 +308,10 @@ jobs:
           awk '{print "METIS_EXPORT", $2}' "$x/metis/Module.symvers"
           test "$(modinfo -F depends "$x/metis/metis.ko")" = mi_schedule
           bash tools/malachite/game-objects.sh /tmp/k "$x" --strict
+      - name: Retain combined test orders and digests only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: malachite-combined-reports
+          path: ${{ runner.temp }}/combined-reports/
+          retention-days: 7
+          if-no-files-found: error

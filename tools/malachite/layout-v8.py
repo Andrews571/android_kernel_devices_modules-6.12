@@ -101,3 +101,6 @@ for profile in ("standard", "ISE"):
         print(tag+"_LAYOUT",profile,len(graph),len(order),cluster,image.stat().st_size,margin,
               *(order.index(n)+1 for n in ("mtk_fpsgo","fpsgo","frs")))
     print(tag+"_ORDER",profile," ".join(order))
+    if os.getenv("MALACHITE_ACK_FIXTURES"):
+        combine = runpy.run_path(str(here/"consolidate.py"))["consolidate"]
+        combine(Path(os.environ["MALACHITE_ACK_FIXTURES"]), old, out, now, mods, tag)

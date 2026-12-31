@@ -66,6 +66,13 @@ for label in plan["labels"][:2]:
         if name in early:
             raise ValueError(("duplicate request", name))
         early.insert(early.index(after)+1, name)
+# OxygenOS also requests this normal-boot module at the end of recovery.
+# Keep the experiment confined to the Xiaomi variant. Do not import the
+# normal boot list wholesale or assume its providers are resident.
+if "perf_helper" not in requests["vendor_ramdisk"] or graph["perf_helper"]:
+    raise ValueError("review recovery perf_helper providers")
+if "perf_helper" not in requests["recovery"]:
+    requests["recovery"].append("perf_helper")
 vendor = requests["vendor"]
 vendor.insert(vendor.index("mtk_lpm_dbg_mt6878")+1, "lpm_gov_MHSP")
 vendor.extend(["binder_prio", "sla"])
