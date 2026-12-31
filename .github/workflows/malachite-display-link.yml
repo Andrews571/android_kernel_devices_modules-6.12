@@ -8,6 +8,7 @@ on:
       - tools/malachite/check-dpc.sh
       - tools/malachite/display-exports.py
       - tools/malachite/early-candidates.py
+      - tools/malachite/test-rt4831.py
       - drivers/misc/mediatek/gate_ic/**
       - drivers/misc/mediatek/aee/hangdet/**
       - drivers/misc/mediatek/aee/aed/aee_rs.c
@@ -31,6 +32,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Check RT4831A callbacks with and without LED notifications
+        run: python3 tools/malachite/test-rt4831.py
       - name: Exercise FF-A version selection with simulated firmware responses
         run: python3 tools/malachite/check-ffa.py
       - name: Fetch matching ACK build metadata

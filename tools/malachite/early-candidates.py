@@ -132,8 +132,14 @@ def trial(xm, root, d, modules):
         orders = {}
         for role in layout["roles"]:
             before = meta["load"][role]
-            order, missing = stage["plan"](before+list(groups),graph)
-            require(not missing and order==before+list(groups),role)
+            # depmod can now bind the previously weak backlight reference.
+            # The test must preserve every relative position in the original list.
+            requests = before + [n for n in groups if n != "rt4831a_drv"]
+            requests.insert(before.index("leds_mtk_disp"), "rt4831a_drv")
+            order, missing = stage["plan"](requests,graph)
+            require(not missing and order==requests,
+                    (role,missing,[(a,b) for a,b in zip(order,requests) if a!=b][:5]))
+            require([n for n in order if n not in groups]==before, role)
             stage["validate"](order,graph)
             orders[role] = order
             out = folder/("modules.load" if role=="vendor_ramdisk" else "modules.load.recovery")
