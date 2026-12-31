@@ -61,6 +61,9 @@ if [[ $# == 4 ]]; then
     project=$OLDPWD
     make -C "$kernel" ARCH=arm64 LLVM=1 M="$out" -j3 KBUILD_EXTRA_SYMBOLS="$3" modules
     python3 "$project/tools/malachite/display-exports.py" "$4" "$out" "$3" "$kernel/Module.symvers"
+    if [[ -n ${MALACHITE_DPC_V1:-} ]]; then
+        (cd "$project" && bash tools/malachite/dpc-v1.sh "$kernel" "$out" "$3" "$MALACHITE_DPC_V1")
+    fi
     if [[ -n ${MALACHITE_DISPLAY_KO:-} ]]; then
         mkdir "$MALACHITE_DISPLAY_KO"
         cp "$out"/*.ko "$MALACHITE_DISPLAY_KO/"

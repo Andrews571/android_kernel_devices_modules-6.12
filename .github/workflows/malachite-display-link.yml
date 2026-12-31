@@ -6,6 +6,10 @@ on:
       - .github/workflows/malachite-display-link.yml
       - tools/malachite/link-display-test.sh
       - tools/malachite/check-dpc.sh
+      - tools/malachite/dpc-v1.sh
+      - tools/malachite/dpc-abi.py
+      - tools/malachite/ffa-partitions.py
+      - drivers/gpu/drm/mediatek/dpc/dpc_v1/**
       - tools/malachite/display-exports.py
       - tools/malachite/early-candidates.py
       - tools/malachite/test-rt4831.py
@@ -36,7 +40,9 @@ jobs:
       - name: Check RT4831A callbacks with and without LED notifications
         run: python3 tools/malachite/test-rt4831.py
       - name: Exercise FF-A version selection with simulated firmware responses
-        run: python3 tools/malachite/check-ffa.py
+        run: |
+          python3 tools/malachite/check-ffa.py
+          python3 tools/malachite/ffa-partitions.py
       - name: Fetch matching ACK build metadata
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,8 +97,10 @@ jobs:
       - name: Strict modpost, versioned imports and independent first-stage plans
         run: |
           set -euo pipefail
+          export MALACHITE_DPC_V1=/tmp/dpc-v1
           MALACHITE_DISPLAY_KO=/tmp/display-linked bash tools/malachite/link-display-test.sh /tmp/k /tmp/xm
           python3 tools/malachite/display-layout.py /tmp/xm /tmp/display-linked /tmp/ack-layout/system_dlkm.lz4.test /tmp/display-reports
+          cp /tmp/dpc-v1/verified.json /tmp/display-reports/dpc-v1.json
       - name: Check separate MT6878 runtime-PM ramdisks with MMInfra
         run: python3 tools/malachite/mm-first-stage.py /tmp/k /tmp/xm /tmp/display-linked /tmp/ack-layout/system_dlkm.lz4.test /tmp/display-reports
       - name: Verify five additional first-stage candidates without loading them
