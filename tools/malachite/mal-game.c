@@ -25,6 +25,11 @@ int MAL_BIND(MAL_TYPE fn)
 
 	if (!fn)
 		return -EINVAL;
+#ifndef MAL_FREQ
+	if (!fn->enabled || !fn->choose || !fn->reserved || !fn->skip_rt ||
+	    !fn->skip_move || !fn->skip_idle || !fn->lowest)
+		return -EINVAL;
+#endif
 	mutex_lock(&mal_lock);
 	if (rcu_access_pointer(MAL_SLOT))
 		ret = -EBUSY;

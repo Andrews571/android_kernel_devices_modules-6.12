@@ -3,7 +3,7 @@
 #define MALACHITE_GAME_POLICY_H
 #include <linux/cpumask.h>
 #include <linux/rcupdate.h>
-struct task_struct;
+#include <linux/sched.h>
 struct cpufreq_policy;
 struct mal_game_ops {
 	int (*enabled)(void);
