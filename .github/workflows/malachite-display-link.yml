@@ -7,6 +7,9 @@ on:
       - tools/malachite/link-display-test.sh
       - tools/malachite/check-dpc.sh
       - tools/malachite/display-exports.py
+      - tools/malachite/mm-first-stage.py
+      - tools/malachite/mm-first-stage.sh
+      - drivers/misc/mediatek/mminfra/**
       - tools/malachite/display-layout.py
 permissions:
   actions: read
@@ -76,7 +79,12 @@ jobs:
           echo "Xiaomi test inputs from $run"
           gh run download "$run" -n xm-layout-inputs-test-only -D /tmp/xm
       - name: Strict modpost, versioned imports and independent first-stage plans
-        run: bash tools/malachite/link-display-test.sh /tmp/k /tmp/xm
+        run: |
+          set -euo pipefail
+          MALACHITE_DISPLAY_KO=/tmp/display-linked bash tools/malachite/link-display-test.sh /tmp/k /tmp/xm
+          python3 tools/malachite/display-layout.py /tmp/xm /tmp/display-linked /tmp/ack-layout/system_dlkm.lz4.test /tmp/display-reports
+      - name: Check separate MT6878 runtime-PM ramdisks with MMInfra
+        run: python3 tools/malachite/mm-first-stage.py /tmp/k /tmp/xm /tmp/display-linked /tmp/ack-layout/system_dlkm.lz4.test /tmp/display-reports
       - name: Retain the display trial inventories, without modules or images
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
