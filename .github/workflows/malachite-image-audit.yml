@@ -10,6 +10,7 @@ on:
       - tools/malachite/test-boot.sh
       - tools/malachite/system-dlkm.py
       - tools/malachite/stage-ramdisk.py
+      - "tools/malachite/recovery/**"
 permissions:
   contents: read
 jobs:
@@ -22,3 +23,5 @@ jobs:
           persist-credentials: false
       - name: Run offline image and recovery safeguards
         run: python3 tools/malachite/audit-image-recovery.py
+      - name: Exercise v4, AVB consistency, newc replacement and recovery isolation
+        run: python3 -m unittest discover -s tools/malachite/recovery -v

@@ -44,7 +44,7 @@ boot = src["boot"]
 must("boot v4 check", boot, 'b"ANDROID!"')
 must("4K page check", boot, "--pagesize 4096")
 must("temporary output marker", boot, "XM_TEST_OUTPUT")
-if re.search(r"(^|[[:space:]])(fastboot|adb)[[:space:]]", boot, re.M):
+if re.search(r"(^|\s)(fastboot|adb)\s", boot, re.M):
     raise AssertionError("device command in offline boot test")
 
 system = src["system"]
