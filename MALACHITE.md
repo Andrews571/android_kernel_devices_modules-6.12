@@ -6,13 +6,34 @@
 
 **48/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 46 under the same criteria. Reopen points if a regression invalidates a check.
 
-### Checkpoint · 2026-12-31
+### Partition checkpoint · 2026-12-31
 
-The branch head is `72cdef581c141610ace946a0221078ac52a3d867`. The scheduler probe at [run 52906632931](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52906632931) passed on that revision. Its ARM64 object and link work also passed in [run 52906632962](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52906632962). The private temporary tree produced 150 MIGT object imports, exercised 783,360 candidate masks and 3,000 frequency requests, and completed the host fixtures with 19 initialization-failure paths, 12 proc-input cases and 140 worker cases. The new [offline scheduler safety audit](tools/malachite/audit-sched-safety.py) reports 30 invariants covering load-event gates and callback arguments, RCU hook lifetime, UID bounds, task reference release, proc permissions and privileged controls.
+[Integration at d13eeb9](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52956079187) passed. The combined report binds the Xiaomi module fragment in each vendor_boot fixture, the pinned ACK boot, the full 61-module system_dlkm and two compressed vendor_dlkm readbacks. The revision retains unresolved requests when deriving V8 and JOINT plans. The previous replay kept only the successfully placed early and system names, which could make pending requests disappear.
 
-These are source-coverage and ARM64 build results. They do not add name coverage, a production image, a signed image set or boot evidence. The overall estimate stays at **48/100**. Current image evidence remains temporary unsigned EROFS and boot-v4 fixtures, with final partition assignments, load-list reconciliation, production signing and recovery replay still open. No phone, flash or proprietary ROM material was used.
+| Variant | Early | Recovery | System | Vendor | Unresolved vendor |
+| --- | ---: | ---: | ---: | ---: | --- |
+| V8 standard | 194 | 198 | 61 | 208 | migt |
+| V8 ISE | 196 | 200 | 61 | 208 | migt |
+| JOINT standard | 194 | 198 | 61 | 211 | none by name |
+| JOINT ISE | 196 | 200 | 61 | 211 | none by name |
+| DISPLAY-JOINT standard | 199 | 202 | 61 | 210 | none by name |
+| DISPLAY-JOINT ISE | 201 | 204 | 61 | 210 | none by name |
 
-**Next resumption step:** reconcile the final first-stage, system_dlkm and vendor_dlkm load lists and prepare the complete signed-set review. The offline safeguards are complete, but production partition assignments, signing, rollback and recovery replay remain open. Device access is required after that gate for cold-boot, peripheral, suspend, charging and thermal validation.
+These are list lengths. Early and recovery share storage, but neither can assume the other has loaded any provider. In V8 and JOINT, nine recovery modules absent from the early boot list also have vendor copies for normal boot. Those four manifests retain 29 early and 26 recovery requests from the reference planning inputs. Other ROM lists can differ. The Xiaomi recovery order now includes perf_helper independently. The ACK files for bluetooth, libarc4, rfkill, zram and zsmalloc differ in bytes from the five locally rebuilt comparison files. Their versioned imports and dependencies agree.
+
+The [isolated display link](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52955174730) checked 663 exports across 14 real ramdisk providers and linked cmdq_helper_inf, mdp_drv_mt6878, mtk_vdisp_v2 and mtk_dpc_v2. The four modules passed 363 versioned import checks. The registration chain needs both MDP and VDISP before DPC v2. Normal boot also needs mtk_mmdvfs_debug_v3 earlier. Confirm the active bindings and callback lifetime before promoting these modules.
+
+The [DISPLAY-JOINT trial](tools/malachite/display-layout.py) additionally rebuilt the module fragments, the single-DLKM vendor_boot v4 fixtures and the 4 KiB cluster vendor EROFS using JOINT inputs. It placed mtk_mmdvfs_debug_v3 in early boot and removed its redundant vendor copy. It used the ACK system copies of zram and zsmalloc in the ramdisk and compared the readback byte for byte. The complete normal-boot depmod checks covered 468 distinct modules for standard and 470 for ISE. Both vendor images used 16,744,448 bytes. The standard vendor_boot fixture used 9,932,800 bytes and ISE used 9,961,472 bytes. They contain the DLKM fragment and a test DT, without the full ROM platform and recovery payloads. The DISPLAY-JOINT records report pending vendor names only. They do not close every early boot request.
+
+[ARM64](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52956079177) and the [separate baseline display trial](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52956079098) also passed at d13eeb9.
+
+[Host checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52956079101) passed the source audit and eleven unit tests. The [private replay instructions](tools/malachite/recovery/IMAGE-LAB.md) cover the separate two-fragment ROM rehearsal and temporary partial AVB chain. CI uses development inputs only. The original firmware and backup must stay outside the checkout.
+
+**Next work.** Resolve outstanding early roles, review display power and UFS behavior, verify a coherent boot, init_boot, vbmeta and logical partition set, and confirm the actual recovery and rollback path. Production signing and physical boot remain open. The estimate stays at 48/100.
+
+### Previous scheduler and offline checks
+
+The scheduler probe at [run 52906632931](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52906632931) passed at `d4e54176`. Its ARM64 object and link work also passed in [run 52906632962](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52906632962). The private temporary tree produced 150 MIGT object imports, exercised 783,360 candidate masks and 3,000 frequency requests, and completed the host fixtures with 19 initialization-failure paths, 12 proc-input cases and 140 worker cases. The new [offline scheduler safety audit](tools/malachite/audit-sched-safety.py) reports 30 invariants covering load-event gates and callback arguments, RCU hook lifetime, UID bounds, task reference release, proc permissions and privileged controls.
 
 The offline image/recovery audit passed in [run 52920703373](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52920703373) on commit `ec2d88b9517f42a534bd42058db0c51bf7753fa6`. It checked 20 safeguards in the partition planner, first-stage comparison, unsigned boot-v4 test and system EROFS staging. The checks cover independent recovery ordering, normal-boot provider boundaries, dependency closure, conflicting-copy rejection, explicit unresolved/build-only entries, EROFS readback, depmod validation, 4 KiB boot-v4 layout and the absence of device commands. The accompanying [ARM64 object run 52920703343](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52920703343) also passed.
 
