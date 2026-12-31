@@ -65,6 +65,7 @@ ccflags-y += {' '.join('-I'+str(t/x) for x in inc)}
 ccflags-y += -DCONFIG_LEDS_MTK_MODULE=1 -DCONFIG_LEDS_MT_BRIGHTNESS_HW_CHANGED=1
 ccflags-y += -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_AEE_AED_MODULE=1 -DCONFIG_MTK_AEE_IPANIC_MODULE=1
 ccflags-y += -DCONFIG_MTK_HANG_DETECT_DB=1 -DCONFIG_MTK_AEE_HANGDET_MODULE=1 -DMTK_HANGDET_TEST_ENABLED=0 -Wno-frame-address
+ccflags-y += -DCONFIG_ARM_FFA_TRANSPORT_MODULE=1 -DCONFIG_MTPROF_MODULE=1 -DCONFIG_MICROTRUST_TZ_DRIVER_MTK_BOOTPROF=1
 ccflags-y += -DTEEI_FFA_SUPPORT -DMTK_ADAPTED -DCONFIG_MICROTRUST_TEE_SUPPORT_MODULE=1
 obj-m := rt4831a_drv.o aee_rs.o mtk-wp.o aee_hangdet.o isee-ffa.o
 aee_hangdet-y := hangdet/hangdet.o hangdet/sched_debug.o hangdet/timer_list_debug.o
@@ -93,6 +94,9 @@ def verify(kernel,root,d):
             require(value==crc,(name,sym))
             if owner not in ("vmlinux", name):
                 deps.add(owner)
+        if name == "isee_ffa":
+            require({"ffa_driver_register","ffa_driver_unregister","bootprof_log_boot"} <= versions.keys(),
+                    "missing transport or boot profiling")
         declared = {x.replace("-","_") for x in info.get("depends","").split(",") if x}
         require(deps==declared==groups[name],(name,deps,declared))
         out[name] = dict(imports=len(versions),dependencies=sorted(deps))
@@ -101,10 +105,55 @@ def verify(kernel,root,d):
     return dict(flashable=False,modules=out)
 
 
+def trial(xm, root, d, modules):
+    layout = mm["layout"]
+    stage = layout["stage"]
+    result = {}
+    for profile in ("standard", "ISE"):
+        meta, files = mm["unpack"](xm/("test-"+profile))
+        dest = root/profile
+        raw = dest/"raw"
+        raw.mkdir(parents=True)
+        for name, data in files.items():
+            if name.endswith(".ko"):
+                (raw/name).write_bytes(data)
+        for path in d.glob("*.ko"):
+            target = raw/path.name
+            require(not target.exists(),path)
+            shutil.copyfile(path,target)
+            if not path.read_bytes().endswith(b"~Module signature appended~\n"):
+                subprocess.run(["llvm-strip","--strip-debug","--keep-section=.BTF",
+                                "--keep-section=.BTF.ext",target],check=True)
+            require(inspect(target,mm["release"])==inspect(path,mm["release"]),path)
+        index = layout["inventory"](raw)
+        folder,graph = layout["depmod"](dest/"dep",index,sorted(index))
+        for name,record in modules.items():
+            require(set(record["dependencies"]) <= graph[name],name)
+        orders = {}
+        for role in layout["roles"]:
+            before = meta["load"][role]
+            order, missing = stage["plan"](before+list(groups),graph)
+            require(not missing and order==before+list(groups),role)
+            stage["validate"](order,graph)
+            orders[role] = order
+            out = folder/("modules.load" if role=="vendor_ramdisk" else "modules.load.recovery")
+            out.write_text("".join(index[n].name+"\n" for n in order))
+        stage["fragment"](dest,folder)
+        frag = dest/"modules.cpio.lz4"
+        restored = layout["modules"](layout["newc"](layout["lz4"](frag.read_bytes())))
+        hashes = {"vendor_ramdisk/lib/modules/"+p.name:stage["digest"](p) for p in index.values()}
+        layout["replay"](restored,dict(flashable=False,load=orders,sha256=hashes))
+        result[profile] = dict(load=orders,fragment=stage["digest"](frag),bytes=frag.stat().st_size)
+    return result
+
+
 if __name__=="__main__":
     kernel,xm,report = map(Path,sys.argv[1:])
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         prepare(xm,root)
-        data = verify(kernel,root,build(kernel,root))
+        d = build(kernel,root)
+        data = verify(kernel,root,d)
+        data["baseline"] = "Xiaomi only, isolated five-candidate trial"
+        data["profiles"] = trial(xm,root,d,data["modules"])
         report.write_text(json.dumps(data,indent=2)+"\n")
