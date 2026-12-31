@@ -6,6 +6,9 @@ on:
       - .github/workflows/malachite-gpueb.yml
       - tools/malachite/build-v8.sh
       - tools/malachite/layout-v8.py
+      - tools/malachite/mal-accounting.c
+      - tools/malachite/sched-probe.py
+      - tools/malachite/adapt-game.py
       - tools/malachite/check-micode-fpsgo.sh
       - tools/malachite/link-gpueb.sh
       - tools/malachite/link-early.sh

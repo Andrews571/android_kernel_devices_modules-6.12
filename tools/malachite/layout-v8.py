@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Rebuild both disposable vendor layouts with the matching V8 pair and FRS."""
-import json, os, runpy, shutil, subprocess, sys
+import hashlib, json, os, runpy, shutil, subprocess, sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
@@ -63,12 +63,23 @@ for profile in ("standard", "ISE"):
     folder = out/"vendor_dlkm"
     def hashes(base):
         return {str(p.relative_to(base)):stage["digest"](p) for p in base.rglob("*") if p.is_file()}
+    modules = folder/"lib/modules"
+    rows = (modules/"modules.load").read_text().splitlines()
+    assert [Path(n).stem.replace("-", "_") for n in rows] == order
+    assert all(n.endswith(".ko") and Path(n).name == n and (modules/n).is_file() for n in rows)
+    assert len(rows) == len(set(rows)) == len(list(modules.glob("*.ko")))
+    assert not any(p.is_symlink() for p in folder.rglob("*"))
+    expected = hashes(folder)
+    tree_hash = hashlib.sha256(json.dumps(expected,sort_keys=True).encode()).hexdigest()
+    load_hash = hashlib.sha256("\n".join(order).encode()).hexdigest()
     for cluster in (4096,16384):
         image = out/("v8-"+str(cluster)+".test")
         unpacked = out/("check-"+str(cluster))
         subprocess.run(["mkfs.erofs","-T","0","-zlz4hc,12","-C",str(cluster), image,folder],check=True)
         subprocess.run(["fsck.erofs","--extract="+str(unpacked),image],check=True)
-        assert hashes(unpacked) == hashes(folder)
+        assert hashes(unpacked) == expected
+        assert image.stat().st_size % 4096 == 0
+        print(tag+"_PROOF",profile,cluster,len(expected),tree_hash,load_hash,stage["digest"](image))
         margin = 18087936-368640-image.stat().st_size
         assert margin >= 0
         print(tag+"_LAYOUT",profile,len(graph),len(order),cluster,image.stat().st_size,margin,

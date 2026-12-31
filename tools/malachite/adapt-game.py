@@ -95,3 +95,143 @@ destroy_queue:''')
 edit(f,'\tframe_load_exit();\n\tmigt_sched_enable = NULL;', '''	mal_unbind_freq(set_next_freq);
 	mal_unbind_game(&policy_ops);
 	frame_load_exit();''')
+
+# Keep one reference to each original task through the sort. No intrusive
+# writes into opaque task state and no release via a re-read owner pointer.
+f = game/'worker.c'
+v = '#include <linux/slab.h>\n' + f.read_text()
+v = v.replace('BUG_ON((u32)source_cpu >= 32);',
+              'if ((u32)source_cpu >= nr_cpu_ids || source_cpu >= 32 || !cpu_possible(source_cpu))\n\t\treturn false;')
+v = v.replace('struct list_head held, *node, *next;',
+              'struct list_head *node;\n\tstruct task_struct **held;\n\tunsigned int refs = 0;')
+v = v.replace('worker_snapshot_render(0);', '''held = kcalloc(1024, sizeof(*held), GFP_KERNEL);
+	if (!held)
+		return false;
+	worker_snapshot_render(0);''')
+v = v.replace('/* This branch does not consume force_reset_runtime. */','kfree(held);')
+v = v.replace('INIT_LIST_HEAD(&held);', '').replace('if (!entry || !entry->task)', 'if (refs >= 1024 || !entry || !entry->task)')
+i = v.index('/* Stock takes a second reference')
+v = v[:i] + 'held[refs++] = task;\n\t\t' + v[v.index('mi = get_mi_task_struct(task);',i):]
+i = v.index('/* Stock writes slot1023')
+v = v[:i]+v[v.index('count++;',i):]
+i = v.index('/* This node belongs')
+v = v[:i]+'''}
+	read_unlock_irq(&user_state->lock);
+	if (!count)
+		goto release;
+	''' + v[v.index('sort(user_array',i):]
+i = v.index('/* Deliberately no NULL guard')
+v = v[:i]+'''clear_candidate:
+		''' + v[v.index('user_array[i].unknown_00 = 0;',i):]
+v = v.replace('/* Stock skips the release and table clear in this case. */\n\t\t\tcontinue;', 'goto clear_candidate;')
+v = v.replace('/* Stock also has no task NULL check on this diagnostic path. */','if (!task)\n\t\t\t\tgoto clear_candidate;')
+v = v.replace('/* Stock has no NULL-candidate guard in this selection pass. */','if (!gt)\n\t\t\tcontinue;')
+v = v.replace('task = worker_owner(gt);\n\t\tif (i == selected)', 'task = worker_owner(gt);\n\t\tif (!task)\n\t\t\tgoto clear_candidate;\n\t\tif (i == selected)')
+v = v.replace('BUG_ON(i >= 1024);','if (i >= 1024)\n\t\t\tbreak;').replace('BUG_ON(count >= 1024);','if (count >= 1024)\n\t\t\t\t\tbreak;')
+i = v.index('return true;', v.index('clear_candidate:'))
+v = v[:i]+'''release:
+	while (refs)
+		put_task_struct(held[--refs]);
+	kfree(held);
+	''' + v[i:]
+i = v.index('if (!migt_has_work_todo) {', v.index('int migt_hardwork('))
+v = v[:i]+'''if (kthread_should_stop()) {
+			__set_current_state(TASK_RUNNING);
+			return 0;
+		}
+		if (!READ_ONCE(migt_has_work_todo)) {
+			schedule();
+			continue;
+		}
+		''' + v[v.index('set_current_state(TASK_RUNNING);',i):]
+assert 'BUG_ON' not in v and v.count('held[refs++]') == v.count('held[--refs]') == 1
+f.write_text(v)
+
+f = game/'user-api.c'
+v = f.read_text()
+v = v.replace('BUG_ON((u32)admitted > 9);', 'if ((u32)admitted > 9)\n\t\t\treturn -ERANGE;')
+v = v.replace('BUG_ON(slot > 20);','if (slot > 20)\n\t\treturn;')
+v = v.replace('BUG_ON(cluster == 3 && migt_game_cluster_number > 3);','')
+v = v.replace('BUG_ON(index > 20);','if (index > 20)\n\t\treturn -ERANGE;')
+v = v.replace('BUG_ON(cluster == 3);','if (cluster >= 3)\n\t\t\treturn -ERANGE;')
+v = v.replace('info = &per_cpu(migt_game_load_info, cpu);','if (cpu >= nr_cpu_ids || !cpu_possible(cpu))\n\t\t\t\treturn -ERANGE;\n\t\t\tinfo = &per_cpu(migt_game_load_info, cpu);')
+v = v.replace('0664, game_load_dir', '0400, game_load_dir')
+v = v.replace('int migt_open(struct inode *inode, struct file *file) { return 0; }',
+              'int migt_open(struct inode *inode, struct file *file) { return capable(CAP_SYS_ADMIN) ? 0 : -EPERM; }')
+v = v.replace('int migt_mmap(struct file *file, struct vm_area_struct *vma) { return 0; }',
+              'int migt_mmap(struct file *file, struct vm_area_struct *vma) { return -EOPNOTSUPP; }')
+assert 'BUG_ON' not in v
+f.write_text('#include <linux/capability.h>\n'+v)
+
+# Undo ordinary registrations on error. Do not permit unloading a module
+# with restricted callbacks that cannot be unregistered.
+f = game/'subsystem-lifecycle.c'
+v = f.read_text()
+i = v.index('thread = kthread_create_on_node')
+j = v.index('seqlock_init', i)
+v = v[:i]+'''if (migt_sched_header)
+		return -EBUSY;
+	''' + v[j:]
+v = v.replace('register_vip_task_detect(0, game_vvip_task);','''migt_sched_header = register_sysctl_sz("migt", migt_table, 6);
+	if (!migt_sched_header)
+		return -ENOMEM;
+	thread = kthread_create_on_node(migt_hardwork, &g_work, -1, "migt_thread");
+	if (IS_ERR_OR_NULL(thread)) {
+		unregister_sysctl_table(migt_sched_header);
+		migt_sched_header = NULL;
+		return thread ? PTR_ERR(thread) : -ENOMEM;
+	}
+	migt_thread = thread;
+	register_vip_task_detect(0, game_vvip_task);''')
+v = v.replace('BUG_ON(migt_sched_header != NULL);\n\tmigt_sched_header = register_sysctl_sz("migt", migt_table, 6);','wake_up_process(thread);')
+v = v.replace('unregister_vip_task_detect(0);','unregister_render_task_detect(0);\n\tunregister_ui_task_detect(0);\n\tunregister_vip_task_detect(0);')
+v = v.replace('kthread_stop(migt_thread);','kthread_stop(migt_thread);\n\tmigt_thread = NULL;')
+v = v.replace('group_bits = cpumask_bits(&group)[0];', 'group_bits = cpumask_bits(&group)[0] & cpumask_bits(cpu_possible_mask)[0];')
+v = v.replace('BUG_ON(cluster >= 3);', '')
+v = v.replace('BUG_ON(game_load_header != NULL);','if (game_load_header)\n\t\treturn -EBUSY;')
+v = v.replace('game_load_has_init = 1;', 'if (!game_load_header)\n\t\treturn -ENOMEM;\n\tgame_load_has_init = 1;')
+v = v.replace('/* .text+0x5124..0x51cc. The omitted UI/render unregisters are stock behavior. */','')
+assert v.count('register_sysctl_sz(')==2
+f.write_text('extern void unregister_render_task_detect(unsigned int);\nextern void unregister_ui_task_detect(unsigned int);\n'+v)
+
+f = game/'module-lifecycle.c'
+v = f.read_text()
+i = v.index('/* The stock misc device')
+j = v.index('ret = mal_bind_game',i)
+work = v[v.index('INIT_DELAYED_WORK',i):j]
+v = v[:i]+v[j:]
+v = v.replace('ret = migt_sched_init();', '''if (nr_cpu_ids > 32)
+		return -EOPNOTSUPP;
+	''' + work + 'ret = migt_sched_init();')
+# No asynchronous notifier fallback until its lifetime is proven.
+i = v.index('initial_qos_failed:')
+j = v.index('init_timers:',i)
+v = v[:i]+'''initial_qos_failed:
+	if (ret >= 0)
+		ret = -EAGAIN;
+	goto remove_qos;
+
+''' + v[j:]
+i = v.index('unregister_notifier:')
+v = v[:i]+v[v.index('game_load_exit();',i):]
+v = v.replace('0664, migt_dir', '0400, migt_dir')
+i = v.index('create_game_load_proc(migt_dir);')
+j = v.index('ret = mal_bind_game',i)
+v = v[:i]+'''if (!exec_buckets_entry) {
+		ret = -ENOMEM;
+		goto remove_device;
+	}
+	create_game_load_proc(migt_dir);
+	''' + v[j:]
+v = v.replace('register_mi_sched_enable(0, migt_enable);','''ret = misc_register(&migt_misc);
+	if (ret) {
+		mal_unbind_freq(set_next_freq);
+		mal_unbind_game(&policy_ops);
+		goto remove_device;
+	}
+	register_mi_sched_enable(0, migt_enable);''')
+v = v.replace('remove_device:\n\tmisc_deregister(&migt_misc);','remove_device:')
+v = v.replace('module_exit(migt_exit);','')
+assert v.index('INIT_DELAYED_WORK') < v.index('mal_bind_freq') < v.index('misc_register')
+assert 'cpufreq_register_notifier' not in v
+f.write_text(v)

@@ -125,3 +125,61 @@ assert v.count(old) == 1
 v = v.replace(old, '\tif (!data || table->maxlen != 3 * sizeof(int))\n\t\treturn -EINVAL;\n\tmutex_lock(&proc_glk_dointvec_mutex);')
 v = re.sub(r'^\s*BUG_ON\(\(u32\)table->maxlen > 12\);$', '', v, flags=re.M)
 f.write_text(v)
+
+# Restricted Android hooks cannot be rolled back. Reserve the misc node
+# before any registration, gate opens until ready, and disallow unload.
+f = root/'metis-final-module.c'
+v = f.read_text()
+i = v.index('/* Stock init_module')
+j = v.index('register_mi_dequeue_task_fair_hook(1',i)
+v = '''#include <linux/miscdevice.h>
+#include <linux/capability.h>
+''' + v[:i] + '''static struct file_operations guarded_ops;
+static const struct file_operations *original_ops;
+static bool endpoint_ready;
+static bool hook_failure;
+
+static int guarded_open(struct inode *inode, struct file *file)
+{
+	if (!smp_load_acquire(&endpoint_ready))
+		return -ENODEV;
+	if (!capable(CAP_SYS_ADMIN))
+		return -EPERM;
+	return original_ops->open ? original_ops->open(inode, file) : 0;
+}
+
+static int __init metis_module_init(void)
+{
+	int ret;
+
+	original_ops = metis_misc.fops;
+	if (!original_ops)
+		return -EINVAL;
+	guarded_ops = *original_ops;
+	guarded_ops.owner = THIS_MODULE;
+	guarded_ops.open = guarded_open;
+	metis_misc.fops = &guarded_ops;
+	ret = misc_register(&metis_misc);
+	if (ret) {
+		metis_misc.fops = original_ops;
+		return ret;
+	}
+	''' + v[j:]
+v = v.replace('ret = misc_register(&metis_misc);\n\tframe_boost_start', 'frame_boost_start')
+v = v[:v.index('/* Stock cleanup_module')] + 'module_init(metis_module_init);\nMODULE_LICENSE("GPL");\n'
+v = v.replace('static bool hook_failure;\n', '')
+v = v.replace('#include "metis_io.h"', '#include "metis_io.h"\nstatic bool hook_failure;')
+v = v.replace('proc_create("fas", 0644', 'proc_create("fas", 0600')
+v,n = re.subn(r'^\t(register_trace_android_[^;]+);',r'\tif (\1)\n\t\thook_failure = true;',v,flags=re.M)
+assert n == 5
+i = v.rindex('return ret;')
+v = v[:i]+'''if (hook_failure || !proc_fas_file) {
+		pr_err("metis: incomplete registrations, misc access disabled\\n");
+		misc_deregister(&metis_misc);
+	} else {
+		smp_store_release(&endpoint_ready, true);
+	}
+	/* Never free text referenced by permanent Android hooks. */
+	return 0;''' + v[i+len('return ret;'):]
+assert v.count('misc_register(')==1 and v.index('misc_register(')<v.index('register_mi_dequeue_task_fair_hook(1')
+f.write_text(v)
