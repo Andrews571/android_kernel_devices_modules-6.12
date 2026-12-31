@@ -25,7 +25,7 @@ plan = src["plan"]
 must("explicit non-flash manifest", plan, "flashable=False")
 must("vendor EROFS creation", plan, "mkfs.erofs")
 must("vendor EROFS readback", plan, "fsck.erofs --extract=")
-must("depmod cross-check", plan, "subprocess.run(["depmod", "-b", base, version], check=True)")
+must("depmod cross-check", plan, 'subprocess.run(["depmod", "-b", base, version], check=True)')
 must("normal-boot residency boundary", plan, "resident = early | system")
 must("recovery has its own order", plan, 'orders["recovery"]')
 must("load order validation", plan, "validate(boot, graph)")
