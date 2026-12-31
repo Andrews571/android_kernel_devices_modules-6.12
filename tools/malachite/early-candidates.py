@@ -62,7 +62,7 @@ LINUXINCLUDE := -I{repo}/include -I{repo}/include/uapi $(LINUXINCLUDE)
 ccflags-y += -I{m}/include -I{m}/include/mt-plat -I{m}/gate_ic -I{m}/aee/aed -I{m}/aee/mrdump
 ccflags-y += -I{kernel}/kernel -I{m}/trusted_mem -I{m}/trusted_mem/ffa_v11 -I{m}/mtprof
 ccflags-y += {' '.join('-I'+str(t/x) for x in inc)}
-ccflags-y += -DCONFIG_LEDS_MTK_MODULE=1 -DCONFIG_LEDS_MT_BRIGHTNESS_HW_CHANGED=1
+ccflags-y += -DCONFIG_LEDS_MTK_MODULE=1
 ccflags-y += -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_AEE_AED_MODULE=1 -DCONFIG_MTK_AEE_IPANIC_MODULE=1
 ccflags-y += -DCONFIG_MTK_HANG_DETECT_DB=1 -DCONFIG_MTK_AEE_HANGDET_MODULE=1 -DMTK_HANGDET_TEST_ENABLED=0 -Wno-frame-address
 ccflags-y += -DCONFIG_ARM_FFA_TRANSPORT_MODULE=1 -DCONFIG_MTPROF_MODULE=1 -DCONFIG_MICROTRUST_TZ_DRIVER_MTK_BOOTPROF=1
@@ -131,19 +131,25 @@ obj-m := leds-mtk-disp.o
     return path
 
 
-def trial(xm, root, d, modules, led):
+def trial(xm, root, d, modules, led, reports, display, system):
     layout = mm["layout"]
     stage = layout["stage"]
     result = {}
     for profile in ("standard", "ISE"):
         meta, files = mm["unpack"](xm/("test-"+profile))
+        control = json.loads((reports/("MM-"+profile+".json")).read_text())
+        require(control["profile"] == meta["profile"] == profile and
+                control["flashable"] is False, "wrong control")
         dest = root/profile
         raw = dest/"raw"
         raw.mkdir(parents=True)
         for name, data in files.items():
             if name.endswith(".ko"):
                 (raw/name).write_bytes(data)
-        for path in [*d.glob("*.ko"),led]:
+        for name in ("zram.ko","zsmalloc.ko"):
+            require(inspect(raw/name,mm["release"])[1] == inspect(system/name,mm["release"])[1], name)
+            shutil.copyfile(system/name,raw/name)
+        for path in [*display.glob("*.ko"),*(root/"mm").glob("*.ko"),*d.glob("*.ko"),led]:
             target = raw/path.name
             if path == led:
                 old,previous = inspect(target,mm["release"])
@@ -160,11 +166,16 @@ def trial(xm, root, d, modules, led):
             require(inspect(target,mm["release"])==inspect(path,mm["release"]),path)
         index = layout["inventory"](raw)
         folder,graph = layout["depmod"](dest/"dep",index,sorted(index))
+        for name,deps in control["dependencies"].items():
+            require(set(deps) <= graph[name],name)
         for name,record in modules.items():
             require(set(record["dependencies"]) <= graph[name],name)
         orders = {}
         for role in layout["roles"]:
-            before = meta["load"][role]
+            before = control["load"][role]
+            baseline = meta["load"][role]
+            require(before[:len(baseline)] == baseline and
+                    before[-2:] == ["mtk_mminfra_util","mtk_mminfra_debug"],role)
             # depmod can now bind the previously weak backlight reference.
             # The test must preserve every relative position in the original list.
             requests = before + [n for n in groups if n != "rt4831a_drv"]
@@ -182,19 +193,25 @@ def trial(xm, root, d, modules, led):
         restored = layout["modules"](layout["newc"](layout["lz4"](frag.read_bytes())))
         hashes = {"vendor_ramdisk/lib/modules/"+p.name:stage["digest"](p) for p in index.values()}
         layout["replay"](restored,dict(flashable=False,load=orders,sha256=hashes))
-        result[profile] = dict(load=orders,fragment=stage["digest"](frag),bytes=frag.stat().st_size)
+        for name in ("zram.ko","zsmalloc.ko"):
+            require(restored[name] == (system/name).read_bytes(),name)
+        result[profile] = dict(load=orders,fragment=stage["digest"](frag),bytes=frag.stat().st_size,
+                               filenames={n:index[n].name for n in sorted(set().union(*orders.values()))})
+        print("EARLY_LAYOUT",profile,*(len(x) for x in orders.values()),frag.stat().st_size)
     return result
 
 
 if __name__=="__main__":
-    kernel,xm,report = map(Path,sys.argv[1:])
+    kernel,xm,report,display,image = map(Path,sys.argv[1:])
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         prepare(xm,root)
         d = build(kernel,root)
         data = verify(kernel,root,d)
-        data["baseline"] = "Xiaomi only, isolated five-candidate trial"
+        data["baseline"] = "Xiaomi with display and MMInfra, independent of JOINT vendor"
+        mm["main"](kernel,xm,root/"mm")
+        system = mm["layout"]["extract"](image,root/"system")
         led = build_led(kernel,root)
         data["led_versioned_imports"] = len(inspect(led,mm["release"])[1])
-        data["profiles"] = trial(xm,root,d,data["modules"],led)
+        data["profiles"] = trial(xm,root,d,data["modules"],led,report.parent,display,system)
         report.write_text(json.dumps(data,indent=2)+"\n")
