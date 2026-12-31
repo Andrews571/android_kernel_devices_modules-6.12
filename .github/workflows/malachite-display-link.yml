@@ -9,6 +9,7 @@ on:
       - tools/malachite/display-exports.py
       - tools/malachite/early-candidates.py
       - tools/malachite/test-rt4831.py
+      - drivers/leds/leds-mtk-disp.c
       - drivers/misc/mediatek/gate_ic/**
       - drivers/misc/mediatek/aee/hangdet/**
       - drivers/misc/mediatek/aee/aed/aee_rs.c

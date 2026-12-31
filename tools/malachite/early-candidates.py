@@ -11,7 +11,7 @@ import tempfile
 here = Path(__file__).resolve().parent
 mm = runpy.run_path(str(here/"mm-first-stage.py"))
 require, inspect, key = (mm[k] for k in ("require", "inspect", "key"))
-providers = {"mrdump", "aee_aed", "leds_mtk", "ffa_v11", "bootprof"}
+providers = {"mrdump", "aee_aed", "leds_mtk", "ffa_v11", "bootprof", "mediatek_drm", "mtk_panel_ext"}
 groups = {
     "rt4831a_drv": {"leds_mtk"},
     "aee_rs": {"aee_aed"},
@@ -105,7 +105,33 @@ def verify(kernel,root,d):
     return dict(flashable=False,modules=out)
 
 
-def trial(xm, root, d, modules):
+def build_led(kernel, root):
+    # Build without either optional GateIC module. Keep both weak callbacks
+    # optional for O16U boards using the direct DRM path.
+    repo = Path.cwd()
+    m = repo/"drivers/misc/mediatek"
+    d = root/"led"
+    d.mkdir()
+    path = d/"leds-mtk-disp.ko"
+    shutil.copyfile(repo/"drivers/leds/leds-mtk-disp.c",d/"leds-mtk-disp.c")
+    (d/"Kbuild").write_text(f"""
+LINUXINCLUDE := -I{repo}/include -I{repo}/include/uapi $(LINUXINCLUDE)
+ccflags-y += -I{repo}/drivers/leds -I{m}/include -I{m}/include/mt-plat
+ccflags-y += -I{repo}/drivers/gpu/drm/mediatek/mediatek_v2 -I{kernel}/kernel
+ccflags-y += -DCONFIG_LEDS_MTK_MODULE=1 -DCONFIG_LEDS_MTK_DISP_MODULE=1
+ccflags-y += -DCONFIG_DEVICE_MODULES_DRM_MEDIATEK_MODULE=1 -DCONFIG_DRM_MEDIATEK_V2=1
+ccflags-y += -DCONFIG_MTK_CMDQ_MBOX_EXT_MODULE=1
+obj-m := leds-mtk-disp.o
+""")
+    subprocess.run(["make","-C",kernel,"ARCH=arm64","LLVM=1","M="+str(d),
+                    "KBUILD_EXTRA_SYMBOLS="+str(root/"providers.symvers"),"modules"],check=True)
+    weak = {line.split()[-1] for line in subprocess.check_output(
+        ["llvm-nm","-u",path],text=True).splitlines() if line.split()[:1]==["w"]}
+    require({"mtk_drm_gateic_set_backlight","_gate_ic_backlight_set"} <= weak,weak)
+    return path
+
+
+def trial(xm, root, d, modules, led):
     layout = mm["layout"]
     stage = layout["stage"]
     result = {}
@@ -117,9 +143,16 @@ def trial(xm, root, d, modules):
         for name, data in files.items():
             if name.endswith(".ko"):
                 (raw/name).write_bytes(data)
-        for path in d.glob("*.ko"):
+        for path in [*d.glob("*.ko"),led]:
             target = raw/path.name
-            require(not target.exists(),path)
+            if path == led:
+                old,previous = inspect(target,mm["release"])
+                new,current = inspect(led,mm["release"])
+                require(old["name"]==new["name"]=="leds_mtk_disp" and
+                        set(old["depends"].split(","))==set(new["depends"].split(",")) and
+                        previous==current and "mtkfb_set_backlight_level" in current,"LED ABI")
+            else:
+                require(not target.exists(),path)
             shutil.copyfile(path,target)
             if not path.read_bytes().endswith(b"~Module signature appended~\n"):
                 subprocess.run(["llvm-strip","--strip-debug","--keep-section=.BTF",
@@ -161,5 +194,7 @@ if __name__=="__main__":
         d = build(kernel,root)
         data = verify(kernel,root,d)
         data["baseline"] = "Xiaomi only, isolated five-candidate trial"
-        data["profiles"] = trial(xm,root,d,data["modules"])
+        led = build_led(kernel,root)
+        data["led_versioned_imports"] = len(inspect(led,mm["release"])[1])
+        data["profiles"] = trial(xm,root,d,data["modules"],led)
         report.write_text(json.dumps(data,indent=2)+"\n")

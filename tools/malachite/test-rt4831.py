@@ -139,3 +139,42 @@ with tempfile.TemporaryDirectory() as folder:
                        input=host+defs+body+tests,text=True,check=True)
         subprocess.run([exe],check=True)
 print("RT4831A host callback tests passed with and without LED notifications")
+
+led = Path("drivers/leds/leds-mtk-disp.c").read_text()
+callback = led[led.index("static int __maybe_unused led_i2c_set("):
+               led.index("static int __maybe_unused led_i2c_set_sgm37604a(")]
+src = r"""
+#include <assert.h>
+#include <errno.h>
+#include <stddef.h>
+#define __maybe_unused
+#define pr_debug(...)
+#define pr_notice(...)
+enum {MTK_COMMON_LCM_DRV, MTK_LEGACY_LCM_DRV};
+struct mt_led_data;
+static int mode;
+static int mtk_drm_get_lcm_version(void) { return mode; }
+extern int __attribute__((weak)) mtk_drm_gateic_set_backlight(unsigned int, char);
+extern int __attribute__((weak)) _gate_ic_backlight_set(unsigned int);
+""" + callback + r"""
+int main(void) {
+    mode=MTK_COMMON_LCM_DRV;
+    assert(led_i2c_set(NULL,9,0,0)==(COMMON ? 11 : -ENODEV));
+    mode=MTK_LEGACY_LCM_DRV;
+    assert(led_i2c_set(NULL,9,0,0)==(LEGACY ? 9 : -ENODEV));
+    return 0;
+}
+"""
+with tempfile.TemporaryDirectory() as folder:
+    exe = Path(folder)/"weak"
+    for common in (0,1):
+        for legacy in (0,1):
+            source = src
+            if common:
+                source += "int mtk_drm_gateic_set_backlight(unsigned int x,char f){return x+f;}\n"
+            if legacy:
+                source += "int _gate_ic_backlight_set(unsigned int x){return x;}\n"
+            subprocess.run(["cc","-O2","-Wall","-Werror",f"-DCOMMON={common}",f"-DLEGACY={legacy}",
+                            "-x","c","-","-o",exe],input=source,text=True,check=True)
+            subprocess.run([exe],check=True)
+print("Checked all four combinations of weak backlight providers")

@@ -153,12 +153,19 @@ static int __maybe_unused led_i2c_set(struct mt_led_data *mdev,
 	int version = mtk_drm_get_lcm_version();
 
 	pr_debug("set brightness %d, version:%d", brightness, version);
-	if (version == MTK_COMMON_LCM_DRV)
+	/* Neither optional GateIC provider is guaranteed to be resident. */
+	if (version == MTK_COMMON_LCM_DRV) {
+		if (!mtk_drm_gateic_set_backlight)
+			return -ENODEV;
 		return mtk_drm_gateic_set_backlight(brightness, 2);
-	else if (version == MTK_LEGACY_LCM_DRV)
+	}
+	if (version == MTK_LEGACY_LCM_DRV) {
+		if (!_gate_ic_backlight_set)
+			return -ENODEV;
 		return _gate_ic_backlight_set(brightness);
+	}
 #ifdef CONFIG_BACKLIGHT_CLASS_DEVICE
-	else if (version == MTK_LEGACY_LCM_DRV_WITH_BACKLIGHTCLASS) {
+	if (version == MTK_LEGACY_LCM_DRV_WITH_BACKLIGHTCLASS) {
 
 		if (!(mdev->i2c_bd)) {
 			pr_info("%s backlight control get i2c_bd\n", __func__);
@@ -217,5 +224,3 @@ module_platform_driver(led_disp_driver);
 MODULE_AUTHOR("Mediatek Corporation");
 MODULE_DESCRIPTION("MTK Disp Backlight Driver");
 MODULE_LICENSE("GPL");
-
-
