@@ -6,6 +6,7 @@
 #include <linux/gpio/consumer.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
 #include <linux/platform_device.h>
@@ -66,216 +67,151 @@ static const struct of_device_id _gate_ic_i2c_of_match[] = {
 	{}
 };
 
-static struct i2c_client *_gate_ic_i2c_client;
+/* Legacy exports address one controller. Removal drains pending transfers. */
+static DEFINE_MUTEX(gate_lock);
 
 struct gate_ic_client {
 	struct i2c_client *i2c_client;
-	struct gpio_desc *pinctrl;
-	struct device *dev;
+	struct gpio_desc *power;
 	bool pwm_enable;
-	atomic_t gate_ic_power_status;
+	bool powered;
 	atomic_t backlight_status;
+#ifdef LEDS_BRIGHTNESS_CHANGED
+	struct notifier_block notifier;
+#endif
 };
 
-/*****************************************************************************
- * Driver Functions
- *****************************************************************************/
+static struct gate_ic_client *active;
+
+static int gate_send(const char *buf, int len)
+{
+	int ret;
+
+	lockdep_assert_held(&gate_lock);
+	if (!active)
+		return -ENODEV;
+	ret = i2c_master_send(active->i2c_client, buf, len);
+	return ret < 0 || ret == len ? ret : -EIO;
+}
+
+static int gate_write(u8 addr, u8 value)
+{
+	char buf[] = { addr, value };
+
+	return gate_send(buf, sizeof(buf));
+}
+
+static int gate_brightness(unsigned int level)
+{
+	char buf[] = {
+		BACKLIGHT_BRIGHTNESS_LSB,
+		level & BRIGHTNESS_LOW_MASK,
+		(level >> BRIGHTNESS_HIGN_OFFSET) & BRIGHTNESS_HIGN_MASK,
+	};
+
+	return gate_send(buf, sizeof(buf));
+}
+
 static void _gate_ic_backlight_enable(void)
 {
-	/*BL enable*/
-	struct gate_ic_client *gate_client = i2c_get_clientdata(_gate_ic_i2c_client);
-
-	pr_info("%s+\n", __func__);
-
-	if (gate_client->pwm_enable) {
-		_gate_ic_i2c_write_bytes(BACKLIGHT_CONFIG_1, 0x6B);
+	lockdep_assert_held(&gate_lock);
+	if (active->pwm_enable) {
+		gate_write(BACKLIGHT_CONFIG_1, 0x6B);
 	} else {
-		_gate_ic_i2c_write_bytes(BACKLIGHT_CONFIG_1, 0x68);
-		if (!atomic_read(&gate_client->backlight_status))
-			_gate_ic_backlight_set(0);
+		gate_write(BACKLIGHT_CONFIG_1, 0x68);
+		if (!atomic_read(&active->backlight_status))
+			gate_brightness(0);
 	}
 
-	_gate_ic_i2c_write_bytes(BACKLIGHT_CONFIG_2, 0x9D);
-	_gate_ic_i2c_write_bytes(BACKLIGHT_OPTION_1, 0x06);
-	_gate_ic_i2c_write_bytes(BACKLIGHT_OPTION_2, 0xB7);
+	gate_write(BACKLIGHT_CONFIG_2, 0x9D);
+	gate_write(BACKLIGHT_OPTION_1, 0x06);
+	gate_write(BACKLIGHT_OPTION_2, 0xB7);
 	/*bias enable*/
-	_gate_ic_i2c_write_bytes(BACKLIGHT_ENABLE, 0x15);
-	_gate_ic_i2c_write_bytes(BACKLIGHT_SMOOTH, 0x03);
+	gate_write(BACKLIGHT_ENABLE, 0x15);
+	gate_write(BACKLIGHT_SMOOTH, 0x03);
 }
 
 #ifdef LEDS_BRIGHTNESS_CHANGED
-int _backlight_changed_event(struct notifier_block *nb, unsigned long event,
-	void *v)
+static int gate_event(struct notifier_block *nb, unsigned long event, void *data)
 {
-	struct led_conf_info *led_conf;
-	struct gate_ic_client *gate_client = i2c_get_clientdata(_gate_ic_i2c_client);
+	struct gate_ic_client *gate = container_of(nb, struct gate_ic_client, notifier);
+	struct led_conf_info *led = data;
 
-	led_conf = (struct led_conf_info *)v;
-
-	switch (event) {
-	case LED_BRIGHTNESS_CHANGED:
-		if (led_conf->cdev.brightness > 0)
-			atomic_set(&gate_client->backlight_status, 1);
-		else
-			atomic_set(&gate_client->backlight_status, 0);
-		break;
-	default:
-		break;
-	}
-
+	if (event == LED_BRIGHTNESS_CHANGED && led)
+		atomic_set(&gate->backlight_status, led->cdev.brightness > 0);
 	return NOTIFY_DONE;
 }
-
-static struct notifier_block leds_init_notifier = {
-	.notifier_call = _backlight_changed_event,
-};
 #endif
 
-/*****************************************************************************
- * Extern Area
- *****************************************************************************/
-
-int _gate_ic_backlight_set(unsigned int hw_level)
+int _gate_ic_backlight_set(unsigned int level)
 {
-	int level_l, level_h;
-	struct i2c_client *client = _gate_ic_i2c_client;
-	char cmd_buf[3] = { 0x00, 0x00, 0x00 };
-	int ret = 0;
-
-	level_h = (hw_level >> BRIGHTNESS_HIGN_OFFSET) & BRIGHTNESS_HIGN_MASK;
-	level_l = (hw_level >> BRIGHTNESS_LOW_OFFSET) & BRIGHTNESS_LOW_MASK;
-
-	cmd_buf[0] = BACKLIGHT_BRIGHTNESS_LSB;
-	cmd_buf[1] = level_l;
-	cmd_buf[2] = level_h;
-
-	ret = i2c_master_send(client, cmd_buf, 3);
-	if (ret < 0)
-		pr_info("ERROR %d!! i2c write data fail 0x%0x, 0x%0x, 0x%0x !!\n",
-				ret, cmd_buf[0], cmd_buf[1], cmd_buf[2]);
-	return ret;
+	guard(mutex)(&gate_lock);
+	return gate_brightness(level);
 }
 EXPORT_SYMBOL_GPL(_gate_ic_backlight_set);
 
-int _gate_ic_i2c_read_bytes(unsigned char addr, unsigned char *returnData)
+int _gate_ic_i2c_read_bytes(unsigned char addr, unsigned char *data)
 {
-	char cmd_buf[2] = { 0x00, 0x00 };
-	char readData = 0;
-	int ret = 0;
-	struct i2c_client *client = _gate_ic_i2c_client;
+	int ret;
 
-	if (client == NULL) {
-		pr_info("ERROR!! _gate_ic_i2c_client is null\n");
-		return 0;
-	}
-
-	cmd_buf[0] = addr;
-	ret = i2c_master_send(client, &cmd_buf[0], 1);
-	ret = i2c_master_recv(client, &cmd_buf[1], 1);
+	if (!data)
+		return -EINVAL;
+	guard(mutex)(&gate_lock);
+	ret = gate_send((const char *)&addr, 1);
 	if (ret < 0)
-		pr_info("ERROR %d!! i2c read data 0x%0x fail !!\n", ret, addr);
-
-	readData = cmd_buf[1];
-	*returnData = readData;
-
-	return ret;
+		return ret;
+	ret = i2c_master_recv(active->i2c_client, (char *)data, 1);
+	return ret == 0 ? -EIO : ret;
 }
 EXPORT_SYMBOL_GPL(_gate_ic_i2c_read_bytes);
 
 int _gate_ic_i2c_write_bytes(unsigned char addr, unsigned char value)
 {
-	int ret = 0;
-	struct i2c_client *client = _gate_ic_i2c_client;
-	char write_data[2] = { 0 };
-
-	if (client == NULL) {
-		pr_info("ERROR!! _gate_ic_i2c_client is null\n");
-		return 0;
-	}
-
-	write_data[0] = addr;
-	write_data[1] = value;
-	ret = i2c_master_send(client, write_data, 2);
-	if (ret < 0)
-		pr_info("ERROR %d!! i2c write data fail 0x%0x, 0x%0x !!\n",
-				ret, addr, value);
-
-	return ret;
+	guard(mutex)(&gate_lock);
+	return gate_write(addr, value);
 }
 EXPORT_SYMBOL_GPL(_gate_ic_i2c_write_bytes);
 
 void _gate_ic_Power_on(void)
 {
-	struct gate_ic_client *gate_client = i2c_get_clientdata(_gate_ic_i2c_client);
-
-	pr_info("%s+: status = (%d, %d)\n", __func__,
-		atomic_read(&gate_client->gate_ic_power_status),
-		atomic_read(&gate_client->backlight_status));
-
-	if (IS_ERR(gate_client->pinctrl)) {
-		pr_info("ERROR!! pinctrl is error!\n");
-	} else if (!atomic_read(&gate_client->gate_ic_power_status)) {
-		gate_client->pinctrl = devm_gpiod_get(gate_client->dev, "gate-power",
-				   GPIOD_OUT_HIGH);
-		if (IS_ERR(gate_client->pinctrl)) {
-			pr_info("ERROR!! Failed to get gpio: %ld\n",
-				PTR_ERR(gate_client->pinctrl));
-			return;
-		}
-		gpiod_set_value(gate_client->pinctrl, 1);
-		devm_gpiod_put(gate_client->dev, gate_client->pinctrl);
-
-		atomic_set(&gate_client->gate_ic_power_status, 1);
-		_gate_ic_backlight_enable();
-	}
+	guard(mutex)(&gate_lock);
+	if (!active || active->powered)
+		return;
+	gpiod_set_value_cansleep(active->power, 1);
+	active->powered = true;
+	_gate_ic_backlight_enable();
 }
 EXPORT_SYMBOL_GPL(_gate_ic_Power_on);
 
 void _gate_ic_Power_off(void)
 {
-	struct gate_ic_client *gate_client = i2c_get_clientdata(_gate_ic_i2c_client);
-
-	pr_info("%s+: status = (%d, %d)\n", __func__,
-		atomic_read(&gate_client->gate_ic_power_status),
-		atomic_read(&gate_client->backlight_status));
-
-	if (IS_ERR(gate_client->pinctrl)) {
-		pr_info("ERROR!! pinctrl is error!\n");
-	} else if (atomic_read(&gate_client->gate_ic_power_status) &&
-			!atomic_read(&gate_client->backlight_status)) {
-		gate_client->pinctrl = devm_gpiod_get(gate_client->dev, "gate-power",
-				   GPIOD_OUT_HIGH);
-		if (IS_ERR(gate_client->pinctrl)) {
-			pr_info("ERROR!! Failed to get gpio: %ld\n",
-				PTR_ERR(gate_client->pinctrl));
-			return;
-		}
-		gpiod_set_value(gate_client->pinctrl, 0);
-		devm_gpiod_put(gate_client->dev, gate_client->pinctrl);
-
-		atomic_set(&gate_client->gate_ic_power_status, 0);
-	}
+	guard(mutex)(&gate_lock);
+	if (!active || !active->powered || atomic_read(&active->backlight_status))
+		return;
+	gpiod_set_value_cansleep(active->power, 0);
+	active->powered = false;
 }
 EXPORT_SYMBOL_GPL(_gate_ic_Power_off);
 
 void _gate_ic_i2c_panel_bias_enable(unsigned int power_status)
 {
-	pr_info("%s+\n", __func__);
-
+	guard(mutex)(&gate_lock);
+	if (!active)
+		return;
 	if (power_status) {
-		_gate_ic_i2c_write_bytes(DISPLAY_BIAS_CONFIGURATION_2, 0x11);
-		_gate_ic_i2c_write_bytes(DISPLAY_BIAS_CONFIGURATION_3, 0x00);
+		gate_write(DISPLAY_BIAS_CONFIGURATION_2, 0x11);
+		gate_write(DISPLAY_BIAS_CONFIGURATION_3, 0x00);
 		/* set bias to 5.4v */
-		_gate_ic_i2c_write_bytes(LCM_BIAS, 0x24);
-		_gate_ic_i2c_write_bytes(VPOS_BIAS, 0x1c);
-		_gate_ic_i2c_write_bytes(VNEG_BIAS, 0x1c);
+		gate_write(LCM_BIAS, 0x24);
+		gate_write(VPOS_BIAS, 0x1c);
+		gate_write(VNEG_BIAS, 0x1c);
 		/* set dsv FPWM mode */
-		_gate_ic_i2c_write_bytes(0xF0, 0x69);
-		_gate_ic_i2c_write_bytes(0xB1, 0x6c);
+		gate_write(0xF0, 0x69);
+		gate_write(0xB1, 0x6c);
 		/* bias enable */
-		_gate_ic_i2c_write_bytes(DISPLAY_BIAS_CONFIGURATION_1, 0x9e);
+		gate_write(DISPLAY_BIAS_CONFIGURATION_1, 0x9e);
 	} else {
-		_gate_ic_i2c_write_bytes(DISPLAY_BIAS_CONFIGURATION_1, 0x18);
+		gate_write(DISPLAY_BIAS_CONFIGURATION_1, 0x18);
 	}
 }
 EXPORT_SYMBOL_GPL(_gate_ic_i2c_panel_bias_enable);
@@ -286,72 +222,49 @@ EXPORT_SYMBOL_GPL(_gate_ic_i2c_panel_bias_enable);
 
 static int _gate_ic_i2c_probe(struct i2c_client *client)
 {
-	struct gate_ic_client *gate_client;
 	struct device *dev = &client->dev;
-	int status;
-	int pwm_enable;
-
-	pr_info("%s+: client name=%s addr=0x%x\n",
-		__func__, client->name, client->addr);
-
-	gate_client = devm_kzalloc(&client->dev, sizeof(struct gate_ic_client), GFP_KERNEL);
-
-	if (!gate_client)
-		return -ENOMEM;
-
-	gate_client->dev = &client->dev;
-	gate_client->i2c_client = client;
-	gate_client->pinctrl = devm_gpiod_get(&client->dev, "gate-power",
-				   GPIOD_OUT_HIGH);
-	if (IS_ERR(gate_client->pinctrl)) {
-		status = PTR_ERR(gate_client->pinctrl);
-		pr_info("ERROR!! Failed to enable gpio: %d\n", status);
-		return status;
-	}
-	devm_gpiod_put(gate_client->dev, gate_client->pinctrl);
-	i2c_set_clientdata(client, gate_client);
-	_gate_ic_i2c_client = client;
-	atomic_set(&gate_client->gate_ic_power_status, 1);
-	atomic_set(&gate_client->gate_ic_power_status, 1);
-
-	status = of_property_read_u32(dev->of_node, "pwm-enable", &pwm_enable);
-	if (status) {
-		gate_client->pwm_enable = 0;
-		pr_info("ERROR!! Failed to get pwm-enable, use default value 0");
-	} else {
-		gate_client->pwm_enable = pwm_enable;
-	}
+	struct gate_ic_client *gate;
+	u32 pwm = 0;
 #ifdef LEDS_BRIGHTNESS_CHANGED
-	mtk_leds_register_notifier(&leds_init_notifier);
+	int ret;
 #endif
 
-	pr_info("%s-: pwm-enable is %d", __func__, pwm_enable);
-
+	guard(mutex)(&gate_lock);
+	if (active)
+		return -EBUSY;
+	gate = devm_kzalloc(dev, sizeof(*gate), GFP_KERNEL);
+	if (!gate)
+		return -ENOMEM;
+	gate->i2c_client = client;
+	gate->power = devm_gpiod_get(dev, "gate-power", GPIOD_OUT_HIGH);
+	if (IS_ERR(gate->power))
+		return dev_err_probe(dev, PTR_ERR(gate->power), "gate-power GPIO unavailable\n");
+	gate->powered = true;
+	of_property_read_u32(dev->of_node, "pwm-enable", &pwm);
+	gate->pwm_enable = !!pwm;
+	atomic_set(&gate->backlight_status, 0);
+#ifdef LEDS_BRIGHTNESS_CHANGED
+	gate->notifier.notifier_call = gate_event;
+	ret = mtk_leds_register_notifier(&gate->notifier);
+	if (ret)
+		return ret;
+#endif
+	i2c_set_clientdata(client, gate);
+	active = gate;
 	return 0;
 }
 
 static void _gate_ic_i2c_remove(struct i2c_client *client)
 {
-	struct gate_ic_client *gate_client;
-
-	pr_info("%s+\n", __func__);
-
-	gate_client = i2c_get_clientdata(client);
-
-	i2c_unregister_device(client);
-
-	kfree(gate_client);
-	gate_client = NULL;
-	_gate_ic_i2c_client = NULL;
-	i2c_unregister_device(client);
 #ifdef LEDS_BRIGHTNESS_CHANGED
-	mtk_leds_unregister_notifier(&leds_init_notifier);
-#endif
-}
+	struct gate_ic_client *gate = i2c_get_clientdata(client);
 
-/*****************************************************************************
- * Data Structure
- *****************************************************************************/
+	mtk_leds_unregister_notifier(&gate->notifier);
+#endif
+	guard(mutex)(&gate_lock);
+	active = NULL;
+	i2c_set_clientdata(client, NULL);
+}
 
 static const struct i2c_device_id _gate_ic_i2c_id[] = {
 	{GATE_I2C_ID_NAME, 0},
@@ -374,5 +287,3 @@ module_i2c_driver(_gate_ic_i2c_driver);
 MODULE_AUTHOR("Mediatek Corporation");
 MODULE_DESCRIPTION("MTK RT4831 I2C Driver");
 MODULE_LICENSE("GPL");
-
-

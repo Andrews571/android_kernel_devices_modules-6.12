@@ -7,6 +7,12 @@ on:
       - tools/malachite/link-display-test.sh
       - tools/malachite/check-dpc.sh
       - tools/malachite/display-exports.py
+      - tools/malachite/early-candidates.py
+      - drivers/misc/mediatek/gate_ic/**
+      - drivers/misc/mediatek/aee/hangdet/**
+      - drivers/misc/mediatek/aee/aed/aee_rs.c
+      - drivers/mmc/host/mtk-mmc-wp.c
+      - drivers/tee/teei/520/**
       - tools/malachite/mm-first-stage.py
       - tools/malachite/mm-first-stage.sh
       - drivers/misc/mediatek/mminfra/**
@@ -85,6 +91,8 @@ jobs:
           python3 tools/malachite/display-layout.py /tmp/xm /tmp/display-linked /tmp/ack-layout/system_dlkm.lz4.test /tmp/display-reports
       - name: Check separate MT6878 runtime-PM ramdisks with MMInfra
         run: python3 tools/malachite/mm-first-stage.py /tmp/k /tmp/xm /tmp/display-linked /tmp/ack-layout/system_dlkm.lz4.test /tmp/display-reports
+      - name: Verify five additional first-stage candidates without loading them
+        run: python3 tools/malachite/early-candidates.py /tmp/k /tmp/xm /tmp/display-reports/early.json
       - name: Retain the display trial inventories, without modules or images
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
