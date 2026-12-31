@@ -117,7 +117,7 @@ def rehearse(xm, profile, base_report, display, system, root, paths, dependencie
                 dependencies={k:sorted(v) for k,v in dependencies.items()})
 
 
-def main(ack,xm,display,system_img,report):
+def main(ack,xm,display,system_img=None,report=None):
     with TemporaryDirectory() as tmp:
         work = Path(tmp)
         prepare(xm,work)
@@ -125,6 +125,11 @@ def main(ack,xm,display,system_img,report):
         build.mkdir()
         subprocess.run(["bash",here/"mm-first-stage.sh",ack,build],check=True)
         paths,deps = verify(ack,work)
+        if report is None:
+            display.mkdir()
+            for path in paths.values():
+                shutil.copyfile(path,display/path.name)
+            return
         system = layout["extract"](system_img,work/"system")
         for profile in ("standard","ISE"):
             data = rehearse(xm,profile,report,display,system,work/profile,paths,deps)
@@ -133,4 +138,9 @@ def main(ack,xm,display,system_img,report):
 
 
 if __name__=="__main__":
-    main(*map(Path,sys.argv[1:]))
+    if sys.argv[1:2] == ["--stage"]:
+        require(len(sys.argv)==5,"expected kernel, Xiaomi tree and destination")
+        main(*map(Path,sys.argv[2:]))
+    else:
+        require(len(sys.argv)==6,"expected five paths")
+        main(*map(Path,sys.argv[1:]))

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Rehearse the four additional display modules on the Xiaomi baseline only."""
+"""Rebuild independent display and MMInfra layout trials."""
 import json
 from pathlib import Path
 import runpy
@@ -52,7 +52,7 @@ def inventory(folder):
     return index
 
 
-def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None):
+def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, control=None):
     base = xm/("test-"+profile)
     plan = joint_plan or base/"partition-plan"
     meta = json.loads((plan/"manifest.json").read_text())
@@ -70,7 +70,13 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None):
         require(first[1] == system[1] and all(first[0][k] == system[0][k]
                 for k in ("name","vermagic","depends")), "memory ABI "+n)
         shutil.copyfile(ack/n, raw/n)
-    for path in linked.glob("*.ko"):
+    additions = list(linked.glob("*.ko"))
+    pair = ["mtk_mminfra_util", "mtk_mminfra_debug"]
+    if control is not None:
+        mm = inventory(linked/"mm")
+        require(set(mm)==set(pair), "incomplete MMInfra input")
+        additions.extend(mm.values())
+    for path in additions:
         require(not (raw/path.name).exists(), path)
         target = raw/path.name
         shutil.copyfile(path,target)
@@ -83,9 +89,16 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None):
     orders = {}
     for label in roles:
         before = meta["load"][label]
-        order, missing = stage["plan"](before+["mtk_dpc_v2"],graph)
+        targets = ["mtk_dpc_v2"] + (pair[-1:] if control is not None else [])
+        order, missing = stage["plan"](before+targets,graph)
         stage["validate"](order,graph)
         require(not missing and order[:len(before)] == before, "changed baseline prefix")
+        if control is not None:
+            require(order == control["load"][label]+pair, ("MMInfra order",label))
+            for n in pair:
+                deps = inspect(early[n],release)[0].get("depends","")
+                needed = {k.replace("-","_") for k in deps.split(",") if k}
+                require(needed <= graph[n] <= set(order[:order.index(n)]), (label,n))
         orders[label] = order
         name = "modules.load" if label == roles[0] else "modules.load.recovery"
         (folder/name).write_text("".join(early[n].name+"\n" for n in order))
@@ -148,6 +161,14 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None):
         vb.write_bytes(fixture)
         require(vb.read_bytes() == fixture, "vendor_boot readback")
         record.update(vendor_boot=digest(vb), vendor_boot_bytes=len(fixture))
+    if control is not None:
+        for role in ("system","vendor"):
+            require(orders[role] == control["load"][role] and not set(pair).intersection(orders[role]),role)
+        require(len(normal)==control["normal_unique"]+2 and
+                record["fragment"] != control["fragment"] and
+                record["vendor_boot"] != control["vendor_boot"], "MMInfra delta")
+        record["control"] = "DISPLAY-JOINT"
+        record["added"] = pair
     report.mkdir(parents=True,exist_ok=True)
     (report/(profile+".json")).write_text(json.dumps(record,indent=2)+"\n")
     print("DISPLAY_LAYOUT",profile,len(normal),len(orders["recovery"]),img.stat().st_size)
@@ -188,6 +209,12 @@ def joint(work, plan, fixtures, linked, profile):
         record = json.loads(path.read_text())
         record.update(boot=digest(boot),system_dlkm=digest(system))
         path.write_text(json.dumps(record,indent=2)+"\n")
+        mm_report = report.parent/"MM-JOINT"
+        stage_profile(work.parent,profile,ack,linked,root/("mm-"+profile),mm_report,plan,record)
+        mm_path = mm_report/path.name
+        result = json.loads(mm_path.read_text())
+        result.update(boot=digest(boot),system_dlkm=digest(system))
+        mm_path.write_text(json.dumps(result,indent=2)+"\n")
 
 
 def main(xm, linked, system, report):
