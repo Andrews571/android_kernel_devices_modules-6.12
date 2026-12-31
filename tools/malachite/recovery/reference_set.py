@@ -37,6 +37,41 @@ def padded_match(data, saved):
     return hashlib.sha256(data.ljust(saved["bytes"], b"\0")).hexdigest() == saved["sha256"]
 
 
+def metadata(avb, path):
+    image = avb["ImageHandler"](str(path), read_only=True)
+    footer, header, descriptors, _ = avb["Avb"]()._parse_image(image)
+    image.seek(footer.vbmeta_offset if footer else 0)
+    start = header.SIZE + header.authentication_data_block_size
+    blob = image.read(start + header.auxiliary_data_block_size)
+    key_start = start + header.public_key_offset
+    key = blob[key_start:key_start + header.public_key_size]
+    # An embedded key can establish consistency, never the device trust anchor.
+    valid = bool(header.algorithm_type and key and avb["verify_vbmeta_signature"](header, blob))
+    return dict(signature_valid=valid, flags=header.flags), key, descriptors
+
+
+def inspect_chain(avb, rom):
+    root, _, descriptors = metadata(avb, rom/"vbmeta.img")
+    chain = {"vbmeta": root}
+    for name in ("boot", "vbmeta_system", "vbmeta_vendor"):
+        links = [d for d in descriptors if isinstance(d, avb["AvbChainPartitionDescriptor"])
+                 and d.partition_name == name]
+        require(len(links) == 1, "chain entry "+name)
+        row, key, _ = metadata(avb, rom/(name+".img"))
+        row.update(parent_key_matches=bool(key and key == links[0].public_key),
+                   rollback_location=links[0].rollback_index_location)
+        chain[name] = row
+    return chain, descriptors
+
+
+def consistent(result):
+    return (all(row["signature_valid"] and row["flags"] == 0
+                and row.get("parent_key_matches", True) for row in result["metadata"].values())
+            and all((row["same_backup"] or row.get("same_after_zero_padding", False))
+                    and row.get("root_matches", True) and row.get("payload_hash_consistent", True)
+                    for row in result["partitions"].values()))
+
+
 def audit(rom, backup, tool):
     require(hashlib.sha256(tool.read_bytes()).hexdigest() == AVBTOOL, "unreviewed avbtool")
     avb = runpy.run_path(str(tool))
@@ -44,7 +79,7 @@ def audit(rom, backup, tool):
     require(summary["copias_verificadas"] is True and summary["slot"] in ("_a", "_b"), "backup")
     vb = rom/"vbmeta.img"
     parent = vb.read_bytes()
-    descriptors = avb["Avb"]()._parse_image(avb["ImageHandler"](str(vb), read_only=True))[2]
+    chain, descriptors = inspect_chain(avb, rom)
     rows = {}
     for name in ("boot", "init_boot", "dtbo", "vendor_boot", "vbmeta",
                  "system_dlkm", "vendor_dlkm", "odm_dlkm"):
@@ -70,14 +105,11 @@ def audit(rom, backup, tool):
             except (ValueError, struct.error) as exc:
                 row.update(payload_hash_consistent=False, error=str(exc))
         rows[name] = row
-    return dict(flashable=False, partitions=rows)
+    return dict(flashable=False, partitions=rows, metadata=chain)
 
 
 if __name__ == "__main__":
     result = audit(*map(Path, sys.argv[1:]))
     print(json.dumps(result, indent=2))
-    if any(not (row["same_backup"] or row.get("same_after_zero_padding", False))
-           or not row.get("root_matches", True)
-           or not row.get("payload_hash_consistent", True)
-           for row in result["partitions"].values()):
+    if not consistent(result):
         sys.exit(1)

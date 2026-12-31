@@ -15,7 +15,7 @@ from reference_set import AVBTOOL
 LIMITS = dict(boot=67108864, vendor_boot=67108864, system_dlkm=7241728, vendor_dlkm=18087936)
 
 
-def lab(rom, ack, xm, tool):
+def lab(rom, ack, xm, tool, reports=None, odm=None):
     tool = tool.resolve(strict=True)
     require(hashlib.sha256(tool.read_bytes()).hexdigest() == AVBTOOL, "unreviewed avbtool")
     with TemporaryDirectory() as tmp:
@@ -53,9 +53,27 @@ def lab(rom, ack, xm, tool):
         shutil.copyfile(ack/"system_dlkm.lz4.test", root/"system_dlkm.img")
         sign("boot")
         sign("system_dlkm")
+        included = ["init_boot", "dtbo", "vendor_boot", "system_dlkm", "vendor_dlkm"]
+        tests = list(LIMITS) + ["init_boot", "dtbo"]
+        odm_bytes = None
+        if odm is not None:
+            # Measure a standalone ODM image without claiming any physical capacity.
+            require(reports is not None and odm.is_file(), "DPC1 ODM input")
+            data = odm.read_bytes()
+            require(data[1024:1028] == b"\xe2\xe1\xf5\xe0" and data[1036] == 12 and
+                    int.from_bytes(data[1060:1064], "little")*4096 == len(data),
+                    "expected a complete mapped ODM EROFS")
+            image = root/"odm_dlkm.img"
+            image.write_bytes(data)
+            avb("add_hashtree_footer", "--image", image, "--partition_name", "odm_dlkm",
+                "--hash_algorithm", "sha256", *signer)
+            avb("verify_image", "--image", image, "--key", "temp.pem")
+            odm_bytes = image.stat().st_size
+            included.append("odm_dlkm")
+            tests.append("odm_dlkm")
         results = {}
         verify = ["verify_image", "--image", "vbmeta.img", "--key", "temp.pem",
-                  "--follow_chain_partitions"]
+                  "--follow_chain_partitions", "--expected_chain_partition", "boot:3:temp.pub"]
         previous = root/"previous.test"
         vendor = root/"vendor_boot.img"
 
@@ -66,7 +84,7 @@ def lab(rom, ack, xm, tool):
             sign("vendor_dlkm")
             args = ["make_vbmeta_image", "--output", "vbmeta.img",
                     "--chain_partition", "boot:3:temp.pub", *signer]
-            for name in ("init_boot", "dtbo", "vendor_boot", "system_dlkm", "vendor_dlkm"):
+            for name in included:
                 args.extend(["--include_descriptors_from_image", name+".img"])
             avb(*args)
             avb(*verify)
@@ -79,7 +97,7 @@ def lab(rom, ack, xm, tool):
                 avb(*verify)
             else:
                 shutil.copyfile(vendor, previous)
-            for name in LIMITS:
+            for name in tests:
                 with (root/(name+".img")).open("r+b") as stream:
                     stream.seek(4096)
                     byte = stream.read(1)
@@ -90,10 +108,12 @@ def lab(rom, ack, xm, tool):
                     stream.seek(4096)
                     stream.write(byte)
             avb(*verify)
-            results[profile] = dict(headroom=dict(margins), mutations_rejected=len(LIMITS),
+            results[profile] = dict(headroom=dict(margins), mutations_rejected=len(tests),
                                     vbmeta_bytes=(root/"vbmeta.img").stat().st_size)
 
-        report = simulate(rom, ack, xm, evaluate)
+        report = simulate(rom, ack, xm, evaluate, reports)
+        report.update(odm_signed_bytes=odm_bytes, odm_capacity_confirmed=False,
+                      tested_partitions=tests)
         report.update(partial_chain=results, mixed_profile_rejected=True,
                       avbtool_sha256=hashlib.sha256(tool.read_bytes()).hexdigest())
         return report
