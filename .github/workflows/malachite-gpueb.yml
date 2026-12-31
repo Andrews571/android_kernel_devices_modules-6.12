@@ -282,3 +282,23 @@ jobs:
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/evidence/*.json
       - name: Check disposable V8 and MiCode 6.12 vendor images (no binary upload)
         run: bash tools/malachite/check-micode-fpsgo.sh /tmp/k
+      - name: Link isolated game scheduler modules and verify provider CRCs (no upload)
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          git init -q "$d"
+          git -C "$d" remote add origin https://github.com/yamaizano/MewType-kernel_device_modules-EX6.12.git
+          git -C "$d" fetch -q --depth=1 --filter=blob:none origin 1790233566c0179245afbf10a513e777691e3147
+          git -C "$d" checkout -q FETCH_HEAD -- drivers/misc/xiaomi/{mi_schedule,metis,xr_qi,migt}
+          x="$d/drivers/misc/xiaomi"
+          python3 tools/malachite/sched-probe.py "$x/mi_schedule/mi_schedule.c" /tmp/k
+          echo 'ccflags-y += -I$(srctree)/kernel' >> "$x/mi_schedule/Makefile"
+          make -C /tmp/k ARCH=arm64 LLVM=1 M="$x/mi_schedule" CONFIG_XIAOMI_MI_SCHEDULE=m -j3 modules
+          modinfo "$x/mi_schedule/mi_schedule.ko" | grep -E '^(name|depends|vermagic):'
+          awk '{print "SCHED_EXPORT", $2}' "$x/mi_schedule/Module.symvers"
+          make -C /tmp/k ARCH=arm64 LLVM=1 M="$x/metis" CONFIG_XIAOMI_METIS=m KBUILD_EXTRA_SYMBOLS="$x/mi_schedule/Module.symvers" -j3 -k modules
+          modinfo "$x/metis/metis.ko" | grep -E '^(name|depends|vermagic):'
+          awk '{print "METIS_EXPORT", $2}' "$x/metis/Module.symvers"
+          test "$(modinfo -F depends "$x/metis/metis.ko")" = mi_schedule
+          bash tools/malachite/game-objects.sh /tmp/k "$x" --strict

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Test real scheduler objects and compare imports. No installation or artifact upload.
 set -euo pipefail
+python3 tools/malachite/test-game.py
 kernel=$(realpath "$1")
 x=$(realpath "$2")
 out=$(mktemp -d)
@@ -75,7 +76,7 @@ make -C "$kernel" ARCH=arm64 LLVM=1 M="$out" -j3 -k scheduler.o cpufreq_sugov_ex
 make -C "$kernel" ARCH=arm64 LLVM=1 M="$x/migt" CONFIG_XIAOMI_MIGT=m -j3 -k migt.o
 llvm-nm -u -j "$x/migt/migt.o" | sort -u > "$out/need"
 awk '{print $2}' "$kernel/Module.symvers" "$x"/{mi_schedule,metis}/Module.symvers > "$out/have"
-llvm-nm -j --defined-only "$out"/{scheduler,cpufreq_sugov_ext,mtk_core_ctl}.o | sed -n 's/^__ksymtab_//p' >> "$out/have"
+llvm-nm -j --defined-only "$out"/{scheduler,cpufreq_sugov_ext,mtk_core_ctl}.o | sed -n 's/^__export_symbol_//p' >> "$out/have"
 sort -uo "$out/have" "$out/have"
 comm -23 "$out/need" "$out/have" | grep -vx '__this_module' > "$out/missing" || :
 cat "$out/missing"
@@ -84,3 +85,17 @@ for sym in mal_bind_game mal_unbind_game mal_bind_freq mal_unbind_freq core_ctl_
     grep -Fx "$sym" "$out/need"
 done
 echo "MIGT matched object imports $(wc -l < "$out/need") including Kbuild module metadata"
+
+if [[ ${3:-} == --strict ]]; then
+    providers=("$MALACHITE_EXPORTS"/{gpu,early,cmdq,ged,supply,dvfsrc,power,panel,drm,xm-tcpc,thermal,modem,cpufreq,peripherals,blocktag,xm-auth,spi,vcp-status}.symvers)
+    # Use the actual vendor exports except the three modules rebuilt below.
+    awk '$3 !~ /\/(scheduler|cpufreq_sugov_ext|mtk_core_ctl)$/' "$MALACHITE_EXPORTS/vendor.symvers" > "$x/vendor-rest.symvers"
+    providers+=("$x/vendor-rest.symvers")
+    make -C "$kernel" ARCH=arm64 LLVM=1 M="$out" -j3 KBUILD_EXTRA_SYMBOLS="${providers[*]}" modules
+    make -C "$kernel" ARCH=arm64 LLVM=1 M="$x/migt" CONFIG_XIAOMI_MIGT=m -j3 \
+        KBUILD_EXTRA_SYMBOLS="$out/Module.symvers $x/mi_schedule/Module.symvers $x/metis/Module.symvers" modules
+    modinfo "$x/migt/migt.ko" | grep -E '^(name|depends|vermagic):'
+    mkdir "$out/graph"
+    MALACHITE_EXPORTS="$out/graph" python3 tools/malachite/drm/audit.py collect "$out" "$x/mi_schedule" "$x/metis" "$x/migt"
+    python3 tools/malachite/verify-game.py "$kernel" "$out/graph"
+fi
