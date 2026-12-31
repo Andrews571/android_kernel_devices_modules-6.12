@@ -5,10 +5,13 @@ set -euo pipefail
 kernel=$(realpath "$1")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+project=$PWD
+mkdir "$tmp/provider" "$tmp/check"
+bash tools/malachite/build-v8.sh "$kernel" "$tmp/provider"
 rev=9fe8054b021c59e1abfc9c8ca52a9e6c19156749
 grep -qx CONFIG_CFI_CLANG=y "$kernel/.config"
 grep -qx '# CONFIG_CFI_ICALL_NORMALIZE_INTEGERS is not set' "$kernel/.config"
-for cfg in MTK_FPSGO_V3 MTK_POWER_RL_V2; do
+for cfg in MTK_FPSGO_V8 MTK_POWER_RL_V2; do
     grep -qx "CONFIG_$cfg=m" arch/arm64/configs/mgk_64_k612_defconfig
 done
 git init -q "$tmp"
@@ -43,9 +46,9 @@ $(obj)/power_rl_k612_no_ini.o: $(src)/power_rl_k612_no_ini.o_shipped FORCE
 	$(call if_changed,copy)
 obj-m := fpsgo.o
 fpsgo-y := fpsgo_main.o xgf_v8_ko_k612_no_ini.o power_rl_k612_no_ini.o
-ccflags-y += -DCONFIG_MTK_FPSGO_V3_MODULE=1 -DCONFIG_MTK_POWER_RL_V2_MODULE=1
+ccflags-y += -DCONFIG_MTK_FPSGO_V8_MODULE=1 -DCONFIG_MTK_POWER_RL_V2_MODULE=1
 EOF
-awk '$3 ~ /\/mtk_fpsgo$/ { print }' "$MALACHITE_EXPORTS/isp.symvers" > "$tmp/fps.symvers"
+awk '$3 ~ /\/mtk_fpsgo$/ { print }' "$tmp/provider/Module.symvers" > "$tmp/fps.symvers"
 test -s "$tmp/fps.symvers"
 make -C "$kernel" ARCH=arm64 LLVM=1 M="$out" KBUILD_EXTRA_SYMBOLS="$tmp/fps.symvers" modules
 modinfo fpsgo.ko | grep -E '^(name|depends|license|vermagic):'
@@ -67,3 +70,7 @@ assert imports.items() <= (ack|mtk).items()
 print('MiCode FPSGO verified imports',len(imports),'MTK',len(imports.keys() & mtk.keys()))
 PY
 stat -c 'FPSGO bytes %s' fpsgo.ko
+
+cd "$project"
+MALACHITE_EXPORTS="$tmp/check" python3 tools/malachite/drm/audit.py collect "$tmp/provider" "$out"
+python3 tools/malachite/layout-v8.py "$kernel" "$tmp/check"

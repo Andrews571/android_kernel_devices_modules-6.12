@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Rebuild both disposable vendor layouts with the matching V8 pair and FRS."""
+import json, os, runpy, shutil, subprocess, sys
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+src = Path(os.environ["MALACHITE_EXPORTS"]) / "xiaomi"
+root = Path(sys.argv[2])
+ack = (Path(sys.argv[1]) / "Module.symvers").read_text()
+stage = runpy.run_path(str(here / "stage-ramdisk.py"))
+plan = runpy.run_path(str(here / "partition-plan.py"))
+audit = runpy.run_path(str(here / "drm/audit.py"))
+new = stage["inventory"](root)
+assert set(new) == {"mtk_fpsgo", "fpsgo", "frs"}
+for n, path in stage["inventory"](src).items():
+    if n in new:
+        continue
+    for item in (path, path.with_suffix(".ko.sha256"), src/"evidence"/(n+".json")):
+        shutil.copyfile(item, root/item.parent.name/item.name)
+shutil.copytree(src/"standard", root/"standard")
+for profile in ("standard", "ISE"):
+    mods = stage["evidence"](root)
+    if profile == "standard":
+        for n in ("ise_lpm", "mtk_ise_mailbox"):
+            del mods[n]
+        mods.update(stage["evidence"](root/"standard"))
+    graph = audit["verify"](mods, ack)
+    assert graph["fpsgo"] == {"mtk_fpsgo"} and "mtk_fpsgo" in graph["frs"]
+    old = src/("test-"+profile)
+    work = root/old.name
+    work.mkdir()
+    for name in ("vendor_ramdisk","system_dlkm"):
+        shutil.copytree(old/name,work/name)
+    for context in plan["labels"][:2]:
+        name = "modules.load."+context
+        shutil.copyfile(old/name,work/name)
+    prev = json.loads((old/"partition-plan/manifest.json").read_text())
+    requests = {name:list(prev["load"][name]) for name in plan["labels"]}
+    assert set(prev["unresolved"]["vendor"]) == {"migt","fpsgo"}
+    vendor = requests["vendor"]
+    vendor.insert(vendor.index("mtk_fpsgo")+1, "fpsgo")
+    vendor.append("migt")
+    plan["build"](root,profile,requests,xiaomi=True)
+    out = work/"partition-plan"
+    now = json.loads((out/"manifest.json").read_text())
+    assert not now["flashable"] and now["unresolved"]["vendor"] == ["migt"]
+    for name in ("vendor_ramdisk","recovery","system"):
+        assert prev["load"][name] == now["load"][name]
+    order = now["load"]["vendor"]
+    assert set(order) == set(prev["load"]["vendor"]) | {"fpsgo"}
+    assert order.index("mtk_fpsgo") < min(order.index("frs"),order.index("fpsgo"))
+    folder = out/"vendor_dlkm"
+    def hashes(base):
+        return {str(p.relative_to(base)):stage["digest"](p) for p in base.rglob("*") if p.is_file()}
+    for cluster in (4096,16384):
+        image = out/("v8-"+str(cluster)+".test")
+        unpacked = out/("check-"+str(cluster))
+        subprocess.run(["mkfs.erofs","-T","0","-zlz4hc,12","-C",str(cluster), image,folder],check=True)
+        subprocess.run(["fsck.erofs","--extract="+str(unpacked),image],check=True)
+        assert hashes(unpacked) == hashes(folder)
+        margin = 18087936-368640-image.stat().st_size
+        assert margin >= 0
+        print("V8_LAYOUT",profile,len(graph),len(order),cluster,image.stat().st_size,margin,
+              *(order.index(n)+1 for n in ("mtk_fpsgo","fpsgo","frs")))
+    print("V8_ORDER",profile," ".join(order))

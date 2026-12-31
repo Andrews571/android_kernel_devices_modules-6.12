@@ -4,6 +4,8 @@ on:
     branches: [malachite/6.12-integration]
     paths:
       - .github/workflows/malachite-gpueb.yml
+      - tools/malachite/build-v8.sh
+      - tools/malachite/layout-v8.py
       - tools/malachite/check-micode-fpsgo.sh
       - tools/malachite/link-gpueb.sh
       - tools/malachite/link-early.sh
@@ -278,5 +280,5 @@ jobs:
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/manifest.json
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/vendor_dlkm.lz4.img
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/evidence/*.json
-      - name: Isolated MiCode 6.12 FPSGO link test (no binary upload)
+      - name: Check disposable V8 and MiCode 6.12 vendor images (no binary upload)
         run: bash tools/malachite/check-micode-fpsgo.sh /tmp/k
