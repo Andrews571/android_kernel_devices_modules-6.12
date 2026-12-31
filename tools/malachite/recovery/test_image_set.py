@@ -85,3 +85,21 @@ class Layout(unittest.TestCase):
         meta["load"]["recovery"] = ["b"]
         with self.assertRaises(ValueError):
             replay(files, meta)
+
+    def test_padded_metadata(self):
+        from reference_set import padded_match
+        saved = dict(bytes=8192, sha256=hashlib.sha256(b"AVB0"+bytes(8188)).hexdigest())
+        self.assertTrue(padded_match(b"AVB0", saved))
+        self.assertFalse(padded_match(b"AVB0x", saved))
+        with self.assertRaises(ValueError):
+            padded_match(bytes(8193), saved)
+
+    def test_partition_walk(self):
+        from pathlib import Path
+        import runpy
+        walk = runpy.run_path(str(Path(__file__).resolve().parents[1]/"consolidate.py"))["walk"]
+        graph = {"a":set(), "b":{"a"}, "c":{"b"}}
+        self.assertEqual(walk(["c"], graph, {"a", "b"}), set(graph))
+        for order in (["a","c"], ["a","b","a"], ["c","b","a"]):
+            with self.assertRaises(ValueError):
+                walk(order, graph)

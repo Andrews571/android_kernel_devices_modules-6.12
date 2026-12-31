@@ -97,7 +97,7 @@ def repack(original, platform):
     struct.pack_into("<I", tail, 0, len(platform))
     struct.pack_into("<I", tail, 112, len(platform))
     rebuilt = bytes(head) + platform + rescue + bytes(aligned(size)-size) + dt + bytes(tail)
-    require(len(rebuilt) <= (64 << 20) - 65536, "vendor_boot test budget")
+    require(len(rebuilt) <= (64 << 20) - 69632, "vendor_boot test budget")
     require(split_vendor(rebuilt)[1:4] == (platform, rescue, dt), "fragment readback")
     return rebuilt
 

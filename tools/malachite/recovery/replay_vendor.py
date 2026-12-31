@@ -72,11 +72,11 @@ def replace(base, source):
     return bytes(output)
 
 
-def simulate(rom, ack, xm):
+def simulate(rom, ack, xm, inspect_fixture=None):
     parent = (rom/"vbmeta.img").read_bytes()
-    for name in ("dtbo", "init_boot", "vendor_boot"):
-        data = payload((rom/(name+".img")).read_bytes(), name, parent)
-    original = data
+    for name in ("dtbo", "init_boot"):
+        payload((rom/(name+".img")).read_bytes(), name, parent)
+    original = payload((rom/"vendor_boot.img").read_bytes(), "vendor_boot", parent)
     _, platform, recovery, _, _ = split_vendor(original)
     base = newc(lz4(platform))
     rescue = newc(lz4(recovery))
@@ -85,7 +85,7 @@ def simulate(rom, ack, xm):
     reference = modules(base)
     boot = (ack/"boot-v4.unsigned.test").read_bytes()
     check_boot(boot, "boot")
-    require(len(boot) <= (64 << 20)-65536, "boot budget")
+    require(len(boot) <= (64 << 20)-69632, "boot budget")
     report = dict(flashable=False, boot_bytes=len(boot), profiles={},
                   recovery_sha256=sha256(recovery).hexdigest())
     try:
@@ -112,6 +112,8 @@ def simulate(rom, ack, xm):
             row[context] = dict(unique=len(set(requested)), duplicates=len(requested)-len(set(requested)),
                                 loaded=len(order), missing=sorted(set(requested)-set(order)))
         report["profiles"][profile] = row
+        if inspect_fixture:
+            inspect_fixture(profile, work, fixture)
     require(len({v["sha256"] for v in report["profiles"].values()}) == 2, "profile reuse")
     return report
 
