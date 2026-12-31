@@ -34,7 +34,8 @@ for file in "${objects[@]}"; do
     llvm-nm -u -j "$file" | LC_ALL=C sort -u > "$file.imports"
     # Before modpost, ACK 6.12 records exports in .export_symbol.
     llvm-nm --defined-only -j "$file" | sed -n 's/^__export_symbol_//p' > "$file.exports"
-    test -s "$file.exports"
+    # DPC v2 consumes the callbacks. Only their providers must export them.
+    if [[ $file != mtk_dpc_v2.o ]]; then test -s "$file.exports"; fi
 done
 for pair in mdp_drv_mt6878:mdp_dpc_register mtk_vdisp_v2:mtk_vdisp_dpc_register; do
     grep -Fx "${pair#*:}" mtk_dpc_v2.o.imports
