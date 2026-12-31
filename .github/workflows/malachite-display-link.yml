@@ -7,6 +7,8 @@ on:
       - tools/malachite/link-display-test.sh
       - tools/malachite/check-dpc.sh
       - tools/malachite/dpc-v1.sh
+      - tools/malachite/dpc-mt6878.patch
+      - tools/malachite/test-dpc1.py
       - tools/malachite/dpc-abi.py
       - tools/malachite/ffa-partitions.py
       - drivers/gpu/drm/mediatek/dpc/dpc_v1/**

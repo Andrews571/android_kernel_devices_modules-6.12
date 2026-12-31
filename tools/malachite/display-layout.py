@@ -52,7 +52,7 @@ def inventory(folder):
     return index
 
 
-def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, control=None, extended=False, storage=False):
+def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, control=None, extended=False, storage=False, legacy_dpc=False):
     base = xm/("test-"+profile)
     plan = joint_plan or base/"partition-plan"
     meta = json.loads((plan/"manifest.json").read_text())
@@ -95,6 +95,15 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, contr
             require(info["name"] == n and not info.get("depends") and
                     sorted(versions) == abi["modules"][n], n)
         additions.extend(ports.values())
+    removed = {"mtk_vdisp_v2", "mtk_dpc_v2"}
+    if legacy_dpc:
+        require(storage and removed <= {key(path.name) for path in additions}, "DPC control")
+        additions = [path for path in additions if key(path.name) not in removed]
+        v1 = linked/"dpc-v1"
+        trial = json.loads((v1/"verified.json").read_text())
+        require(trial["flashable"] is False and trial["release"] == release and
+                set(inventory(v1)) == {"mtk_dpc"}, "DPC v1 inventory")
+        additions.append(v1/"mtk_dpc.ko")
     for path in additions:
         require(not (raw/path.name).exists(), path)
         target = raw/path.name
@@ -110,6 +119,11 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, contr
         before = meta["load"][label]
         if storage:
             prior = control["load"][label]
+            if legacy_dpc:
+                prior = ["mtk_dpc" if n == "mtk_dpc_v2" else n
+                         for n in prior if n != "mtk_vdisp_v2"]
+                require(removed.isdisjoint(graph) and
+                        set(trial["dependencies"]) <= graph["mtk_dpc"], "DPC v1 providers")
             requests = prior + candidates
             require(prior.index("phy_mtk_ufs") < prior.index("ufs_mediatek_mod"),
                     "UFS provider sequence")
@@ -204,7 +218,7 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, contr
         delta = candidates if extended else pair
         for role in ("system","vendor"):
             require(orders[role] == control["load"][role] and not set(delta).intersection(orders[role]),role)
-        require(len(normal)==control["normal_unique"]+len(delta) and
+        require(len(normal)==control["normal_unique"]+len(delta)-int(legacy_dpc) and
                 record["fragment"] != control["fragment"] and
                 record["vendor_boot"] != control["vendor_boot"], "first-stage delta")
         record["control"] = "MM-JOINT" if extended else "DISPLAY-JOINT"
@@ -215,9 +229,40 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, contr
             record["filenames"].update({n:early[n].name for n in orders["recovery"]})
     if storage:
         record.update(control="EARLY-JOINT", storage_imports=abi["modules"])
-        require(all(record["filenames"][n] == f for n,f in control["filenames"].items()),
+        require(all(record["filenames"][n] == f for n,f in control["filenames"].items()
+                    if not legacy_dpc or n not in removed),
                 "changed module filenames")
         require(record["vendor_bytes"] == control["vendor_bytes"], "vendor size changed")
+        # Recheck the actual FF-A provider and all five consumers after EROFS readback.
+        exports = runpy.run_path(str(here/"display-exports.py"))["exports"]
+        evidence = json.loads((xm/"evidence/ffa_v11.json").read_text())["exports"]
+        require(list(exports(all_files["ffa_v11"], evidence)), "FF-A provider")
+        clients = {}
+        for n in ("mitee", "mcDrvModule_ffa", "isee_ffa", "gz_main_mod", "tmem_ffa"):
+            versions = inspect(all_files[n], release)[1]
+            used = versions.keys() & evidence.keys()
+            require("ffa_driver_register" in used and "ffa_v11" in resolved[n] and
+                    all(versions[k] == evidence[k] for k in used), ("FF-A", n))
+            clients[n] = sorted(used)
+        for role in roles:
+            seq = orders[role]
+            require("ffa_v10" not in seq and all(seq.index("ffa_v11") < seq.index(n)
+                    for n in ("mitee", "mcDrvModule_ffa", "isee_ffa")), role)
+        record["ffa_clients"] = clients
+        panels = runpy.run_path(str(here/"check_panels.py"))["PANELS"]
+        routes = ["panel_o16u_"+v+"_dsc_vdo" for v in panels]
+        optional = {"8250_mtk":"uarthub_drv", "leds_mtk_disp":"mediatek_drm_gateic"}
+        record["board_deps"] = {}
+        for n, old in optional.items():
+            require(old not in graph[n] and old not in resolved[n], (n, old))
+            record["board_deps"][n] = sorted(graph[n])
+        for role in roles:
+            seq = orders[role]
+            require([n for n in seq if n.startswith("panel_o16u_")] == routes and
+                    set(optional) <= set(seq) and seq.index("rt4831a_drv") < seq.index("leds_mtk_disp"),
+                    ("board routes", role))
+        if legacy_dpc:
+            record.update(dpc=trial, removed=sorted(removed), added=candidates+["mtk_dpc"])
     report.mkdir(parents=True,exist_ok=True)
     (report/(profile+".json")).write_text(json.dumps(record,indent=2)+"\n")
     print("DISPLAY_LAYOUT",profile,len(normal),len(orders["recovery"]),img.stat().st_size)
@@ -280,6 +325,15 @@ def joint(work, plan, fixtures, linked, profile):
         require(all(combined[k] == final[k] for k in ("boot", "system_dlkm")), "ACK changed")
         output.write_text(json.dumps(combined, indent=2)+"\n")
         print("STORAGE_JOINT", profile, combined["normal_unique"], combined["vendor_boot_bytes"])
+        alt = report.parent/"DPC1-JOINT"
+        stage_profile(work.parent, profile, ack, linked, root/("dpc1-"+profile),
+                      alt, plan, final, extended=True, storage=True, legacy_dpc=True)
+        variant = json.loads((alt/path.name).read_text())
+        variant.update(boot=digest(boot), system_dlkm=digest(system))
+        require(all(variant[k] == combined[k] for k in
+                    ("boot","system_dlkm","storage_imports","ffa_clients")), "variant inputs")
+        (alt/path.name).write_text(json.dumps(variant,indent=2)+"\n")
+        print("DPC1_JOINT",profile,variant["normal_unique"],variant["vendor_boot_bytes"])
 
 
 def main(xm, linked, system, report):

@@ -1,0 +1,124 @@
+--- a/mtk_dpc_driver.c
++++ b/mtk_dpc_driver.c
+@@ -495,7 +495,7 @@
+ static unsigned int mt6899_get_sys_status(enum dpc_sys_status_id, unsigned int *status);
+ static unsigned int mt6858_get_sys_status(enum dpc_sys_status_id, unsigned int *status);
+ 
+-static struct mtk_dpc mt6989_dpc_driver_data = {
++static struct mtk_dpc mt6989_dpc_driver_data __maybe_unused = {
+ 	.mmsys_id = MMSYS_MT6989,
+ 	.disp_cmd_dt_usage = mt6989_disp_cmd_dt_usage,
+ 	.mml_cmd_dt_usage = mt6989_mml_cmd_dt_usage,
+@@ -521,7 +521,7 @@
+ 	.mtcmos_mask = 0x3f,
+ };
+ 
+-static struct mtk_dpc mt6899_dpc_driver_data = {
++static struct mtk_dpc mt6899_dpc_driver_data __maybe_unused = {
+ 	.mmsys_id = MMSYS_MT6899,
+ 	.disp_cmd_dt_usage = mt6989_disp_cmd_dt_usage,
+ 	.mml_cmd_dt_usage = mt6989_mml_cmd_dt_usage,
+@@ -534,7 +534,7 @@
+ 	.mtcmos_mask = 0x1f,
+ };
+ 
+-static struct mtk_dpc mt6858_dpc_driver_data = {
++static struct mtk_dpc mt6858_dpc_driver_data __maybe_unused = {
+ 	.mmsys_id = MMSYS_MT6858,
+ 	.disp_cmd_dt_usage = mt6878_disp_cmd_dt_usage,
+ 	.mml_cmd_dt_usage = mt6878_mml_cmd_dt_usage,
+@@ -3848,13 +3848,12 @@
+ 		res = platform_get_resource_byname(priv->pdev, IORESOURCE_MEM, reg_names[i]);
+ 		if (res == NULL) {
+ 			DPCERR("miss reg in node, i:%d, %s", i, reg_names[i]);
+-			ret = -1;
+-			continue;
+-		}
+-		priv->sys_va[i] = ioremap(res->start, resource_size(res));
++			return -ENODEV;
++		}
++		priv->sys_va[i] = devm_ioremap(priv->dev, res->start, resource_size(res));
+ 		if (IS_ERR_OR_NULL(priv->sys_va[i])) {
+ 			DPCERR("failed to get %s, i:%d invalid res", reg_names[i], i);
+-			continue;
++			return -ENOMEM;
+ 		}
+ 
+ 		if (!priv->dpc_pa && i == DPC_BASE && res)
+@@ -3889,31 +3888,28 @@
+ 	int ret = 0;
+ 	int num_irqs;
+ 
++	num_irqs = platform_irq_count(priv->pdev);
++	if (num_irqs < 0)
++		return num_irqs;
++	if (num_irqs != 2)
++		return -EINVAL;
++
++	priv->disp_irq = platform_get_irq(priv->pdev, 0);
++	if (priv->disp_irq <= 0)
++		return priv->disp_irq ?: -EINVAL;
++	priv->mml_irq = platform_get_irq(priv->pdev, 1);
++	if (priv->mml_irq <= 0)
++		return priv->mml_irq ?: -EINVAL;
++
+ 	dpc_enable_merge_irq(false);
+-
+-	num_irqs = platform_irq_count(priv->pdev);
+-	if (num_irqs <= 0) {
+-		DPCERR("unable to count IRQs");
+-		return -EPROBE_DEFER;
+-	} else if (num_irqs == 1) {
+-		priv->disp_irq = platform_get_irq(priv->pdev, 0);
+-	} else if (num_irqs == 2) {
+-		priv->disp_irq = platform_get_irq(priv->pdev, 0);
+-		priv->mml_irq = platform_get_irq(priv->pdev, 1);
+-	}
+-
+-	if (priv->disp_irq > 0) {
+-		ret = devm_request_irq(priv->dev, priv->disp_irq, mtk_dpc_disp_irq_handler,
+-				IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(priv->dev), priv);
+-		if (ret)
+-			DPCERR("disp devm_request_irq %d fail: %d", priv->disp_irq, ret);
+-	}
+-	if (priv->mml_irq > 0) {
+-		ret = devm_request_irq(priv->dev, priv->mml_irq, mtk_dpc_mml_irq_handler,
+-				IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(priv->dev), priv);
+-		if (ret)
+-			DPCERR("mml devm_request_irq %d fail: %d", priv->mml_irq, ret);
+-	}
++	ret = devm_request_irq(priv->dev, priv->disp_irq, mtk_dpc_disp_irq_handler,
++			       IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(priv->dev), priv);
++	if (ret)
++		return ret;
++	ret = devm_request_irq(priv->dev, priv->mml_irq, mtk_dpc_mml_irq_handler,
++			       IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(priv->dev), priv);
++	if (ret)
++		return ret;
+ 	DPCFUNC("disp irq %d, mml irq %d, ret %d", priv->disp_irq, priv->mml_irq, ret);
+ 
+ 	return ret;
+@@ -4585,11 +4581,8 @@
+ }
+ 
+ static const struct of_device_id mtk_dpc_driver_v1_dt_match[] = {
+-	{.compatible = "mediatek,mt6989-disp-dpc-v1", .data = &mt6989_dpc_driver_data},
+-	{.compatible = "mediatek,mt6878-disp-dpc-v1", .data = &mt6878_dpc_driver_data},
+-	{.compatible = "mediatek,mt6899-disp-dpc-v1", .data = &mt6899_dpc_driver_data},
+-	{.compatible = "mediatek,mt6858-disp-dpc-v1", .data = &mt6858_dpc_driver_data},
+-	{},
++	{.compatible = "mediatek,mt6878-disp-dpc", .data = &mt6878_dpc_driver_data},
++	{}
+ };
+ MODULE_DEVICE_TABLE(of, mtk_dpc_driver_v1_dt_match);
+ 
+@@ -4756,8 +4749,7 @@
+ 
+ static int __init mtk_dpc_init_v1(void)
+ {
+-	platform_driver_register(&mtk_dpc_driver_v1);
+-	return 0;
++	return platform_driver_register(&mtk_dpc_driver_v1);
+ }
+ 
+ static void __exit mtk_dpc_exit_v1(void)

@@ -21,6 +21,13 @@ on:
       - drivers/misc/mediatek/mminfra/**
       - tools/malachite/display-exports.py
       - tools/malachite/check-dpc.sh
+      - tools/malachite/dpc-v1.sh
+      - tools/malachite/dpc-mt6878.patch
+      - tools/malachite/test-dpc1.py
+      - tools/malachite/dpc-abi.py
+      - tools/malachite/check_panels.py
+      - tools/malachite/ffa-partitions.py
+      - drivers/gpu/drm/mediatek/dpc/dpc_v1/**
       - tools/malachite/link-display-test.sh
       - tools/malachite/mal-accounting.c
       - tools/malachite/sched-probe.py
@@ -199,7 +206,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Exercise FF-A version selection with simulated firmware responses
-        run: python3 tools/malachite/check-ffa.py
+        run: |
+          python3 tools/malachite/check-ffa.py
+          python3 tools/malachite/ffa-partitions.py
       - name: Fetch matching ACK build metadata
         env:
           GH_TOKEN: ${{ github.token }}
@@ -305,10 +314,12 @@ jobs:
         run: |
           set -euo pipefail
           export MALACHITE_DISPLAY_KO="$RUNNER_TEMP/display-modules"
+          export MALACHITE_DPC_V1="$RUNNER_TEMP/dpc-v1"
           bash tools/malachite/link-display-test.sh /tmp/k "$MALACHITE_EXPORTS/xiaomi"
           python3 tools/malachite/mm-first-stage.py --stage /tmp/k "$MALACHITE_EXPORTS/xiaomi" "$MALACHITE_DISPLAY_KO/mm"
           python3 tools/malachite/test-rt4831.py
           python3 tools/malachite/early-candidates.py --stage /tmp/k "$MALACHITE_EXPORTS/xiaomi" "$MALACHITE_DISPLAY_KO/early"
+          mv "$MALACHITE_DPC_V1" "$MALACHITE_DISPLAY_KO/dpc-v1"
           storage="$MALACHITE_DISPLAY_KO/storage"
           mkdir "$storage"
           bash tools/malachite/storage/check.sh /tmp/k "$storage/verified.json" --stage

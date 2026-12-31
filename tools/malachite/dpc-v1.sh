@@ -19,8 +19,10 @@ expected = "DPC_BASE VLP_BASE SPM_BASE hw_vote_status vdisp_dvsrc_debug_sta_7 dv
 old = '"mediatek,mt6878-disp-dpc-v1"'
 if names != expected or driver.count(old) != 1 or "mt6878_get_sys_status" not in driver:
     raise ValueError("unexpected DPC v1 binding")
-(dest/"mtk_dpc_driver.c").write_text(driver.replace(old, '"mediatek,mt6878-disp-dpc"'))
+(dest/"mtk_dpc_driver.c").write_text(driver)
 PY
+patch --batch --fuzz=0 -p1 -d "$work" < tools/malachite/dpc-mt6878.patch
+python3 tools/malachite/test-dpc1.py "$work/mtk_dpc_driver.c"
 cp "$src/mtk_dpc_mmp.c" "$work/"
 grep -E '^(LINUXINCLUDE|ccflags-y) ' "$v2/Kbuild" | sed 's@/dpc/dpc_v2@/dpc/dpc_v1@g' > "$work/Kbuild"
 cat >> "$work/Kbuild" <<'END'
