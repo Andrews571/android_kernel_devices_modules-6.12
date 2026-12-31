@@ -58,6 +58,8 @@ for file in "${objects[@]}"; do
     awk -v obj="$file" '{print "DISPLAY_HAVE", obj, $1}' "$file.exports"
 done
 if [[ $# == 4 ]]; then
+    project=$OLDPWD
     make -C "$kernel" ARCH=arm64 LLVM=1 M="$out" -j3 KBUILD_EXTRA_SYMBOLS="$3" modules
-    python3 "$OLDPWD/tools/malachite/display-exports.py" "$4" "$out" "$3" "$kernel/Module.symvers"
+    python3 "$project/tools/malachite/display-exports.py" "$4" "$out" "$3" "$kernel/Module.symvers"
+    python3 "$project/tools/malachite/display-layout.py" "$4" "$out" /tmp/ack-layout/system_dlkm.lz4.test /tmp/display-reports
 fi
