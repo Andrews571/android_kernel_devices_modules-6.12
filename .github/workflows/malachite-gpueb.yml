@@ -7,6 +7,10 @@ on:
       - tools/malachite/build-v8.sh
       - tools/malachite/layout-v8.py
       - tools/malachite/consolidate.py
+      - tools/malachite/display-layout.py
+      - tools/malachite/display-exports.py
+      - tools/malachite/check-dpc.sh
+      - tools/malachite/link-display-test.sh
       - tools/malachite/mal-accounting.c
       - tools/malachite/sched-probe.py
       - tools/malachite/adapt-game.py
@@ -286,6 +290,12 @@ jobs:
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/manifest.json
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/vendor_dlkm.lz4.img
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/evidence/*.json
+      - name: Link the additional display modules outside the baseline
+        run: |
+          set -euo pipefail
+          export MALACHITE_DISPLAY_KO="$RUNNER_TEMP/display-modules"
+          bash tools/malachite/link-display-test.sh /tmp/k "$MALACHITE_EXPORTS/xiaomi"
+          echo "MALACHITE_DISPLAY_KO=$MALACHITE_DISPLAY_KO" >> "$GITHUB_ENV"
       - name: Check disposable V8 and MiCode 6.12 vendor images (no binary upload)
         run: bash tools/malachite/check-micode-fpsgo.sh /tmp/k
       - name: Verify MIGT provider CRCs and disposable combined V8 vendor images (no upload)

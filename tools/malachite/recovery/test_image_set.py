@@ -103,3 +103,23 @@ class Layout(unittest.TestCase):
         for order in (["a","c"], ["a","b","a"], ["c","b","a"]):
             with self.assertRaises(ValueError):
                 walk(order, graph)
+
+    def test_single_dlkm_replacement(self):
+        from pathlib import Path
+        import runpy
+        swap = runpy.run_path(str(Path(__file__).resolve().parents[1]/"display-layout.py"))["with_fragment"]
+        raw = bytearray(5*4096)
+        struct.pack_into("<8s5I", raw, 0, b"VNDRBOOT", 4, 4096, 0, 0, 3)
+        struct.pack_into("<IIQ4I", raw, 2096, 2128, 2, 0, 108, 1, 108, 3)
+        raw[4096:4099] = b"old"
+        raw[8192:8194] = b"dt"
+        raw[16384:16387] = b"cfg"
+        struct.pack_into("<III32s", raw, 12288, 3, 0, 3, b"modules")
+        large = b"m"*8200
+        new = swap(raw, b"old", large)
+        self.assertEqual(swap(new, large, b"old"), raw)
+        with self.assertRaises(ValueError):
+            swap(raw, b"bad", large)
+        raw[12296] = 2
+        with self.assertRaises(ValueError):
+            swap(raw, b"old", large)

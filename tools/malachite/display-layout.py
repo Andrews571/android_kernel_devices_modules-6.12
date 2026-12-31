@@ -4,12 +4,14 @@ import json
 from pathlib import Path
 import runpy
 import shutil
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here/"recovery"))
+from image_set import aligned, check_boot
 from replay_vendor import key, lz4, modules, newc, replay, require
 
 stage = runpy.run_path(str(here/"stage-ramdisk.py"))
@@ -50,9 +52,9 @@ def inventory(folder):
     return index
 
 
-def stage_profile(xm, profile, ack, linked, dest, report):
+def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None):
     base = xm/("test-"+profile)
-    plan = base/"partition-plan"
+    plan = joint_plan or base/"partition-plan"
     meta = json.loads((plan/"manifest.json").read_text())
     orig = modules(newc(lz4((base/"modules.cpio.lz4").read_bytes())))
     replay(orig, meta)
@@ -95,7 +97,7 @@ def stage_profile(xm, profile, ack, linked, dest, report):
         require(restored[n] == (ack/n).read_bytes(), "system/fragment difference")
 
     tree = dest/"vendor"
-    vendor = extract(plan/"vendor_dlkm.lz4.img",tree)
+    vendor = extract(plan/("v8-4096.test" if joint_plan else "vendor_dlkm.lz4.img"),tree)
     paths = inventory(vendor)
     expected = {Path(k).name:v for k,v in meta["sha256"].items() if k.startswith("vendor_dlkm/")}
     require({p.name:digest(p) for p in paths.values()} == expected, "vendor baseline")
@@ -131,14 +133,61 @@ def stage_profile(xm, profile, ack, linked, dest, report):
         deps = inspect(p,release)[0].get("depends","")
         needed = {x.replace("-","_") for x in deps.split(",") if x}
         require(needed <= resolved[n], ("missing normal providers",n,needed-resolved[n]))
-    record = dict(profile=profile, flashable=False, baseline="Xiaomi without V8 or JOINT",
+    record = dict(profile=profile, flashable=False, baseline="JOINT" if joint_plan else "Xiaomi without V8 or JOINT",
                   load=orders, fragment=digest(dest/"modules.cpio.lz4"), vendor_dlkm=digest(img),
                   normal_unique=len(normal), vendor_bytes=img.stat().st_size,
                   fragment_bytes=(dest/"modules.cpio.lz4").stat().st_size,
                   pending_vendor=meta["unresolved"]["vendor"])
+    if joint_plan:
+        require(not record["pending_vendor"] and {"fpsgo","migt","mi_schedule","metis"} <= set(order),
+                "incomplete JOINT trial")
+        fixture = with_fragment((base/"vendor_boot.unsigned.test").read_bytes(),
+                                (base/"modules.cpio.lz4").read_bytes(),
+                                (dest/"modules.cpio.lz4").read_bytes())
+        vb = dest/"vendor_boot.test"
+        vb.write_bytes(fixture)
+        require(vb.read_bytes() == fixture, "vendor_boot readback")
+        record.update(vendor_boot=digest(vb), vendor_boot_bytes=len(fixture))
     report.mkdir(parents=True,exist_ok=True)
     (report/(profile+".json")).write_text(json.dumps(record,indent=2)+"\n")
     print("DISPLAY_LAYOUT",profile,len(normal),len(orders["recovery"]),img.stat().st_size)
+
+
+def with_fragment(image, previous, current):
+    """Change only the DLKM payload and size fields in the one-fragment CI fixture."""
+    magic, version, page, _, _, size = struct.unpack_from("<8s5I",image)
+    header, dt, _, total, count, stride, cfg = struct.unpack_from("<IIQ4I",image,2096)
+    require((magic,version,page,size,header,total,count,stride) ==
+            (b"VNDRBOOT",4,4096,len(previous),2128,108,1,108), "expected single CI DLKM")
+    start = page+aligned(size)
+    table = start+aligned(dt)
+    require(dt and previous and current and image[page:page+size] == previous and
+            len(image) == table+page+aligned(cfg), "source fixture")
+    require(struct.unpack_from("<III32s",image,table) ==
+            (size,0,3,b"modules".ljust(32,b"\0")), "DLKM table")
+    new = bytearray(image[:page]+current+bytes(-len(current)%page)+image[start:])
+    new_table = page+aligned(len(current))+aligned(dt)
+    struct.pack_into("<I",new,24,len(current))
+    struct.pack_into("<I",new,new_table,len(current))
+    require(len(new) <= 67039232 and new[page:page+len(current)] == current and
+            new[new_table+4:] == image[table+4:] and
+            new[page+aligned(len(current)):new_table] == image[start:table], "rebuilt v4 fixture")
+    return bytes(new)
+
+
+def joint(work, plan, fixtures, linked, profile):
+    boot = fixtures/"boot-v4.unsigned.test"
+    check_boot(boot.read_bytes(), "boot")
+    system = fixtures/"system_dlkm.lz4.test"
+    report = fixtures.parent/"combined-reports"/"DISPLAY-JOINT"
+    with TemporaryDirectory(dir=linked) as tmp:
+        root = Path(tmp)
+        ack = extract(system,root/"system")
+        stage_profile(work.parent,profile,ack,linked,root/profile,report,plan)
+        path = report/(profile+".json")
+        record = json.loads(path.read_text())
+        record.update(boot=digest(boot),system_dlkm=digest(system))
+        path.write_text(json.dumps(record,indent=2)+"\n")
 
 
 def main(xm, linked, system, report):

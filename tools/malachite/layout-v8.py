@@ -104,3 +104,7 @@ for profile in ("standard", "ISE"):
     if os.getenv("MALACHITE_ACK_FIXTURES"):
         combine = runpy.run_path(str(here/"consolidate.py"))["consolidate"]
         combine(Path(os.environ["MALACHITE_ACK_FIXTURES"]), old, out, now, mods, tag)
+        if game and os.getenv("MALACHITE_DISPLAY_KO"):
+            trial = runpy.run_path(str(here/"display-layout.py"))["joint"]
+            trial(old, out, Path(os.environ["MALACHITE_ACK_FIXTURES"]),
+                  Path(os.environ["MALACHITE_DISPLAY_KO"]), profile)
