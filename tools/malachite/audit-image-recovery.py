@@ -42,7 +42,7 @@ must("standard and ISE comparison", first, 'for label, graph in (("ISE", full), 
 
 boot = src["boot"]
 must("boot v4 check", boot, "ANDROID!\x00")
-must("4K page check", boot, "page_size")
+must("4K page check", boot, "--pagesize 4096")
 must("temporary output marker", boot, "XM_TEST_OUTPUT")
 if re.search(r"(^|[[:space:]])(fastboot|adb)[[:space:]]", boot, re.M):
     raise AssertionError("device command in offline boot test")
