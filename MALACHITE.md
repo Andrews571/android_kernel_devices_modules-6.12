@@ -6,6 +6,19 @@
 
 **48/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 46 under the same criteria. Reopen points if a regression invalidates a check.
 
+### EARLY-JOINT and read-only memory telemetry · 2026-12-31
+
+The [full partition run](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52980459106) at 887d1ef checked 275 versioned imports for aee_hangdet, aee_rs, rt4831a_drv, mtk_wp and isee_ffa. Both EARLY-JOINT profiles place rt4831a_drv before leds_mtk_disp. Removing the five additions restores MM-JOINT order. Both retain 61 system and 210 vendor entries and a 16,744,448-byte vendor EROFS.
+
+| Profile | Early boot | Recovery | Unique normal boot | Test vendor_boot bytes |
+|---|---:|---:|---:|---:|
+| standard | 206 | 209 | 475 | 10,182,656 |
+| ISE | 208 | 211 | 477 | 10,207,232 |
+
+The [storage trial](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53016696609) and [ARM64 checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53016696437) passed at 0e3e710. The trial checked 50 CPQ and 31 mi_memory imports and rebuilt the early ramdisks only. Boot/recovery counts rose to 208/211 for standard and 210/213 for ISE. OxygenOS name coverage rose from 190/209 boot and 196/215 recovery in EARLY-JOINT to 192/209 and 198/215 in the trial. The 17 remaining names include 14 without an active OF match in the inspected tree, disabled UART Hub and two legacy names (ffa_v10 and mtk_dpc). Verify panel selection and firmware behavior before accepting substitutions.
+
+CPQ remains opt-in for non-zoned queues. Its cost table needs device measurements. The partial mi_memory port exposes DDR data, a summary, five health fields, up to 35 UFS device fields and seven controller fields. Descriptor queries require an active device. Bootloader properties may be absent. Private diagnostics and raw serial reads are excluded. Keep the score unchanged pending runtime evidence. The boot/init_boot AVB discrepancy remains open.
+
 ### MMInfra partition integration and early candidates · 2026-12-31
 
 The [MM-JOINT build](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52973847583) at 9bc085f replays the control and extended variants from the same inputs. The latter adds mtk_mminfra_util before mtk_mminfra_debug. It checks exports from eight real providers, 85 versioned imports, both load orders, the compressed CPIO readback, the test vendor_boot v4 table and the EROFS round trip. The kernel, ACK system image and system/vendor load lists match the control.
