@@ -76,4 +76,13 @@ python3 tools/malachite/partition-plan.py "$dir/list" "$dir/recovery" "$dir/syst
 python3 tools/malachite/check-image-pair.py "$dir"
 if [[ -f "$MALACHITE_EXPORTS/xiaomi/evidence/snd_soc_mt6878_afe.json" ]]; then
     python3 tools/malachite/stage-xiaomi.py "${1:-/tmp/k}" "$dir/list" "$dir/recovery" "$dir/system" "$dir/vendor"
+    # Repeat the v4 round trip with the actual Xiaomi fragments. Never
+    # pair the generic vendor_boot fixture with the Xiaomi vendor image.
+    mkdir "$dir/xm"
+    cp "$dir/dtbo.img" "$dir/xm/"
+    MALACHITE_EXPORTS="$MALACHITE_EXPORTS/xiaomi" bash tools/malachite/test-vendor-boot.sh "${1:-/tmp/k}" "$dir/xm"
+    cmp "$dir/merged.dtb" "$dir/xm/merged.dtb"
+    for profile in standard ISE; do
+        cp "$dir/xm/$profile.img" "$MALACHITE_EXPORTS/xiaomi/test-$profile/vendor_boot.unsigned.test"
+    done
 fi

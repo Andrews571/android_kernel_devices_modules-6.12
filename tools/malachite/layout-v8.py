@@ -40,6 +40,10 @@ for profile in ("standard", "ISE"):
         shutil.copyfile(old/name,work/name)
     prev = json.loads((old/"partition-plan/manifest.json").read_text())
     requests = {name:list(prev["load"][name]) for name in plan["labels"]}
+    # Replay unresolved requests too. Starting from load alone silently
+    # discarded the outstanding early requests and the remaining ACK list.
+    for context in ("vendor_ramdisk", "recovery", "system"):
+        requests[context].extend(prev["unresolved"][context])
     assert set(prev["unresolved"]["vendor"]) == {"migt","fpsgo"}
     vendor = requests["vendor"]
     vendor.insert(vendor.index("mtk_fpsgo")+1, "fpsgo")
@@ -54,6 +58,18 @@ for profile in ("standard", "ISE"):
     assert not now["flashable"] and now["unresolved"]["vendor"] == ([] if game else ["migt"])
     for name in ("vendor_ramdisk","recovery","system"):
         assert prev["load"][name] == now["load"][name]
+        if prev["unresolved"][name] != now["unresolved"][name]:
+            raise ValueError(("unreviewed request change", profile, name))
+    ramdisk = old/"roundtrip/lib/modules"
+    for context, filename in (("vendor_ramdisk", "modules.load"),
+                              ("recovery", "modules.load.recovery")):
+        if (ramdisk/filename).read_bytes() != (out/"vendor_ramdisk/lib/modules"/filename).read_bytes():
+            raise ValueError(("fragment order mismatch", profile, context))
+    actual = {p.name:stage["digest"](p) for p in ramdisk.glob("*.ko")}
+    expected_ramdisk = {Path(k).name:v for k,v in now["sha256"].items()
+                        if k.startswith("vendor_ramdisk/")}
+    if not actual or actual != expected_ramdisk:
+        raise ValueError(("fragment inventory mismatch", profile))
     order = now["load"]["vendor"]
     assert set(order) == set(prev["load"]["vendor"]) | {"fpsgo"} | game
     if game:
