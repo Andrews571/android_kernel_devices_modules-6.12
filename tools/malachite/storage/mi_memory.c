@@ -75,9 +75,11 @@ struct mi_snapshot {
 	char model[128], rev[128];
 	int gib;
 	u16 id;
+	u32 caps, version, state, saved_err, saved_uic_err;
+	int nutrs, nutmrs;
 };
 
-enum mi_request { MI_HEALTH, MI_DEVICE, MI_SUMMARY };
+enum mi_request { MI_HEALTH, MI_DEVICE, MI_SUMMARY, MI_HOST };
 
 static int read_desc(struct ufs_hba *hba, enum desc_idn kind, u8 index,
 		     u8 *buf, int minimum)
@@ -165,9 +167,19 @@ static int snapshot(enum mi_request what, struct mi_snapshot *s)
 	if (!ufshcd_is_user_access_allowed(hba))
 		goto release;
 	spin_lock_irqsave(hba->host->host_lock, flags);
-	if (hba->ufshcd_state == UFSHCD_STATE_OPERATIONAL &&
-	    !IS_ERR_OR_NULL(hba->ufs_device_wlun))
+	if (what == MI_HOST) {
+		s->caps = hba->capabilities;
+		s->version = hba->ufs_version;
+		s->nutrs = hba->nutrs;
+		s->nutmrs = hba->nutmrs;
+		s->state = hba->ufshcd_state;
+		s->saved_err = hba->saved_err;
+		s->saved_uic_err = hba->saved_uic_err;
+		ret = 0;
+	} else if (hba->ufshcd_state == UFSHCD_STATE_OPERATIONAL &&
+	       !IS_ERR_OR_NULL(hba->ufs_device_wlun)) {
 		wlun = get_device(&hba->ufs_device_wlun->sdev_gendev);
+	}
 	spin_unlock_irqrestore(hba->host->host_lock, flags);
 	if (wlun) {
 		/* Never wake an idle storage device just to report statistics. */
@@ -204,17 +216,86 @@ static ssize_t dump_health_desc_show(struct device *dev, struct device_attribute
 }
 static DEVICE_ATTR_RO(dump_health_desc);
 
+/* The serial field is an index only. Never request the serial string. */
+static const struct {
+	u8 offset;
+	u8 width;
+	const char *label;
+} device_fields[] = {
+	{ DEVICE_DESC_PARAM_LEN, 1, "bLength" },
+	{ DEVICE_DESC_PARAM_TYPE, 1, "bDescriptorType" },
+	{ DEVICE_DESC_PARAM_DEVICE_TYPE, 1, "bDevice" },
+	{ DEVICE_DESC_PARAM_DEVICE_CLASS, 1, "bDeviceClass" },
+	{ DEVICE_DESC_PARAM_DEVICE_SUB_CLASS, 1, "bDeviceSubClass" },
+	{ DEVICE_DESC_PARAM_PRTCL, 1, "bProtocol" },
+	{ DEVICE_DESC_PARAM_NUM_LU, 1, "bNumberLU" },
+	{ DEVICE_DESC_PARAM_NUM_WLU, 1, "bNumberWLU" },
+	{ DEVICE_DESC_PARAM_BOOT_ENBL, 1, "bBootEnable" },
+	{ DEVICE_DESC_PARAM_DESC_ACCSS_ENBL, 1, "bDescrAccessEn" },
+	{ DEVICE_DESC_PARAM_INIT_PWR_MODE, 1, "bInitPowerMode" },
+	{ DEVICE_DESC_PARAM_HIGH_PR_LUN, 1, "bHighPriorityLUN" },
+	{ DEVICE_DESC_PARAM_SEC_RMV_TYPE, 1, "bSecureRemovalType" },
+	{ DEVICE_DESC_PARAM_SEC_LU, 1, "bSecurityLU" },
+	{ DEVICE_DESC_PARAM_BKOP_TERM_LT, 1, "Reserved" },
+	{ DEVICE_DESC_PARAM_ACTVE_ICC_LVL, 1, "bInitActiveICCLevel" },
+	{ DEVICE_DESC_PARAM_SPEC_VER, 2, "wSpecVersion" },
+	{ DEVICE_DESC_PARAM_MANF_DATE, 2, "wManufactureDate" },
+	{ DEVICE_DESC_PARAM_MANF_NAME, 1, "iManufactureName" },
+	{ DEVICE_DESC_PARAM_PRDCT_NAME, 1, "iProductName" },
+	{ DEVICE_DESC_PARAM_SN, 1, "iSerialNumber" },
+	{ DEVICE_DESC_PARAM_OEM_ID, 1, "iOemID" },
+	{ DEVICE_DESC_PARAM_MANF_ID, 2, "wManufactureID" },
+	{ DEVICE_DESC_PARAM_UD_OFFSET, 1, "bUD0BaseOffset" },
+	{ DEVICE_DESC_PARAM_UD_LEN, 1, "bUDConfigPLength" },
+	{ DEVICE_DESC_PARAM_RTT_CAP, 1, "bDeviceRTTCap" },
+	{ DEVICE_DESC_PARAM_FRQ_RTC, 2, "wPeriodicRTCUpdate" },
+	{ DEVICE_DESC_PARAM_UFS_FEAT, 1, "bUFSFeaturesSupport" },
+	{ DEVICE_DESC_PARAM_FFU_TMT, 1, "bFFUTimeout" },
+	{ DEVICE_DESC_PARAM_Q_DPTH, 1, "bQueueDepth" },
+	{ DEVICE_DESC_PARAM_DEV_VER, 2, "wDeviceVersion" },
+	{ DEVICE_DESC_PARAM_NUM_SEC_WPA, 1, "bNumSecureWpArea" },
+	{ DEVICE_DESC_PARAM_PSA_MAX_DATA, 4, "dPSAMaxDataSize" },
+	{ DEVICE_DESC_PARAM_PSA_TMT, 1, "bPSAStateTimeout" },
+	{ DEVICE_DESC_PARAM_PRDCT_REV, 1, "iProductRevisionLevel" },
+};
+
 static ssize_t dump_device_desc_show(struct device *dev, struct device_attribute *a, char *buf)
 {
 	struct mi_snapshot s;
-	int ret = snapshot(MI_DEVICE, &s);
+	int i, n = 0, ret = snapshot(MI_DEVICE, &s);
 
 	if (ret)
 		return ret;
-	return sysfs_emit(buf, "bLength = 0x%x\nbDescriptorType = 0x%x\nwSpecVersion = 0x%x\nwManufacturerID = 0x%x\n",
-			  s.data[0], s.data[1], get_unaligned_be16(s.data + DEVICE_DESC_PARAM_SPEC_VER), s.id);
+	for (i = 0; i < ARRAY_SIZE(device_fields); i++) {
+		u32 value;
+		int off = device_fields[i].offset;
+
+		ret = mi_field(s.data, s.data[0], off, device_fields[i].width, &value);
+		if (ret == -ENODATA)
+			break;
+		if (ret)
+			return ret;
+		n += sysfs_emit_at(buf, n, "Device Descriptor[Byte offset 0x%x]: %s = 0x%x\n",
+				   off, device_fields[i].label, value);
+	}
+	return n;
 }
 static DEVICE_ATTR_RO(dump_device_desc);
+
+static ssize_t show_hba_show(struct device *dev, struct device_attribute *a, char *buf)
+{
+	struct mi_snapshot s;
+	int ret = snapshot(MI_HOST, &s);
+
+	if (ret)
+		return ret;
+	return sysfs_emit(buf, "hba->capabilities = 0x%x\nhba->nutrs = %d\n"
+			  "hba->nutmrs = %d\nhba->ufs_version = 0x%x\n"
+			  "hba->ufshcd_state = 0x%x\nhba->saved_err = 0x%x\n"
+			  "hba->saved_uic_err = 0x%x\n", s.caps, s.nutrs, s.nutmrs,
+			  s.version, s.state, s.saved_err, s.saved_uic_err);
+}
+static DEVICE_ATTR_RO(show_hba);
 
 static int mv_show(struct seq_file *m, void *v)
 {
@@ -236,7 +317,8 @@ static struct attribute *ddr_attrs[] = {
 	&dev_attr_ddr_vendor.attr, NULL
 };
 static struct attribute *ufs_attrs[] = {
-	&dev_attr_dump_health_desc.attr, &dev_attr_dump_device_desc.attr, NULL
+	&dev_attr_dump_health_desc.attr, &dev_attr_dump_device_desc.attr,
+	&dev_attr_show_hba.attr, NULL
 };
 static const struct attribute_group ddr_group = { .name = "ddr", .attrs = ddr_attrs };
 static const struct attribute_group ufs_group = { .name = "ufshcd0", .attrs = ufs_attrs };

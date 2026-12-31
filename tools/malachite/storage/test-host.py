@@ -82,6 +82,15 @@ int main(void) {
     }
     u8 buf[255]={4,5,0,10};
     char dest[128];
+    u32 value=0;
+    u8 bytes[]={0,0x81,2,3,4};
+    assert(!mi_field(bytes,5,1,4,&value) && value==0x81020304U);
+    assert(mi_field(bytes,4,1,4,&value)==-ENODATA && value==0x81020304U);
+    assert(mi_field(bytes,5,1,3,&value)==-EINVAL);
+    assert(mi_field(bytes,5,-1,1,&value)==-EINVAL);
+    assert(mi_field(bytes,5,INT32_MAX,1,&value)==-ENODATA);
+    assert(!mi_field(bytes,5,3,2,&value) && value==0x304);
+    assert(!mi_field(bytes,5,4,1,&value) && value==4);
     assert(!mi_string(buf,4,5,dest,sizeof(dest)) && !strcmp(dest,"?"));
     assert(mi_string(buf,4,5,dest,1)==-EOVERFLOW);
     assert(mi_string(buf,4,7,dest,2)==-EPROTO);

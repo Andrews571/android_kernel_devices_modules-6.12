@@ -11,6 +11,22 @@ static int mi_header(const u8 *d, int received, u8 kind, int need)
 	return 0;
 }
 
+/* Read an unsigned descriptor field without alignment assumptions. */
+static int mi_field(const u8 *data, int len, int offset, int width, u32 *value)
+{
+	int i;
+	u32 v = 0;
+
+	if (offset < 0 || (width != 1 && width != 2 && width != 4))
+		return -EINVAL;
+	if (len < width || offset > len - width)
+		return -ENODATA;
+	for (i = 0; i < width; i++)
+		v = (v << 8) | data[offset + i];
+	*value = v;
+	return 0;
+}
+
 static int mi_string(const u8 *d, int received, u8 kind, char *dst, size_t size)
 {
 	int i, n;
