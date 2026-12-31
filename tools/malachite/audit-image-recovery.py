@@ -41,7 +41,7 @@ must("later-provider reporting", first, "Direct providers listed later")
 must("standard and ISE comparison", first, 'for label, graph in (("ISE", full), ("standard", standard))')
 
 boot = src["boot"]
-must("boot v4 check", boot, "ANDROID!\x00")
+must("boot v4 check", boot, 'b"ANDROID!"')
 must("4K page check", boot, "--pagesize 4096")
 must("temporary output marker", boot, "XM_TEST_OUTPUT")
 if re.search(r"(^|[[:space:]])(fastboot|adb)[[:space:]]", boot, re.M):
