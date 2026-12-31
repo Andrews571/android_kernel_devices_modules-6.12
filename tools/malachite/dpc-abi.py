@@ -21,6 +21,8 @@ for table in (kernel/"Module.symvers", external, work/"mdp.symvers"):
             providers[name] = Path(owner).name.replace("-", "_")
 deps = set(info["depends"].replace("-", "_").split(","))
 callbacks = {"mtk_vidle_register", "mml_dpc_register", "mdp_dpc_register"}
+if providers.get("mtk_mmdvfs_enable_vcp") != "mtk_mmdvfs_v3":
+    raise ValueError("missing MT6878 VCP power provider")
 if (info["name"] != "mtk_dpc" or not callbacks <= imports.keys()
         or imports.keys() != providers.keys() or deps != set(providers.values()) - {"vmlinux"}):
     raise ValueError((deps, imports.keys() - providers.keys(), callbacks - imports.keys()))

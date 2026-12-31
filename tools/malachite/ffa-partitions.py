@@ -73,3 +73,64 @@ with tempfile.TemporaryDirectory() as tmp:
                    input=code, text=True, check=True)
     subprocess.run([exe],check=True)
 print("FF-A RX passed: count, copy and error for 8, 24 and 32 byte strides")
+
+# FF-A 1.0 discovery supplies no UUID. Exercise the actual notifier and fallback.
+binding = r"""
+#include <stdint.h>
+#include <assert.h>
+#include <stdlib.h>
+#include <stdbool.h>
+typedef uint32_t u32;
+typedef uint16_t u16;
+typedef struct { unsigned value; } uuid_t;
+struct notifier_block;
+struct ffa_device_id { uuid_t uuid; };
+struct ffa_driver { const struct ffa_device_id *id_table; };
+struct device { struct ffa_driver *driver; };
+struct ffa_device { struct device dev; u16 vm_id; uuid_t uuid; };
+#define BUS_NOTIFY_BIND_DRIVER 1
+#define NOTIFY_OK 1
+#define NOTIFY_DONE 0
+#define to_ffa_dev(d) ((struct ffa_device *)(d))
+#define to_ffa_driver(d) (d)
+#define uuid_is_null(p) (!(p)->value)
+#define uuid_copy(d,s) (*(d)=*(s))
+static int calls, reply, releases;
+static void kfree(void *ptr) { releases++; free(ptr); }
+""" + extract(hdr,"struct ffa_partition_info {") + r""";
+static int ffa_partition_probe(const uuid_t *uuid,struct ffa_partition_info **out) {
+    calls++;
+    assert(uuid->value==7);
+    if (reply>0) {
+        *out=calloc(2,sizeof(**out));
+        assert(*out);
+        (*out)[0].id=11;
+        (*out)[1].id=12;
+    }
+    return reply;
+}
+""" + extract(driver,"void ffa_device_match_uuid(") + "\n" + extract(driver,"static int\nffa_bus_notifier(") + r"""
+static void check(int event,int id,int initial,int count,int expected,int probes) {
+    struct ffa_device_id table={.uuid={7}};
+    struct ffa_driver drv={.id_table=&table};
+    struct ffa_device d={.dev={&drv},.vm_id=id,.uuid={initial}};
+    reply=count; calls=releases=0;
+    assert(ffa_bus_notifier(NULL,event,&d.dev)==(event==BUS_NOTIFY_BIND_DRIVER));
+    assert(calls==probes && releases==(probes && reply>0) && d.uuid.value==expected);
+}
+int main(void) {
+    check(1,12,0,2,7,1);
+    check(1,13,0,2,0,1);
+    check(1,12,9,2,9,0);
+    check(1,12,0,0,0,1);
+    check(1,12,0,-22,0,1);
+    check(0,12,0,2,0,0);
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    exe = Path(tmp)/"ffa-bind"
+    subprocess.run(["cc","-Wall","-Werror","-std=gnu11","-fsanitize=undefined",
+                    "-fno-sanitize-recover=all","-x","c","-","-o",exe],
+                   input=binding,text=True,check=True)
+    subprocess.run([exe],check=True)
+print("FF-A UUID matching passed six simulated binding scenarios")

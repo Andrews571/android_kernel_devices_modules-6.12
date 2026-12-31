@@ -25,7 +25,9 @@ patch --batch --fuzz=0 -p1 -d "$work" < tools/malachite/dpc-mt6878.patch
 python3 tools/malachite/test-dpc1.py "$work/mtk_dpc_driver.c"
 cp "$src/mtk_dpc_mmp.c" "$work/"
 grep -E '^(LINUXINCLUDE|ccflags-y) ' "$v2/Kbuild" | sed 's@/dpc/dpc_v2@/dpc/dpc_v1@g' > "$work/Kbuild"
+grep -qx CONFIG_MTK_MMDVFS_VCP=m arch/arm64/configs/mgk_64_k612_defconfig
 cat >> "$work/Kbuild" <<'END'
+ccflags-y += -DCONFIG_MTK_MMDVFS_VCP_MODULE=1
 obj-m := mtk_dpc.o
 mtk_dpc-y := mtk_dpc_driver.o mtk_dpc_mmp.o
 END
