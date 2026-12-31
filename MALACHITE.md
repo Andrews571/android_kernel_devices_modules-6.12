@@ -6,16 +6,28 @@
 
 **48/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 46 under the same criteria. Reopen points if a regression invalidates a check.
 
-### Isolated MMInfra check · 2026-12-31
+### MMInfra partition integration and early candidates · 2026-12-31
 
-[Display and MMInfra at de5d722](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52973002305) passed on the Xiaomi display baseline. The [replay](tools/malachite/mm-first-stage.py) checks provider exports, versioned imports, dependency order and compressed fragment contents. It appends mtk_mminfra_util and then mtk_mminfra_debug. All eight direct module dependencies of mtk_mminfra_debug precede it in both modes. The trial leaves HWCCF and optional MMInfra debug controls off.
+The [MM-JOINT build](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52973847583) at 9bc085f replays the control and extended variants from the same inputs. The latter adds mtk_mminfra_util before mtk_mminfra_debug. It checks exports from eight real providers, 85 versioned imports, both load orders, the compressed CPIO readback, the test vendor_boot v4 table and the EROFS round trip. The kernel, ACK system image and system/vendor load lists match the control.
 
-| Profile | Early | Recovery | LZ4 fragment bytes |
-| --- | ---: | ---: | ---: |
-| standard | 201 | 204 | 9,607,427 |
-| ISE | 203 | 206 | 9,632,971 |
+| Profile | Early | Recovery | Normal unique | Test vendor_boot bytes | Vendor EROFS bytes |
+|---|---:|---:|---:|---:|---:|
+| standard | 201 | 204 | 470 | 9977856 | 16744448 |
+| ISE | 203 | 206 | 472 | 10002432 | 16744448 |
 
-The preceding entries match the DISPLAY-JOINT early and recovery lists. This run did not rebuild the JOINT vendor image or verify device probe, runtime PM or recovery startup. Keep the partition results below separate until a combined build passes.
+The [separate trial at ee75ccd](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52976046715) and [ARM64 checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52976046730) cover a later revision. The trial uses the Xiaomi inputs from 52956079187, display, MMInfra and the canonical ACK memory modules. It repeats the compressed fragment round trip with five more modules. Removing those five entries reproduces both MM-JOINT lists for both profiles. The extended trial does not rebuild the JOINT vendor image.
+
+| Candidate | Versioned imports | Evidence and limit |
+| --- | ---: | --- |
+| aee_hangdet | 96 | Uses mrdump. Timer behavior requires a device. |
+| aee_rs | 8 | Uses aee_aed. The 6.12 DAL commands return without rendering. |
+| isee_ffa | 141 | Requires FF-A registration, unregistration and bootprof imports. Firmware negotiation is untested. |
+| mtk_wp | 16 | MMC-specific policy. Do not infer a need to set write-protection parameters on UFS. |
+| rt4831a_drv | 14 | Comes before leds_mtk_disp. The I2C node alone cannot establish panel power behavior. |
+
+The rebuilt LED consumer retains all 18 versioned imports. The I2C brightness path returns -ENODEV when the selected weak callback is absent. Host tests cover all four provider combinations, failed initialization, partial transfers, detach and re-probe. No GPIO or bus activity was performed. The controller now keeps its devm GPIO until detach and releases its notifier before teardown. Check pin ownership and power sequencing before device use.
+
+The MM-JOINT sequence keeps its control prefix. The reference ROM places MMInfra earlier, before DRM. Passing depmod does not establish runtime probe order. Keep the trials separate from a release build until display resume, storage, firmware and recovery startup have been checked.
 
 ### Partition checkpoint · 2026-12-31
 
