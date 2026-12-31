@@ -98,7 +98,30 @@
  	DPCFUNC("disp irq %d, mml irq %d, ret %d", priv->disp_irq, priv->mml_irq, ret);
  
  	return ret;
-@@ -4585,11 +4581,8 @@
+@@ -4302,21 +4298,13 @@
+ static int dpc_pm_notifier(struct notifier_block *notifier, unsigned long pm_event, void *unused)
+ {
+ 	unsigned long flags;
+-	u32 force_release = 0;
+ 
+ 	switch (pm_event) {
+ 	case PM_SUSPEND_PREPARE:
+ 		spin_lock_irqsave(&g_priv->skip_force_power_lock, flags);
+ 		g_priv->skip_force_power = true;
+-		if (g_priv->pd_dev) {
+-			while (atomic_read(&g_priv->pd_dev->power.usage_count) > 0) {
+-				force_release++;
+-				pm_runtime_put_sync(g_priv->pd_dev);
+-			}
+-		}
++		/* Runtime PM references belong to their callers, even on suspend. */
+ 		spin_unlock_irqrestore(&g_priv->skip_force_power_lock, flags);
+-		if (unlikely(force_release))
+-			DPCFUNC("dpc_dev dpc_pm unbalanced(%u)", force_release);
+ 		dpc_mmp(skip_vote, MMPROFILE_FLAG_PULSE, U32_MAX, 1);
+ 		return NOTIFY_OK;
+ 	case PM_POST_SUSPEND:
+@@ -4585,11 +4573,8 @@
  }
  
  static const struct of_device_id mtk_dpc_driver_v1_dt_match[] = {
@@ -112,7 +135,7 @@
  };
  MODULE_DEVICE_TABLE(of, mtk_dpc_driver_v1_dt_match);
  
-@@ -4756,8 +4749,7 @@
+@@ -4756,8 +4741,7 @@
  
  static int __init mtk_dpc_init_v1(void)
  {

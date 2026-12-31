@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Rebuild independent display and MMInfra layout trials."""
 import json
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -263,6 +264,15 @@ def stage_profile(xm, profile, ack, linked, dest, report, joint_plan=None, contr
                     ("board routes", role))
         if legacy_dpc:
             record.update(dpc=trial, removed=sorted(removed), added=candidates+["mtk_dpc"])
+    if legacy_dpc and os.getenv("MALACHITE_REPLAY_DIR"):
+        # Export only build outputs already checked above. No ROM data or keys.
+        out = Path(os.environ["MALACHITE_REPLAY_DIR"])/("test-"+profile)
+        part = out/"partition-plan"
+        part.mkdir(parents=True)
+        shutil.copyfile(dest/"modules.cpio.lz4", out/"modules.cpio.lz4")
+        shutil.copyfile(img, part/"vendor_dlkm.lz4.img")
+        manifest = dict(record, sha256=hashes, variant="DPC1-JOINT")
+        (part/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     report.mkdir(parents=True,exist_ok=True)
     (report/(profile+".json")).write_text(json.dumps(record,indent=2)+"\n")
     print("DISPLAY_LAYOUT",profile,len(normal),len(orders["recovery"]),img.stat().st_size)

@@ -311,6 +311,8 @@ jobs:
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/test-*/partition-plan/vendor_dlkm.lz4.img
             ${{ env.MALACHITE_EXPORTS }}/xiaomi/evidence/*.json
       - name: Link the additional display modules outside the baseline
+        env:
+          REPLAY_TEST: ${{ contains(github.event.head_commit.message, '[dpc1-replay]') }}
         run: |
           set -euo pipefail
           export MALACHITE_DISPLAY_KO="$RUNNER_TEMP/display-modules"
@@ -323,10 +325,13 @@ jobs:
           storage="$MALACHITE_DISPLAY_KO/storage"
           mkdir "$storage"
           bash tools/malachite/storage/check.sh /tmp/k "$storage/verified.json" --stage
+          if [[ "$REPLAY_TEST" == true ]]; then
+            echo "MALACHITE_REPLAY_DIR=$RUNNER_TEMP/dpc1-replay" >> "$GITHUB_ENV"
+          fi
           echo "MALACHITE_DISPLAY_KO=$MALACHITE_DISPLAY_KO" >> "$GITHUB_ENV"
       - name: Check disposable V8 and MiCode 6.12 vendor images (no binary upload)
         run: bash tools/malachite/check-micode-fpsgo.sh /tmp/k
-      - name: Verify MIGT provider CRCs and disposable combined V8 vendor images (no upload)
+      - name: Verify MIGT providers and build disposable combined vendor images
         run: |
           set -euo pipefail
           d=$(mktemp -d)
@@ -352,4 +357,13 @@ jobs:
           name: malachite-combined-reports
           path: ${{ runner.temp }}/combined-reports/
           retention-days: 7
+          if-no-files-found: error
+
+      - name: Retain unsigned DPC1 module inputs for offline recovery replay
+        if: contains(github.event.head_commit.message, '[dpc1-replay]')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dpc1-replay-test-only
+          path: ${{ runner.temp }}/dpc1-replay/
+          retention-days: 1
           if-no-files-found: error

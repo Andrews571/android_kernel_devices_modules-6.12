@@ -75,3 +75,85 @@ with tempfile.TemporaryDirectory() as tmp:
                    input=code,text=True,check=True)
     subprocess.run([exe],check=True)
 print("DPC1 passed 17 resource cases and 10 IRQ cases")
+
+# Exercise the patched notifier with both the observed no-domain board and
+# a synthetic PM domain holding references owned by other users.
+pm = r"""
+#include <stdbool.h>
+#include <assert.h>
+#include <stdint.h>
+typedef uint32_t u32;
+struct notifier_block;
+struct device { struct { int usage_count; } power; } dev;
+struct state { struct device *pd_dev; bool skip_force_power; int skip_force_power_lock;
+               u32 *sys_va[1]; } state, *g_priv=&state;
+static int dbg_dpc_pm, fail, gets, puts_done;
+#define DPCFUNC(...) ((void)cnt0)
+#define DPCERR(...) ((void)0)
+#define MMINFRA_HANG_FREE 0
+#define atomic_read(p) (*(p))
+#define readl(p) (*(p))
+#define writel(v,p) (*(p)=(v))
+#define spin_lock_irqsave(l,f) do { assert(!*(l)); *(l)=1; (f)=1; } while(0)
+#define spin_unlock_irqrestore(l,f) do { assert(*(l) && (f)); *(l)=0; } while(0)
+#define dpc_mmp(...) assert(!state.skip_force_power_lock)
+#define PM_SUSPEND_PREPARE 1
+#define PM_POST_SUSPEND 2
+#define NOTIFY_OK 1
+#define NOTIFY_DONE 0
+static int pm_runtime_resume_and_get(struct device *d) {
+    gets++;
+    if (fail) return -1;
+    d->power.usage_count++;
+    return 0;
+}
+static void pm_runtime_put_sync(struct device *d) {
+    assert(!state.skip_force_power_lock && d->power.usage_count>0);
+    puts_done++;
+    d->power.usage_count--;
+}
+static int pm_runtime_get_if_in_use(struct device *d) {
+    if (!d->power.usage_count) return 0;
+    d->power.usage_count++;
+    return 1;
+}
+"""
+for fn in ("dpc_pm_ctrl","dpc_pm_check_and_get","dpc_pm_notifier"):
+    first = driver.index(fn+"(")
+    pm += driver[driver.rindex("\nstatic ",0,first):driver.index("\n}",first)+2]+"\n"
+pm += r"""
+int main(void) {
+    u32 reg=7;
+    state.sys_va[0]=&reg;
+    assert(!dpc_pm_ctrl(true,"test") && !dpc_pm_check_and_get());
+    assert(!dpc_pm_ctrl(false,"test") && !gets && !puts_done && reg==7);
+    for (int refs=-1;refs<=4;refs++) {
+        state.pd_dev=refs<0 ? 0 : &dev;
+        dev.power.usage_count=refs;
+        for (int i=0;i<100;i++) {
+            assert(dpc_pm_notifier(0,1,0)==1 && state.skip_force_power);
+            assert(dpc_pm_notifier(0,1,0)==1 && state.skip_force_power);
+            assert(!dpc_pm_notifier(0,99,0) && state.skip_force_power);
+            assert(dpc_pm_notifier(0,2,0)==1 && !state.skip_force_power);
+            assert(!state.skip_force_power_lock && dev.power.usage_count==refs);
+        }
+    }
+    assert(!gets && !puts_done);
+    fail=1;
+    assert(dpc_pm_ctrl(true,"test") && reg==7 && dev.power.usage_count==4);
+    fail=0;
+    assert(!dpc_pm_ctrl(true,"test") && reg==6 && dev.power.usage_count==5);
+    assert(!dpc_pm_ctrl(false,"test") && dev.power.usage_count==4);
+    assert(dpc_pm_check_and_get() && dev.power.usage_count==5);
+    assert(!dpc_pm_ctrl(false,"test") && dev.power.usage_count==4);
+    dev.power.usage_count=0;
+    assert(!dpc_pm_check_and_get() && gets==2 && puts_done==2);
+}
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    exe=Path(tmp)/"pm"
+    subprocess.run(["cc","-std=gnu11","-Wall","-Werror","-fsanitize=undefined",
+                    "-fno-sanitize-recover=all","-x","c","-","-o",exe],
+                   input=pm,text=True,check=True)
+    subprocess.run([exe],check=True)
+print("DPC1 preserved caller references over 600 simulated suspend cycles")
