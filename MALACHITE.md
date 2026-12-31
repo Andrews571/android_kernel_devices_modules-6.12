@@ -6,6 +6,21 @@
 
 **48/100 points toward a daily-use build on the POCO X7 5G.** This engineering estimate weights milestones. It does not predict time remaining. The previous baseline scored 46 under the same criteria. Reopen points if a regression invalidates a check.
 
+### DPC1 private boot and recovery replay · 2026-12-31
+
+[Full assembly](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53024617084) and [display checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53024617132) passed at d741c1e. [Recovery audit](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53025382750) and [ARM64 checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53025382830) passed at b931658. The [private lab](tools/malachite/recovery/IMAGE-LAB.md) bound the DPC1 module archives, vendor EROFS and ACK files to the same combined reports. The 19,083,264-byte test boot and every first-stage module matched ARM64 release 6.12.52-4k-g105b5745f1d7. Replacing only platform modules preserved the separate recovery payload and DT bytes and retained independent load orders. These figures describe the private two-fragment rehearsal.
+
+| Profile | Distinct first-stage files | Boot order | Recovery order | Unsigned vendor_boot bytes | Lab vendor_boot headroom |
+|---|---:|---:|---:|---:|---:|
+| standard | 215 | 207 | 210 | 48,209,920 | 18,829,312 |
+| ISE | 217 | 209 | 212 | 48,230,400 | 18,808,832 |
+
+A temporary partial AVB chain verified boot at rollback location 3, init_boot, dtbo, vendor_boot and all three DLKM images. It rejected 14 individual payload changes and one cross-profile vendor_boot swap. The measured ODM image occupied 65,536 bytes including test metadata. Physical capacity is unconfirmed. Host tests used liblz4 and a local two-root FEC adapter cross-checked against a second encoder. Repeat with Android host tools before relying on size estimates. No production signing or boot occurred.
+
+The original boot descriptor length disagrees with its footer. The backup and supplied boot refer to different kernel builds. The original init_boot differs from the backup despite consistent payload hashes. All three supplied vbmeta images failed embedded signature checks. Their flags were 2. The three mapped DLKM roots still disagree with the descriptors. Keep the reference gate closed until a matching authenticated image set is available.
+
+DPC1 now leaves runtime PM references with their owners during suspend. Host tests preserved reference counts across 600 simulated cycles and checked the DISP and MML idle masks for 2,048 capability combinations. The observed board has no explicit DPC power domain and uses mask 0x43e. No energy savings or suspend behavior have been measured on hardware. The estimate remains at 48/100.
+
 ### STORAGE-JOINT and the exclusive MT6878 DPC v1 trial · 2026-12-31
 
 [Full assembly](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53019700962), [isolated display and FF-A tests](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53019700900) and [ARM64 checks](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53019700902) ran at fc770d2. An [independent storage run](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/53018218540) checked the two storage modules at b893f24. Both JOINT variants now include cpq and mi_memory in the normal and recovery lists, with 50 and 31 versioned imports respectively. Keep CPQ opt-in and the memory telemetry read-only.
