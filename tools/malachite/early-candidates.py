@@ -60,11 +60,11 @@ def build(kernel, root):
     (d/"Kbuild").write_text(f"""
 LINUXINCLUDE := -I{repo}/include -I{repo}/include/uapi $(LINUXINCLUDE)
 ccflags-y += -I{m}/include -I{m}/include/mt-plat -I{m}/gate_ic -I{m}/aee/aed -I{m}/aee/mrdump
-ccflags-y += -I{kernel}/kernel -I{m}/trusted_mem/ffa_v11 -I{m}/mtprof
+ccflags-y += -I{kernel}/kernel -I{m}/trusted_mem -I{m}/trusted_mem/ffa_v11 -I{m}/mtprof
 ccflags-y += {' '.join('-I'+str(t/x) for x in inc)}
 ccflags-y += -DCONFIG_LEDS_MTK_MODULE=1 -DCONFIG_LEDS_MT_BRIGHTNESS_HW_CHANGED=1
 ccflags-y += -DCONFIG_MTK_AEE_FEATURE_MODULE=1 -DCONFIG_MTK_AEE_AED_MODULE=1 -DCONFIG_MTK_AEE_IPANIC_MODULE=1
-ccflags-y += -DCONFIG_MTK_AEE_HANGDET_MODULE=1 -DMTK_HANGDET_TEST_ENABLED=0 -Wno-frame-address
+ccflags-y += -DCONFIG_MTK_HANG_DETECT_DB=1 -DCONFIG_MTK_AEE_HANGDET_MODULE=1 -DMTK_HANGDET_TEST_ENABLED=0 -Wno-frame-address
 ccflags-y += -DTEEI_FFA_SUPPORT -DMTK_ADAPTED -DCONFIG_MICROTRUST_TEE_SUPPORT_MODULE=1
 obj-m := rt4831a_drv.o aee_rs.o mtk-wp.o aee_hangdet.o isee-ffa.o
 aee_hangdet-y := hangdet/hangdet.o hangdet/sched_debug.o hangdet/timer_list_debug.o
