@@ -14,6 +14,10 @@ These are source-coverage and ARM64 build results. They do not add name coverage
 
 **Next resumption step:** finish the offline image/recovery pass with the reconciled first-stage, system_dlkm and vendor_dlkm load lists, then verify the complete unsigned set and its recovery variant together. Device access is required only after that gate for cold-boot, peripheral, suspend, charging and thermal validation.
 
+The offline image/recovery audit passed in [run 52920703373](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52920703373) on commit `ec2d88b9517f42a534bd42058db0c51bf7753fa6`. It checked 20 safeguards in the partition planner, first-stage comparison, unsigned boot-v4 test and system EROFS staging. The checks cover independent recovery ordering, normal-boot provider boundaries, dependency closure, conflicting-copy rejection, explicit unresolved/build-only entries, EROFS readback, depmod validation, 4 KiB boot-v4 layout and the absence of device commands. The accompanying [ARM64 object run 52920703343](https://github.com/Andrews571/android_kernel_devices_modules-6.12/actions/runs/52920703343) also passed.
+
+This improves offline validation coverage. It does not change the image score, because the artifacts remain unsigned test fixtures and no bootloader or physical device has accepted them.
+
 | Milestone | Points earned | Evidence or remaining gate |
 | --- | ---: | --- |
 | ARM64 kernel baseline | 10/10 | Pinned 4K ACK image, configuration and reproducible build checks |
